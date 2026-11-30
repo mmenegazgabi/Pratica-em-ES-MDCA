@@ -17,6 +17,7 @@ Gestao/
   equipe.py       # equipe e espaços de cada programa
   indicadores.py  # indicadores agregados por programa e período (US-10)
   usuarios.py     # usuários e papéis da plataforma (só consulta)
+  rede.py         # rede de proteção: visitas, encaminhamentos e providências (US-08)
   routers/        # rotas FastAPI, todas com prefixo /gestao
     __init__.py   # junta todos os routers de Gestão num só
   tests/          # testes do módulo, rodados pelo job backend-gestao do CI
@@ -104,6 +105,32 @@ o cálculo único que a tela de Indicadores, a Visão geral e o relatório técn
   com o realizado acumulado até o fim do período.
 - **Sem dado pessoal:** só contagens, somas e percentuais.
 - Período invertido ou com mais de 366 dias: **400**.
+
+### Rede de proteção (US-08)
+
+Visitas domiciliares, encaminhamentos à rede e providências de proteção de direitos
+(tabela `registros_rede`, T-66). Quem pode está em `docs/permissoes-gestao.md`: a
+assistência social do programa e a administração acompanham; a coordenação só consulta e
+não abre os registros com sigilo reforçado.
+
+| Rota | O que faz |
+|---|---|
+| `GET /gestao/rede` | Registros dos programas que a pessoa consulta, pendentes primeiro (pelo prazo). Filtros: `programa_id`, `pessoa_id` e `situacao`. Um registro com sigilo reforçado que a pessoa não pode abrir vem com `conteudo_restrito: true` e sem destino, participantes, relato, providências e retorno |
+| `POST /gestao/rede` | Registra: `pessoa_id`, `tipo` (`encaminhamento`, `visita_domiciliar` ou `protecao_direitos`), `data`, `relato`, e opcionais `prazo_retorno`, `destino`, `participantes` e `providencias`. Quem registra é o profissional responsável |
+| `GET /gestao/rede/avisos` | Registros da própria pessoa com o retorno vencido (o aviso ao responsável) |
+| `GET /gestao/rede/{id}` | Registro completo (a consulta vai para a auditoria) |
+| `POST /gestao/rede/{id}/retorno` | Retorno da rede: `data` e `relato`. Conclui o acompanhamento (uma vez só: depois, 409) |
+
+Regras:
+
+- O nível de sigilo vem do tipo: `protecao_direitos` → `sigilo_reforcado`; os demais →
+  `equipe_tecnica`. O cliente não escolhe.
+- Proteção de direitos sem providência, encaminhamento sem prazo de retorno, registro sem
+  relato e prazo antes da data respondem **400**.
+- O registro guarda o programa e o núcleo familiar que a pessoa tem na hora (`familia`
+  na resposta).
+- `situacao` é calculada no dia: `concluido` (há retorno), `retorno_vencido` (prazo
+  passou sem retorno), `aguardando_retorno` (ainda no prazo) ou `registrado` (sem prazo).
 
 ## Acesso às rotas de programa (provisório até a T-33)
 
