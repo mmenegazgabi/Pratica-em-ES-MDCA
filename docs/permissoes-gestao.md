@@ -165,6 +165,29 @@ Na trajetória da pessoa (T-60), quem vê o cadastro vê também que houve o ale
 ação de busca ativa e o encerramento; o resultado das ações e a justificativa do
 encerramento só aparecem para quem acompanha os alertas do programa.
 
+### Rede de proteção (US-08)
+
+Visitas domiciliares, encaminhamentos à rede e providências de proteção de direitos.
+Possível violação de direitos ganha sempre **sigilo reforçado**; os demais registros ficam
+com a equipe técnica.
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Listar os registros (sigilo reforçado aparece sem o conteúdo) | Todos | — | Programa | — | — | Todos |
+| Abrir um registro da equipe técnica | Todos | — | Programa | — | — | Todos |
+| Abrir um registro com sigilo reforçado | — | — | Programa | — | — | Todos |
+| Registrar visita, encaminhamento ou providência e registrar o retorno | — | — | Programa | — | — | Todos |
+
+Rotas: `GET`/`POST /gestao/rede`, `GET /gestao/rede/avisos`, `GET /gestao/rede/{id}` e
+`POST …/{id}/retorno`. Como no protótipo, a coordenação consulta sem editar. Os avisos de
+retorno vencido vão para o profissional responsável (quem registrou), enquanto ele
+acompanha a rede do programa. A abertura de um registro, o registro e o retorno ficam na
+auditoria (`consulta_rede`, `rede_registrada`, `retorno_rede_registrado`), sem nome nem
+relato na descrição.
+
+Na trajetória da pessoa, quem vê o cadastro vê que houve o acompanhamento da rede; a
+situação, as providências e o retorno só aparecem para quem pode abrir aquele registro.
+
 ### Programas e plano de ação (US-02)
 
 | Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
@@ -180,10 +203,10 @@ porque ainda não há programa para estar vinculado.
 
 ### Ainda sem rota na API
 
-Atendimentos técnicos (social e psicológico) e rede ainda não têm API.
-A consulta à trilha de auditoria já tem (`GET /auditoria`, tela **Auditoria**):
-Coordenação, Direção e Administração veem tudo; a Psicologia vê só os próprios
-registros; detalhes em [permissoes-financeiro.md](permissoes-financeiro.md). A permissão de
+Atendimentos técnicos (social e psicológico) ainda não têm API (as tabelas dos
+atendimentos já existem, T-62). A consulta à trilha de auditoria já tem (`GET /auditoria`,
+tela **Auditoria**): Coordenação, Direção e Administração veem tudo; a Psicologia vê só
+os próprios registros; detalhes em [permissoes-financeiro.md](permissoes-financeiro.md). A permissão de
 cada um entra nesta matriz junto com a US correspondente. Por enquanto, as telas
 dessas funcionalidades são só demonstração, com o menu por perfil em
 [`Frontend/Gestao/base/papeis.js`](../Frontend/Gestao/base/papeis.js).
@@ -210,7 +233,10 @@ código.
 ```python
 PAPEIS_COM_TODAS_AS_PESSOAS = {"administracao", "coordenacao"}
 PAPEIS_QUE_ACOMPANHAM_ALERTAS = {"assistente_social"}
+PAPEIS_QUE_ACOMPANHAM_A_REDE = {"assistente_social"}
+PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS = {"administracao"}
 PAPEIS_QUE_CADASTRAM_PESSOAS = {"assistente_social"}
+PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_CADASTRAM_PROGRAMAS = {"administracao", "coordenacao"}
 PAPEIS_QUE_CONSULTAM_TODOS = {"administracao", "coordenacao", "direcao"}
 PAPEIS_QUE_EMITEM_RELATORIOS = {"administracao", "coordenacao"}
@@ -220,8 +246,10 @@ PAPEIS_QUE_REGISTRAM_ATIVIDADES = {"educador"}
 PAPEIS_QUE_VEEM_FINANCEIRO_DE_TODOS = {"administracao", "coordenacao", "direcao"}
 ```
 
-Os conjuntos `PAPEIS_QUE_ACOMPANHAM_ALERTAS`, `PAPEIS_QUE_CADASTRAM_PESSOAS` e
-`PAPEIS_QUE_REGISTRAM_ATIVIDADES` valem só para vínculos; a coordenação e a
+Os conjuntos `PAPEIS_QUE_ACOMPANHAM_ALERTAS`, `PAPEIS_QUE_ACOMPANHAM_A_REDE`,
+`PAPEIS_QUE_CADASTRAM_PESSOAS` e `PAPEIS_QUE_REGISTRAM_ATIVIDADES` valem só para vínculos;
+na rede, os papéis da conta entram por `PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS` e
+`PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS`; a coordenação e a
 administração chegam a essas ações pelos papéis da conta (`PAPEIS_QUE_GERENCIAM_TODOS` e
 `PAPEIS_COM_TODAS_AS_PESSOAS`).
 
