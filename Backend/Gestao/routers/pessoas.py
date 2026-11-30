@@ -23,6 +23,7 @@ from Gestao.acesso import (
     acompanha_alertas,
     exigir_cadastro_na_pessoa,
     exigir_consulta_a_pessoa,
+    permissao_na_rede,
     programas_com_pessoas_visiveis,
     verificar_acesso_a_pessoas,
 )
@@ -171,13 +172,15 @@ class BloqueioSaida(_Saida):
 
 class EventoSaida(_Saida):
     data: datetime
-    # cadastro, responsavel, documento, autorizacao, matricula, frequencia, alerta ou busca_ativa.
+    # cadastro, responsavel, documento, autorizacao, matricula, frequencia, alerta, busca_ativa ou rede.
     tipo: str
     titulo: str
     descricao: str
     # Frequência (T-89): o encontro, para a tela abrir a chamada.
     programa_id: Optional[str] = None
     atividade_id: Optional[str] = None
+    # Rede de proteção (T-66): o registro, só quando quem consulta pode abri-lo.
+    registro_rede_id: Optional[str] = None
 
 
 class UsoDeImagemSaida(BaseModel):
@@ -313,10 +316,14 @@ def obter_trajetoria(
     """Linha do tempo da pessoa, do mais recente para o mais antigo (T-49).
 
     Inclui os alertas de infrequência e a busca ativa (T-60); o resultado das ações só vai
-    para quem acompanha os alertas do programa.
+    para quem acompanha os alertas do programa. Inclui também a rede de proteção (T-66),
+    com o conteúdo de cada registro só para quem pode lê-lo.
     """
     ve = acompanha_alertas(conexao, acesso.usuario_id, acesso.programa_id)
-    eventos = trajetoria.trajetoria(conexao, pessoa_id, ve_acompanhamento=ve)
+    rede = permissao_na_rede(conexao, acesso.usuario_id, acesso.programa_id)
+    eventos = trajetoria.trajetoria(
+        conexao, pessoa_id, ve_acompanhamento=ve, niveis_da_rede_visiveis=rede.niveis_visiveis
+    )
     auditoria.registrar_evento(
         conexao,
         usuario_id=acesso.usuario_id,

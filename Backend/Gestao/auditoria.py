@@ -100,6 +100,9 @@ ROTULOS = {
     "acao_busca_ativa": "Registrou ação de busca ativa",
     "alerta_encerrado": "Encerrou alerta de infrequência",
     "relatorio_tecnico_emitido": "Emitiu relatório técnico",
+    "rede_registrada": "Registrou ação da rede de proteção",
+    "consulta_rede": "Consultou registro da rede de proteção",
+    "retorno_rede_registrado": "Registrou retorno da rede de proteção",
     ACESSO_NEGADO: "Acesso negado",
 }
 
@@ -120,6 +123,7 @@ ALVOS = {
     "atividade": "Encontro",
     "evidencia": "Evidência",
     "alerta": "Alerta de infrequência",
+    "registro_rede": "Registro da rede de proteção",
 }
 
 

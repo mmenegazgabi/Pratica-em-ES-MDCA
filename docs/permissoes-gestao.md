@@ -81,6 +81,40 @@ financeiros recebe a visão com `financeira: null`, sem 403. Toda consulta é re
 na auditoria (`consulta_visao_integrada`). Os valores financeiros vêm dos orçamentos do
 próprio programa no banco (vínculo só pelo id; veja `docs/persistencia-financeiro.md`).
 
+### Indicadores (US-10)
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Consultar os indicadores agregados | Todos | Programa | Programa | Programa | Todos | Todos |
+| Consultar as pendências do período (em números) | Todos | Programa | Programa | Programa | Todos | Todos |
+
+Rota: `GET /gestao/indicadores`, com `programa_id`, `inicio` e `fim` opcionais (sem
+datas, o mês atual). Sem `programa_id`, a resposta traz só os programas que a pessoa
+pode consultar; com um programa fora do seu recorte, 403 registrado na trilha. A
+resposta só tem números agregados (pessoas acompanhadas, encontros, presenças e
+ausências, frequência, horas e média das metas), sem dado pessoal, e diz se o período
+já fechou (`fechado`: o fim já passou).
+
+Rota das pendências: `GET /gestao/pendencias`, com os mesmos filtros e o mesmo recorte.
+Traz, por programa e no total, só contagens: chamadas sem registro, encontros sem
+evidência e autorizações de imagem vencidas ou revogadas. Na Visão geral, o cartão
+"Antes de fechar o período" aparece só para quem gera relatórios (coordenação, direção
+e administração).
+
+### Relatório técnico (US-11)
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Prévia e emissão para consulta interna (com dados pessoais) | Todos | — | — | — | — | Todos |
+| Prévia e emissão para circulação externa (sem dados pessoais) | Todos | — | — | — | Todos | Todos |
+| Histórico de emissões | Todos | — | — | — | Todos | Todos |
+
+Rotas: `POST /gestao/relatorios-tecnicos/previa`, `POST /gestao/relatorios-tecnicos/exportacao?formato=pdf|xlsx`
+e `GET /gestao/relatorios-tecnicos/emissoes`. A seção financeira só entra para quem vê
+valores financeiros. Cada exportação fica na trilha (`relatorio_tecnico_emitido`), e é
+de lá que vem o histórico. A direção só emite para circulação externa porque não vê
+dados individuais das pessoas atendidas.
+
 ### Pessoas atendidas (US-03)
 
 Os cadastros têm dados de crianças e famílias. A Direção não vê cadastros individuais.
@@ -131,6 +165,29 @@ Na trajetória da pessoa (T-60), quem vê o cadastro vê também que houve o ale
 ação de busca ativa e o encerramento; o resultado das ações e a justificativa do
 encerramento só aparecem para quem acompanha os alertas do programa.
 
+### Rede de proteção (US-08)
+
+Visitas domiciliares, encaminhamentos à rede e providências de proteção de direitos.
+Possível violação de direitos ganha sempre **sigilo reforçado**; os demais registros ficam
+com a equipe técnica.
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Listar os registros (sigilo reforçado aparece sem o conteúdo) | Todos | — | Programa | — | — | Todos |
+| Abrir um registro da equipe técnica | Todos | — | Programa | — | — | Todos |
+| Abrir um registro com sigilo reforçado | — | — | Programa | — | — | Todos |
+| Registrar visita, encaminhamento ou providência e registrar o retorno | — | — | Programa | — | — | Todos |
+
+Rotas: `GET`/`POST /gestao/rede`, `GET /gestao/rede/avisos`, `GET /gestao/rede/{id}` e
+`POST …/{id}/retorno`. Como no protótipo, a coordenação consulta sem editar. Os avisos de
+retorno vencido vão para o profissional responsável (quem registrou), enquanto ele
+acompanha a rede do programa. A abertura de um registro, o registro e o retorno ficam na
+auditoria (`consulta_rede`, `rede_registrada`, `retorno_rede_registrado`), sem nome nem
+relato na descrição.
+
+Na trajetória da pessoa, quem vê o cadastro vê que houve o acompanhamento da rede; a
+situação, as providências e o retorno só aparecem para quem pode abrir aquele registro.
+
 ### Programas e plano de ação (US-02)
 
 | Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
@@ -146,8 +203,8 @@ porque ainda não há programa para estar vinculado.
 
 ### Ainda sem rota na API
 
-Frequência consolidada, atendimentos técnicos (social e psicológico), relatórios e
-rede ainda não têm API. A consulta à trilha de auditoria já tem (`GET /auditoria`,
+Atendimentos técnicos (social e psicológico) ainda não têm API (as tabelas dos
+atendimentos já existem, T-62). A consulta à trilha de auditoria já tem (`GET /auditoria`,
 tela **Auditoria**): Coordenação, Direção e Administração veem tudo; a Psicologia vê só
 os próprios registros; detalhes em [permissoes-financeiro.md](permissoes-financeiro.md). A permissão de
 cada um entra nesta matriz junto com a US correspondente. Por enquanto, as telas
@@ -176,16 +233,23 @@ código.
 ```python
 PAPEIS_COM_TODAS_AS_PESSOAS = {"administracao", "coordenacao"}
 PAPEIS_QUE_ACOMPANHAM_ALERTAS = {"assistente_social"}
+PAPEIS_QUE_ACOMPANHAM_A_REDE = {"assistente_social"}
+PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS = {"administracao"}
 PAPEIS_QUE_CADASTRAM_PESSOAS = {"assistente_social"}
+PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_CADASTRAM_PROGRAMAS = {"administracao", "coordenacao"}
 PAPEIS_QUE_CONSULTAM_TODOS = {"administracao", "coordenacao", "direcao"}
+PAPEIS_QUE_EMITEM_RELATORIOS = {"administracao", "coordenacao"}
+PAPEIS_QUE_EMITEM_SO_RELATORIOS_EXTERNOS = {"direcao"}
 PAPEIS_QUE_GERENCIAM_TODOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_REGISTRAM_ATIVIDADES = {"educador"}
 PAPEIS_QUE_VEEM_FINANCEIRO_DE_TODOS = {"administracao", "coordenacao", "direcao"}
 ```
 
-Os conjuntos `PAPEIS_QUE_ACOMPANHAM_ALERTAS`, `PAPEIS_QUE_CADASTRAM_PESSOAS` e
-`PAPEIS_QUE_REGISTRAM_ATIVIDADES` valem só para vínculos; a coordenação e a
+Os conjuntos `PAPEIS_QUE_ACOMPANHAM_ALERTAS`, `PAPEIS_QUE_ACOMPANHAM_A_REDE`,
+`PAPEIS_QUE_CADASTRAM_PESSOAS` e `PAPEIS_QUE_REGISTRAM_ATIVIDADES` valem só para vínculos;
+na rede, os papéis da conta entram por `PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS` e
+`PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS`; a coordenação e a
 administração chegam a essas ações pelos papéis da conta (`PAPEIS_QUE_GERENCIAM_TODOS` e
 `PAPEIS_COM_TODAS_AS_PESSOAS`).
 

@@ -78,6 +78,17 @@ SEM_PERMISSAO_PARA_REGISTRAR = "Seu perfil não pode registrar atividades neste 
 PAPEIS_QUE_ACOMPANHAM_ALERTAS = {"assistente_social"}
 SEM_ACESSO_A_ALERTAS = "Seu perfil não acompanha os alertas deste programa."
 
+# Rede de proteção (US-08): a assistência social vinculada ao programa acompanha (registra,
+# registra o retorno e lê tudo, inclusive o sigilo reforçado); a administração também, em
+# todos os programas. A coordenação consulta todos os programas sem editar e sem abrir os
+# registros com sigilo reforçado (como no protótipo).
+PAPEIS_QUE_ACOMPANHAM_A_REDE = {"assistente_social"}
+PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS = {"administracao"}
+PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS = {"administracao", "coordenacao"}
+SEM_ACESSO_A_REDE = "Seu perfil não tem acesso à rede de proteção deste programa."
+SEM_PERMISSAO_PARA_REGISTRAR_NA_REDE = "Seu perfil consulta a rede de proteção, mas não registra."
+SEM_ACESSO_AO_SIGILO_REFORCADO = "Registro com sigilo reforçado: só a assistência social do programa abre."
+
 
 @dataclass(frozen=True)
 class Acesso:
@@ -523,3 +534,161 @@ def exigir_acesso_aos_usuarios(
     conexao: Connection = Depends(obter_conexao),
 ) -> str:
     return verificar_acesso_aos_usuarios(conexao, usuario_id, requisicao=requisicao)
+
+
+# Relatório técnico (T-75 · US-11): quem emite. A coordenação e a administração emitem nas
+# duas finalidades; a direção só para circulação externa, porque não vê dados individuais
+# das pessoas atendidas. A equipe dos programas não emite.
+PAPEIS_QUE_EMITEM_RELATORIOS = {"coordenacao", "administracao"}
+PAPEIS_QUE_EMITEM_SO_RELATORIOS_EXTERNOS = {"direcao"}
+SEM_PERMISSAO_PARA_RELATORIO = "Seu perfil não emite relatórios técnicos."
+SO_RELATORIO_EXTERNO = "Seu perfil emite só relatórios para circulação externa, sem dados pessoais."
+
+
+def finalidades_do_relatorio(conexao: Connection, usuario_id: str) -> Set[str]:
+    """Finalidades que o usuário pode emitir: {"interna", "externa"}, só {"externa"} ou nada."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id) or set()
+    if globais & PAPEIS_QUE_EMITEM_RELATORIOS:
+        return {"interna", "externa"}
+    if globais & PAPEIS_QUE_EMITEM_SO_RELATORIOS_EXTERNOS:
+        return {"externa"}
+    return set()
+
+
+def verificar_emissao_de_relatorio(
+    conexao: Connection,
+    usuario_id: str,
+    programa_id: str,
+    finalidade: str,
+    *,
+    requisicao: Optional[Request] = None,
+) -> None:
+    if not programa_existe(conexao, programa_id):
+        raise HTTPException(status_code=404, detail=PROGRAMA_NAO_ENCONTRADO)
+    permitidas = finalidades_do_relatorio(conexao, usuario_id)
+    if finalidade in permitidas:
+        return
+    _registrar_negacao(
+        conexao,
+        usuario_id,
+        alvo_tipo="programa",
+        alvo_id=programa_id,
+        operacao="relatorio_tecnico",
+        descricao=f"Tentativa de emitir relatório técnico ({finalidade}) sem permissão",
+        requisicao=requisicao,
+    )
+    raise HTTPException(status_code=403, detail=SO_RELATORIO_EXTERNO if permitidas else SEM_PERMISSAO_PARA_RELATORIO)
+
+
+@dataclass(frozen=True)
+class PermissaoNaRede:
+    """O que o usuário pode na rede de proteção de um programa (US-08)."""
+
+    consulta: bool
+    acompanha: bool
+
+    @property
+    def niveis_visiveis(self) -> frozenset:
+        """Níveis de sigilo cujo conteúdo o usuário lê."""
+        if self.acompanha:
+            return frozenset({"equipe_tecnica", "sigilo_reforcado"})
+        return frozenset({"equipe_tecnica"}) if self.consulta else frozenset()
+
+
+@dataclass(frozen=True)
+class AcessoARede:
+    usuario_id: str
+    programa_id: str
+    permissao: PermissaoNaRede
+
+
+def permissao_na_rede(
+    conexao: Connection, usuario_id: str, programa_id: str, *, hoje: Optional[date] = None
+) -> PermissaoNaRede:
+    """Sem registrar nada: só para decidir o que mostrar (lista, trajetória)."""
+    papeis = papeis_do_usuario(conexao, usuario_id, programa_id, hoje or date.today())
+    if papeis is None:
+        return PermissaoNaRede(consulta=False, acompanha=False)
+    globais, no_programa = papeis
+    acompanha = bool(globais & PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS) or bool(no_programa & PAPEIS_QUE_ACOMPANHAM_A_REDE)
+    consulta = acompanha or bool(globais & PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS)
+    return PermissaoNaRede(consulta=consulta, acompanha=acompanha)
+
+
+def verificar_acesso_a_rede(
+    conexao: Connection,
+    usuario_id: str,
+    programa_id: str,
+    *,
+    registrar: bool = False,
+    nivel_sigilo: Optional[str] = None,
+    alvo_id: Optional[str] = None,
+    requisicao: Optional[Request] = None,
+    hoje: Optional[date] = None,
+) -> AcessoARede:
+    """Quem consulta, abre (pelo nível de sigilo do registro) e registra na rede (US-08)."""
+    if not programa_existe(conexao, programa_id):
+        raise HTTPException(status_code=404, detail=PROGRAMA_NAO_ENCONTRADO)
+    permissao = permissao_na_rede(conexao, usuario_id, programa_id, hoje=hoje)
+    if registrar:
+        permitido, operacao = permissao.acompanha, "registrar_na_rede"
+        detalhe = SEM_PERMISSAO_PARA_REGISTRAR_NA_REDE if permissao.consulta else SEM_ACESSO_A_REDE
+    elif nivel_sigilo is not None:
+        permitido, operacao = nivel_sigilo in permissao.niveis_visiveis, "consultar_rede"
+        detalhe = SEM_ACESSO_AO_SIGILO_REFORCADO if permissao.consulta else SEM_ACESSO_A_REDE
+    else:
+        permitido, operacao, detalhe = permissao.consulta, "consultar_rede", SEM_ACESSO_A_REDE
+
+    if not permitido:
+        _registrar_negacao(
+            conexao,
+            usuario_id,
+            alvo_tipo="registro_rede" if alvo_id else "programa",
+            alvo_id=alvo_id or programa_id,
+            operacao=operacao,
+            descricao="Tentativa de acessar a rede de proteção sem permissão",
+            requisicao=requisicao,
+        )
+        raise HTTPException(status_code=403, detail=detalhe)
+    return AcessoARede(usuario_id=usuario_id, programa_id=programa_id, permissao=permissao)
+
+
+def _programas_com_vinculo_de_papel(
+    conexao: Connection, usuario_id: str, papeis: Set[str], hoje: Optional[date]
+) -> List[str]:
+    return list(
+        conexao.execute(
+            sa.text(
+                """
+                SELECT DISTINCT programa_id FROM vinculos_equipe
+                WHERE usuario_id = :id AND papel_id IN :papeis AND (data_saida IS NULL OR data_saida > :hoje)
+                ORDER BY programa_id
+                """
+            ).bindparams(sa.bindparam("papeis", expanding=True)),
+            {"id": usuario_id, "papeis": sorted(papeis), "hoje": hoje or date.today()},
+        ).scalars()
+    )
+
+
+def programas_com_rede_visivel(
+    conexao: Connection, usuario_id: str, hoje: Optional[date] = None
+) -> Optional[List[str]]:
+    """Programas cuja rede o usuário consulta; ``None`` quando são todos."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id)
+    if globais is None:
+        return []
+    if globais & PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS:
+        return None
+    return _programas_com_vinculo_de_papel(conexao, usuario_id, PAPEIS_QUE_ACOMPANHAM_A_REDE, hoje)
+
+
+def programas_que_acompanham_a_rede(
+    conexao: Connection, usuario_id: str, hoje: Optional[date] = None
+) -> Optional[List[str]]:
+    """Programas em que o usuário acompanha a rede (lê o sigilo reforçado); ``None`` quando são todos."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id)
+    if globais is None:
+        return []
+    if globais & PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS:
+        return None
+    return _programas_com_vinculo_de_papel(conexao, usuario_id, PAPEIS_QUE_ACOMPANHAM_A_REDE, hoje)

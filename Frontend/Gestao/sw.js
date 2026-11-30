@@ -37,11 +37,13 @@ const ARQUIVOS = [
   "telas/auditoria.js",
   "telas/atividades.js",
   "telas/equipe.js",
+  "telas/indicadores.js",
   "telas/pessoas.js",
   "telas/plano.js",
   "telas/programas.js",
   "telas/turmas.js",
   "telas/usuarios.js",
+  "telas/visao-geral.js",
   "telas/visao-integrada.js",
 ];
 

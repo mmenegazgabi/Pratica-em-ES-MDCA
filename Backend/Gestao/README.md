@@ -15,7 +15,10 @@ Gestao/
   programas.py    # programas (regras e consultas, um arquivo por assunto)
   plano_de_acao.py  # objetivos, ações, metas, registros do realizado e painel
   equipe.py       # equipe e espaços de cada programa
+  indicadores.py  # indicadores agregados por programa e período (US-10)
+  relatorio_tecnico.py  # relatório técnico do programa (US-11), desenhado por Shared/relatorios.py
   usuarios.py     # usuários e papéis da plataforma (só consulta)
+  rede.py         # rede de proteção: visitas, encaminhamentos e providências (US-08)
   routers/        # rotas FastAPI, todas com prefixo /gestao
     __init__.py   # junta todos os routers de Gestão num só
   tests/          # testes do módulo, rodados pelo job backend-gestao do CI
@@ -85,6 +88,83 @@ Respostas de erro: 404 (programa ou vínculo inexistente), 403 (sem permissão),
 409 (vínculo ativo repetido, desligamento já registrado, espaço com nome repetido),
 400 (usuário ou papel inexistente, papel `coordenacao` — que é da conta, não de vínculo —,
 saída antes da entrada) e 422 (corpo inválido).
+
+### Indicadores (US-10)
+
+`GET /gestao/indicadores?programa_id=&inicio=&fim=` devolve os indicadores do período
+(sem datas, o mês atual; com só uma das datas, o mês dela), por programa e no total. É
+o cálculo único que a tela de Indicadores, a Visão geral e o relatório técnico usam.
+
+- **Quem vê:** cada pessoa vê os programas que pode consultar (equipe: os do seu vínculo
+  ativo; direção, coordenação e administração: todos). Com `programa_id` fora do
+  recorte, **403** registrado em `log_auditoria`; programa inexistente, **404**.
+- **Período fechado:** `periodo.fechado` é verdadeiro quando o fim já passou. Um
+  período que inclui hoje ainda pode mudar. Não há fechamento manual.
+- **Números:** pessoas acompanhadas (matrícula na turma durante o período, sem lista de
+  espera), encontros realizados, presenças e ausências (falta justificada conta como
+  ausência), frequência, horas (duração da turma em cada encontro) e a média das metas
+  com o realizado acumulado até o fim do período.
+- **Sem dado pessoal:** só contagens, somas e percentuais.
+- Período invertido ou com mais de 366 dias: **400**.
+
+`GET /gestao/pendencias` (T-91, Visão geral) usa os mesmos filtros, o mesmo recorte e o
+mesmo acesso, e devolve só contagens do que falta antes de fechar o período:
+
+- **Chamadas sem registro:** dias previstos da turma (dias da semana), desde a criação
+  da turma até ontem, sem encontro registrado.
+- **Encontros sem evidência:** encontros do período sem foto ou documento.
+- **Autorizações de imagem vencidas ou revogadas:** pessoas ativas do programa sem
+  autorização vigente hoje (quem nunca teve não entra).
+
+### Relatório técnico (US-11)
+
+| Rota | O que faz |
+|---|---|
+| `POST /gestao/relatorios-tecnicos/previa` | O conteúdo do relatório (mesmas seções e linhas do arquivo) e as pendências |
+| `POST /gestao/relatorios-tecnicos/exportacao?formato=pdf\|xlsx` | O arquivo; a emissão fica na trilha (`relatorio_tecnico_emitido`) |
+| `GET /gestao/relatorios-tecnicos/emissoes` | Histórico das emissões, lido da trilha |
+
+Corpo da prévia e da exportação: `programa_id`, `inicio`, `fim` (sem datas, o mês atual),
+`finalidade` (`interna` ou `externa`), `secoes` (`plano`, `pessoas`, `atividades`,
+`indicadores`, `evidencias`, `financeiro`) e `evidencias` (ids; vazio = todas do período).
+
+- **Quem emite:** coordenação e administração, nas duas finalidades; direção, só
+  `externa`; a equipe não emite. A seção financeira só entra para quem vê valores
+  financeiros.
+- **Circulação externa sem dados pessoais:**
+  - pessoas aparecem só em número por turma;
+  - os encontros saem sem o conteúdo digitado;
+  - entram só as evidências em que todas as pessoas presentes têm autorização de imagem
+    vigente, sem descrição nem nome do arquivo.
+- **Pendências antes da versão final:** chamadas sem registro, encontros sem evidência,
+  autorizações de imagem vencidas e evidências barradas. Aparecem na prévia, mas não
+  bloqueiam a emissão.
+
+### Rede de proteção (US-08)
+
+Visitas domiciliares, encaminhamentos à rede e providências de proteção de direitos
+(tabela `registros_rede`, T-66). Quem pode está em `docs/permissoes-gestao.md`: a
+assistência social do programa e a administração acompanham; a coordenação só consulta e
+não abre os registros com sigilo reforçado.
+
+| Rota | O que faz |
+|---|---|
+| `GET /gestao/rede` | Registros dos programas que a pessoa consulta, pendentes primeiro (pelo prazo). Filtros: `programa_id`, `pessoa_id` e `situacao`. Um registro com sigilo reforçado que a pessoa não pode abrir vem com `conteudo_restrito: true` e sem destino, participantes, relato, providências e retorno |
+| `POST /gestao/rede` | Registra: `pessoa_id`, `tipo` (`encaminhamento`, `visita_domiciliar` ou `protecao_direitos`), `data`, `relato`, e opcionais `prazo_retorno`, `destino`, `participantes` e `providencias`. Quem registra é o profissional responsável |
+| `GET /gestao/rede/avisos` | Registros da própria pessoa com o retorno vencido (o aviso ao responsável) |
+| `GET /gestao/rede/{id}` | Registro completo (a consulta vai para a auditoria) |
+| `POST /gestao/rede/{id}/retorno` | Retorno da rede: `data` e `relato`. Conclui o acompanhamento (uma vez só: depois, 409) |
+
+Regras:
+
+- O nível de sigilo vem do tipo: `protecao_direitos` → `sigilo_reforcado`; os demais →
+  `equipe_tecnica`. O cliente não escolhe.
+- Proteção de direitos sem providência, encaminhamento sem prazo de retorno, registro sem
+  relato e prazo antes da data respondem **400**.
+- O registro guarda o programa e o núcleo familiar que a pessoa tem na hora (`familia`
+  na resposta).
+- `situacao` é calculada no dia: `concluido` (há retorno), `retorno_vencido` (prazo
+  passou sem retorno), `aguardando_retorno` (ainda no prazo) ou `registrado` (sem prazo).
 
 ### Auditoria (US-13)
 
