@@ -60,6 +60,9 @@ ROTULOS_DA_GESTAO = {
     "duplicidade_confirmada": "Cadastrou pessoa com possível duplicidade",
     "autorizacao_revogada": "Revogou autorização",
     "conflito_de_horario": "Matrícula com conflito de horário",
+    "rede_registrada": "Registrou ação da rede de proteção",
+    "consulta_rede": "Consultou registro da rede de proteção",
+    "retorno_rede_registrado": "Registrou retorno da rede de proteção",
     ACESSO_NEGADO: "Acesso negado",
 }
 ROTULOS_DA_PLATAFORMA = {
