@@ -15,19 +15,25 @@ Por enquanto a linha do tempo junta o que o cadastro já guarda:
   acompanha os alertas do programa (coordenação, assistência social e administração);
   para o resto da equipe fica só o registro de que houve o contato, como no protótipo.
 
-Atendimentos (US-07) e rede de proteção (US-08) entram aqui quando
-cada uma existir, com o sigilo de cada registro.
+- rede de proteção (US-08, T-66): cada visita, encaminhamento ou providência de proteção
+  e o retorno da rede. A situação, as providências e o retorno só aparecem para quem pode
+  ler aquele registro (o nível de sigilo vale registro a registro); para o resto da equipe
+  fica só que houve o acompanhamento, sem link, como no protótipo.
+
+Atendimentos técnicos (US-07) entram aqui com a API deles (T-63), com o sigilo de cada
+registro.
 """
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import List, Optional
+from typing import AbstractSet, List, Optional
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from Gestao.alertas import TIPOS_DE_ACAO
 from Gestao.pessoas import nome_da_familia
+from Gestao.rede import SITUACOES, TIPOS as TIPOS_DA_REDE, situacao as situacao_da_rede
 
 CADASTRO = "cadastro"
 RESPONSAVEL = "responsavel"
@@ -37,10 +43,13 @@ MATRICULA = "matricula"
 FREQUENCIA = "frequencia"
 ALERTA = "alerta"
 BUSCA_ATIVA = "busca_ativa"
+REDE = "rede"
 
 NOMES_DE_AUTORIZACAO = {"uso_de_imagem": "uso de imagem"}
 CONTATO_SEM_DETALHES = "Contato de acompanhamento registrado pela equipe técnica."
 ENCERRAMENTO_SEM_DETALHES = "Acompanhamento encerrado pela equipe técnica."
+REDE_SEM_DETALHES = "Acompanhamento registrado pela equipe técnica."
+RETORNO_SEM_DETALHES = "Retorno da rede registrado pela equipe técnica."
 
 
 @dataclass(frozen=True)
@@ -53,6 +62,8 @@ class Evento:
     # Frequência: o encontro, para a tela abrir a chamada.
     programa_id: Optional[str] = None
     atividade_id: Optional[str] = None
+    # Rede de proteção: o registro, só para quem pode abri-lo.
+    registro_rede_id: Optional[str] = None
 
 
 def _data_br(dia: date) -> str:
@@ -64,12 +75,20 @@ def _meia_noite(dia: date, fuso) -> datetime:
 
 
 def trajetoria(
-    conexao: Connection, pessoa_id: str, *, hoje: Optional[date] = None, ve_acompanhamento: bool = False
+    conexao: Connection,
+    pessoa_id: str,
+    *,
+    hoje: Optional[date] = None,
+    ve_acompanhamento: bool = False,
+    niveis_da_rede_visiveis: AbstractSet[str] = frozenset(),
 ) -> List[Evento]:
     """Eventos da pessoa, do mais recente para o mais antigo. A rota já conferiu o acesso.
 
     ``ve_acompanhamento``: quem pede acompanha os alertas do programa e vê o resultado das
     ações de busca ativa e a justificativa do encerramento.
+
+    ``niveis_da_rede_visiveis``: níveis de sigilo dos registros da rede de proteção cujo
+    conteúdo quem pede pode ler (``equipe_tecnica``, ``sigilo_reforcado``).
     """
     hoje = hoje or date.today()
     eventos: List[Evento] = []
@@ -221,7 +240,54 @@ def trajetoria(
         )
 
     eventos.extend(_eventos_de_alertas(conexao, pessoa_id, fuso, ve_acompanhamento))
+    eventos.extend(_eventos_da_rede(conexao, pessoa_id, fuso, hoje, niveis_da_rede_visiveis))
     return sorted(eventos, key=lambda e: e.data, reverse=True)
+
+
+def _eventos_da_rede(
+    conexao: Connection, pessoa_id: str, fuso, hoje: date, niveis_visiveis: AbstractSet[str]
+) -> List[Evento]:
+    eventos: List[Evento] = []
+    for r in conexao.execute(
+        sa.text(
+            """
+            SELECT id, tipo, data, prazo_retorno, providencias, nivel_sigilo, criado_em,
+                   retorno_em, retorno_relato
+            FROM registros_rede WHERE pessoa_id = :id
+            """
+        ),
+        {"id": pessoa_id},
+    ):
+        le = r.nivel_sigilo in niveis_visiveis
+        tipo = TIPOS_DA_REDE.get(r.tipo, r.tipo).lower()
+        if le:
+            situacao = SITUACOES[situacao_da_rede(r.prazo_retorno, r.retorno_em, hoje)]
+            prazo = f" até {_data_br(r.prazo_retorno)}" if r.prazo_retorno and r.retorno_em is None else ""
+            descricao = f"{situacao}{prazo}." + (f" Providências: {r.providencias}" if r.providencias else "")
+        else:
+            descricao = REDE_SEM_DETALHES
+        # Como na busca ativa: vale a data informada; registrado no próprio dia, entra na hora.
+        no_dia = r.criado_em.astimezone(fuso).date() == r.data
+        eventos.append(
+            Evento(
+                data=r.criado_em if no_dia else _meia_noite(r.data, fuso),
+                tipo=REDE,
+                titulo=f"Rede de proteção: {tipo}",
+                descricao=descricao,
+                registro_rede_id=r.id if le else None,
+            )
+        )
+        if r.retorno_em is not None:
+            eventos.append(
+                Evento(
+                    data=_meia_noite(r.retorno_em, fuso),
+                    tipo=REDE,
+                    titulo=f"Retorno da rede de proteção ({tipo})",
+                    descricao=r.retorno_relato if le else RETORNO_SEM_DETALHES,
+                    registro_rede_id=r.id if le else None,
+                )
+            )
+    return eventos
 
 
 def _eventos_de_alertas(conexao: Connection, pessoa_id: str, fuso, ve_acompanhamento: bool) -> List[Evento]:
