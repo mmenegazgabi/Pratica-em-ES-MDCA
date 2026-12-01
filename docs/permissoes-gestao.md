@@ -201,15 +201,33 @@ Rotas: `/gestao/programas`, `/gestao/programas/{id}` e as sub-rotas do plano de 
 consultar. Cadastrar um programa novo fica com a coordenação e a administração,
 porque ainda não há programa para estar vinculado.
 
-### Ainda sem rota na API
+### Atendimentos técnicos (US-07)
 
-Atendimentos técnicos (social e psicológico) ainda não têm API (as tabelas dos
-atendimentos já existem, T-62). A consulta à trilha de auditoria já tem (`GET /auditoria`,
-tela **Auditoria**): Coordenação, Direção e Administração veem tudo; a Psicologia vê só
-os próprios registros; detalhes em [permissoes-financeiro.md](permissoes-financeiro.md). A permissão de
-cada um entra nesta matriz junto com a US correspondente. Por enquanto, as telas
-dessas funcionalidades são só demonstração, com o menu por perfil em
-[`Frontend/Gestao/base/papeis.js`](../Frontend/Gestao/base/papeis.js).
+Atendimentos sociais e psicológicos, com versões: cada edição é uma versão nova e a
+anterior fica no histórico com autor e horário. **Todo atendimento psicológico é restrito**
+ao profissional que o registrou; o social fica com a equipe técnica, a não ser que quem
+registra o marque como restrito.
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Listar (que o registro existe, sem relato) | Todos | — | Programa | Programa | — | Todos |
+| Abrir um registro da equipe técnica e ver os acessos | — | — | Programa | Programa | — | Todos |
+| Abrir um registro restrito e ver os acessos | — | — | Só o próprio | Só o próprio | — | Todos |
+| Registrar atendimento | — | — | Programa (social) | Programa (psicológico) | — | — |
+| Editar (nova versão) | — | — | Programa, se lê | Programa, se lê | — | — |
+
+Rotas: `GET`/`POST /gestao/atendimentos`, `GET /gestao/atendimentos/{id}`,
+`POST …/{id}/versoes` e `GET …/{id}/acessos`. Na lista, o registro que a pessoa não pode
+abrir vem com `conteudo_restrito: true`. A abertura, o registro e cada edição ficam na
+auditoria (`consulta_atendimento`, `atendimento_registrado`, `atendimento_editado`), com a
+descrição "Atendimento · Programa", sem relato nem nome. Na trajetória da pessoa, quem não
+lê o registro vê só "Registro técnico restrito", sem conteúdo nem link.
+
+### Trilha de auditoria
+
+A consulta à trilha (`GET /auditoria`, tela **Auditoria**) é do Financeiro: Coordenação,
+Direção e Administração veem tudo; a Psicologia vê só os próprios registros; detalhes em
+[permissoes-financeiro.md](permissoes-financeiro.md).
 
 ## Regras gerais
 
@@ -232,6 +250,7 @@ código.
 
 ```python
 PAPEIS_COM_TODAS_AS_PESSOAS = {"administracao", "coordenacao"}
+PAPEIS_DA_EQUIPE_TECNICA = {"assistente_social", "psicologo"}
 PAPEIS_QUE_ACOMPANHAM_ALERTAS = {"assistente_social"}
 PAPEIS_QUE_ACOMPANHAM_A_REDE = {"assistente_social"}
 PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS = {"administracao"}
@@ -242,12 +261,15 @@ PAPEIS_QUE_CONSULTAM_TODOS = {"administracao", "coordenacao", "direcao"}
 PAPEIS_QUE_EMITEM_RELATORIOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_EMITEM_SO_RELATORIOS_EXTERNOS = {"direcao"}
 PAPEIS_QUE_GERENCIAM_TODOS = {"administracao", "coordenacao"}
+PAPEIS_QUE_LEEM_TODOS_OS_ATENDIMENTOS = {"administracao"}
+PAPEIS_QUE_LISTAM_OS_ATENDIMENTOS_DE_TODOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_REGISTRAM_ATIVIDADES = {"educador"}
 PAPEIS_QUE_VEEM_FINANCEIRO_DE_TODOS = {"administracao", "coordenacao", "direcao"}
 ```
 
-Os conjuntos `PAPEIS_QUE_ACOMPANHAM_ALERTAS`, `PAPEIS_QUE_ACOMPANHAM_A_REDE`,
-`PAPEIS_QUE_CADASTRAM_PESSOAS` e `PAPEIS_QUE_REGISTRAM_ATIVIDADES` valem só para vínculos;
+Os conjuntos `PAPEIS_DA_EQUIPE_TECNICA`, `PAPEIS_QUE_ACOMPANHAM_ALERTAS`,
+`PAPEIS_QUE_ACOMPANHAM_A_REDE`, `PAPEIS_QUE_CADASTRAM_PESSOAS` e
+`PAPEIS_QUE_REGISTRAM_ATIVIDADES` valem só para vínculos;
 na rede, os papéis da conta entram por `PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS` e
 `PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS`; a coordenação e a
 administração chegam a essas ações pelos papéis da conta (`PAPEIS_QUE_GERENCIAM_TODOS` e

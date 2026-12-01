@@ -20,13 +20,15 @@ Por enquanto a linha do tempo junta o que o cadastro já guarda:
   ler aquele registro (o nível de sigilo vale registro a registro); para o resto da equipe
   fica só que houve o acompanhamento, sem link, como no protótipo.
 
-Atendimentos técnicos (US-07) entram aqui com a API deles (T-63), com o sigilo de cada
-registro.
+- atendimentos técnicos (US-07, T-63): cada atendimento social ou psicológico, na data
+  da versão atual. Quem pode ler o registro vê o tipo, as providências e o link; para o
+  resto da equipe fica só "Registro técnico restrito", sem conteúdo nem link, como no
+  protótipo.
 """
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import AbstractSet, List, Optional
+from typing import AbstractSet, Callable, List, Optional
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
@@ -44,12 +46,14 @@ FREQUENCIA = "frequencia"
 ALERTA = "alerta"
 BUSCA_ATIVA = "busca_ativa"
 REDE = "rede"
+ATENDIMENTO = "atendimento"
 
 NOMES_DE_AUTORIZACAO = {"uso_de_imagem": "uso de imagem"}
 CONTATO_SEM_DETALHES = "Contato de acompanhamento registrado pela equipe técnica."
 ENCERRAMENTO_SEM_DETALHES = "Acompanhamento encerrado pela equipe técnica."
 REDE_SEM_DETALHES = "Acompanhamento registrado pela equipe técnica."
 RETORNO_SEM_DETALHES = "Retorno da rede registrado pela equipe técnica."
+ATENDIMENTO_SEM_DETALHES = "Conteúdo disponível apenas ao profissional autorizado."
 
 
 @dataclass(frozen=True)
@@ -64,6 +68,8 @@ class Evento:
     atividade_id: Optional[str] = None
     # Rede de proteção: o registro, só para quem pode abri-lo.
     registro_rede_id: Optional[str] = None
+    # Atendimento técnico: o registro, só para quem pode abri-lo.
+    atendimento_id: Optional[str] = None
 
 
 def _data_br(dia: date) -> str:
@@ -81,6 +87,7 @@ def trajetoria(
     hoje: Optional[date] = None,
     ve_acompanhamento: bool = False,
     niveis_da_rede_visiveis: AbstractSet[str] = frozenset(),
+    le_atendimento: Callable[[str, str], bool] = lambda nivel, profissional: False,
 ) -> List[Evento]:
     """Eventos da pessoa, do mais recente para o mais antigo. A rota já conferiu o acesso.
 
@@ -89,6 +96,8 @@ def trajetoria(
 
     ``niveis_da_rede_visiveis``: níveis de sigilo dos registros da rede de proteção cujo
     conteúdo quem pede pode ler (``equipe_tecnica``, ``sigilo_reforcado``).
+
+    ``le_atendimento(nivel_sigilo, profissional_id)``: se quem pede lê aquele atendimento.
     """
     hoje = hoje or date.today()
     eventos: List[Evento] = []
@@ -241,6 +250,7 @@ def trajetoria(
 
     eventos.extend(_eventos_de_alertas(conexao, pessoa_id, fuso, ve_acompanhamento))
     eventos.extend(_eventos_da_rede(conexao, pessoa_id, fuso, hoje, niveis_da_rede_visiveis))
+    eventos.extend(_eventos_de_atendimentos(conexao, pessoa_id, fuso, le_atendimento))
     return sorted(eventos, key=lambda e: e.data, reverse=True)
 
 
@@ -347,6 +357,36 @@ def _eventos_de_alertas(conexao: Connection, pessoa_id: str, fuso, ve_acompanham
                 tipo=BUSCA_ATIVA,
                 titulo=f"Busca ativa: {TIPOS_DE_ACAO.get(ac.tipo, ac.tipo).lower()}",
                 descricao=f"{ac.resultado} (por {ac.responsavel})" if ve_acompanhamento else CONTATO_SEM_DETALHES,
+            )
+        )
+    return eventos
+
+
+def _eventos_de_atendimentos(conexao: Connection, pessoa_id: str, fuso, le: Callable[[str, str], bool]) -> List[Evento]:
+    eventos: List[Evento] = []
+    for a in conexao.execute(
+        sa.text(
+            """
+            SELECT a.id, a.tipo, a.nivel_sigilo, a.profissional_id, v.data, v.providencias
+            FROM atendimentos a
+            JOIN LATERAL (
+                SELECT data, providencias FROM atendimentos_versoes
+                WHERE atendimento_id = a.id ORDER BY numero DESC LIMIT 1
+            ) v ON true
+            WHERE a.pessoa_id = :id
+            """
+        ),
+        {"id": pessoa_id},
+    ):
+        pode = le(a.nivel_sigilo, a.profissional_id)
+        tipo = "psicológico" if a.tipo == "psicologico" else "social"
+        eventos.append(
+            Evento(
+                data=_meia_noite(a.data, fuso),
+                tipo=ATENDIMENTO,
+                titulo=f"Atendimento {tipo}" if pode else "Registro técnico restrito",
+                descricao=(a.providencias or "Atendimento registrado.") if pode else ATENDIMENTO_SEM_DETALHES,
+                atendimento_id=a.id if pode else None,
             )
         )
     return eventos

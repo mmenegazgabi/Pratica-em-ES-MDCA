@@ -8,10 +8,11 @@ mostra (``ROTULOS``, lidos por ``Financeiro/auditoria.py``). A tabela só aceita
 O que a Gestão registra (US-13):
 
 - **Consultas a dados sensíveis:** cadastro e trajetória de uma pessoa atendida, chamada
-  de um encontro (nomes e presenças) e alerta de infrequência. Listas não entram: só a
+  de um encontro (nomes e presenças), alerta de infrequência e atendimento técnico. Listas não entram: só a
   abertura de um registro individual.
 - **Alterações:** todo cadastro e mudança em programas, plano de ação, equipe, espaços,
-  pessoas, documentos, autorizações, turmas, matrículas, encontros e evidências.
+  pessoas, documentos, autorizações, turmas, matrículas, encontros, evidências e
+  atendimentos técnicos (cada edição é uma versão nova).
 - **Acessos negados** (``acesso_negado``), downloads e os eventos automáticos (alerta).
 
 Cada evento guarda quem fez, quando, a ação, o item (``alvo_tipo`` e ``alvo_id``) e o
@@ -40,6 +41,7 @@ CONSULTA_PESSOA = "consulta_pessoa"
 CONSULTA_TRAJETORIA = "consulta_trajetoria"
 CONSULTA_CHAMADA = "consulta_chamada"
 CONSULTA_ALERTA = "consulta_alerta"
+CONSULTA_ATENDIMENTO = "consulta_atendimento"
 
 # Alterações.
 PROGRAMA_CADASTRADO = "programa_cadastrado"
@@ -62,6 +64,8 @@ LISTA_DE_ESPERA_CHAMADA = "lista_de_espera_chamada"
 MATRICULA_DESLIGADA = "matricula_desligada"
 ENCONTRO_REGISTRADO = "encontro_registrado"
 EVIDENCIA_ENVIADA = "evidencia_enviada"
+ATENDIMENTO_REGISTRADO = "atendimento_registrado"
+ATENDIMENTO_EDITADO = "atendimento_editado"
 
 # Texto da coluna "Ação" na tela de Auditoria. Toda ação que a Gestão grava tem rótulo
 # (um teste confere); sem rótulo, a tela mostraria o código.
@@ -70,6 +74,7 @@ ROTULOS = {
     CONSULTA_TRAJETORIA: "Consultou trajetória de pessoa atendida",
     CONSULTA_CHAMADA: "Consultou chamada de encontro",
     CONSULTA_ALERTA: "Consultou alerta de infrequência",
+    CONSULTA_ATENDIMENTO: "Consultou atendimento técnico",
     "consulta_visao_integrada": "Consultou a visão integrada",
     PROGRAMA_CADASTRADO: "Cadastrou programa",
     PROGRAMA_EDITADO: "Editou programa",
@@ -94,6 +99,8 @@ ROTULOS = {
     "conflito_de_horario": "Matrícula com conflito de horário",
     ENCONTRO_REGISTRADO: "Registrou encontro e chamada",
     EVIDENCIA_ENVIADA: "Enviou evidência de atividade",
+    ATENDIMENTO_REGISTRADO: "Registrou atendimento técnico",
+    ATENDIMENTO_EDITADO: "Editou atendimento técnico (nova versão)",
     "download_evidencia": "Baixou evidência de atividade",
     "download_documento": "Baixou documento de pessoa atendida",
     "alerta_infrequencia": "Alerta de infrequência criado",
@@ -124,6 +131,7 @@ ALVOS = {
     "evidencia": "Evidência",
     "alerta": "Alerta de infrequência",
     "registro_rede": "Registro da rede de proteção",
+    "atendimento": "Atendimento",
 }
 
 

@@ -19,6 +19,7 @@ Gestao/
   relatorio_tecnico.py  # relatório técnico do programa (US-11), desenhado por Shared/relatorios.py
   usuarios.py     # usuários e papéis da plataforma (só consulta)
   rede.py         # rede de proteção: visitas, encaminhamentos e providências (US-08)
+  atendimentos.py # atendimentos técnicos com sigilo por padrão e versões (US-07)
   routers/        # rotas FastAPI, todas com prefixo /gestao
     __init__.py   # junta todos os routers de Gestão num só
   tests/          # testes do módulo, rodados pelo job backend-gestao do CI
@@ -184,6 +185,34 @@ Auditoria (`GET /auditoria`), com filtros por módulo, pessoa, ação e período
 - **Rótulos da tela** ("Consultou cadastro de pessoa atendida"): ficam em `ROTULOS`, em
   `Gestao/auditoria.py`. O `Financeiro/auditoria.py` lê de lá. Um teste confere que toda
   ação gravada pela Gestão tem rótulo.
+
+### Atendimentos técnicos (US-07)
+
+Atendimentos sociais e psicológicos com sigilo por padrão e versões (tabelas
+`atendimentos` e `atendimentos_versoes`, T-62; API da T-63). Quem pode está em
+`docs/permissoes-gestao.md`.
+
+| Rota | O que faz |
+|---|---|
+| `GET /gestao/atendimentos` | Atendimentos dos programas que a pessoa vê, os mais recentes primeiro, sem o relato. Filtros: `programa_id` e `pessoa_id`. O que a pessoa não pode abrir vem com `conteudo_restrito: true` |
+| `POST /gestao/atendimentos` | Registra (versão 1): `pessoa_id`, `tipo` (`social` ou `psicologico`, o do papel de quem registra), `data`, `relato`, e opcionais `modalidade` (`individual`, `familiar`, `em_grupo`), `participantes`, `providencias` e `nivel_sigilo` (só o social escolhe) |
+| `GET /gestao/atendimentos/{id}` | Registro com a versão atual (`atual`), o histórico (`versoes`, da mais recente para a mais antiga, com autor e horário) e `pode_editar`. A consulta vai para a auditoria |
+| `POST /gestao/atendimentos/{id}/versoes` | Edição confirmada: uma versão nova e completa (`data`, `relato`, `modalidade`, `participantes`, `providencias`) |
+| `GET /gestao/atendimentos/{id}/acessos` | Quem consultou, registrou, editou ou tentou abrir o registro (da trilha), para quem pode abri-lo |
+
+Regras:
+
+- O psicológico é sempre `restrito`: só o profissional que registrou (e a administração)
+  lê o conteúdo. O psicólogo vê só os próprios registros. Pedir `equipe_tecnica` num
+  psicológico responde **400**.
+- O social é `equipe_tecnica` por padrão: a assistência social e a psicologia do programa
+  leem. Marcado como `restrito`, só quem registrou lê.
+- O atendimento guarda o programa e o núcleo familiar que a pessoa tem na hora.
+- As versões nunca mudam (o banco barra UPDATE e DELETE); duas edições ao mesmo tempo
+  respondem **409** para a segunda.
+- Os atendimentos entram na trajetória da pessoa; quem não lê o registro vê só "Registro
+  técnico restrito".
+- Os critérios da US-07 (T-65) estão em `tests/test_gestao_us07_criterios.py`.
 
 ## Acesso às rotas de programa (provisório até a T-33)
 
