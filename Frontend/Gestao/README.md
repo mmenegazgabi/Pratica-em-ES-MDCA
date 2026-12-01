@@ -25,7 +25,7 @@ Gestao/
     formulario.js # formulário em diálogo que mostra a recusa da API sem fechar
     fila.js       # fila do aparelho (IndexedDB) do registro em campo e sincronização
     copia-local.js # última agenda e lista da turma, para a chamada sem rede
-  telas/          # telas ligadas à API (programas, equipe, usuarios)
+  telas/          # telas ligadas à API (início, programas, turmas, pessoas, atividades, alertas…)
   tests/          # node --test + jsdom
 ```
 
@@ -33,35 +33,43 @@ Gestao/
 
 | Tela | Rota da API | Situação |
 |---|---|---|
-| Programas (lista, com identificador e vigência) | `GET /gestao/programas` | ligada (T-00g; colunas da T-45) |
+| Início por papel (`#/inicio`, `telas/inicio.js`): saudação, cartão com a ação principal do papel e "Seus programas"; na Direção, o total da MDCA e a tabela por programa | `GET /gestao/indicadores`, `GET /gestao/programas`, agenda, alertas, `GET /admin/usuarios` e, pelo Financeiro, `/lancamentos`, `/orcamentos?vigentes_em=`, `/projetos` | ligada (redesenho) |
+| Programas (`#/programas`, `telas/programas.js`): lista com a meta do mês de cada programa | `GET /gestao/programas` | ligada (redesenho) |
 | Novo programa (`#/programas/novo`) e Editar programa (`#/programas/{id}/editar`) | `POST /gestao/programas`, `PATCH /gestao/programas/{id}` | ligada (T-45) |
-| Programa: resumo (`#/programas/{id}`) | `GET /gestao/programas/{id}` | ligada (T-45) |
+| Programa, tela única (`#/programas/{id}`, `telas/programa.js`): resumo, metas e, em texto, o orçamento (Restam R$ X de R$ Y) | `GET /gestao/programas/{id}`, `…/painel` e, pelo Financeiro, `/orcamentos` | ligada (redesenho) |
 | Plano e metas (`#/programas/{id}/plano`) | `…/objetivos`, `…/acoes`, `…/metas`, `…/metas/{meta}/registros`, `…/painel` | ligada (T-45) |
 | Equipe e espaços do programa (`#/programas/{id}/equipe`) | `…/equipe`, `…/equipe/{vinculo}/desligamento`, `…/espacos`, `/gestao/usuarios`, `/gestao/papeis` | ligada (T-40) |
-| Usuários e acessos (administração) | `GET /gestao/usuarios` | ligada, só consulta (T-40) |
-| Atividades e frequência (`#/atividades`, `#/atividades/{programa}`) | `…/agenda` | ligada (T-57) |
-| Registrar o encontro, em 4 passos (`#/atividades/{programa}/registro/{turma}?data=`) | `…/turmas/{turma}` (lista), `…/turmas/{turma}/atividades`, `…/atividades/{id}/evidencias` (pela fila) | ligada (T-57) |
+| Turmas (`#/turmas`, `telas/turmas.js`): participantes e fila de espera separados | `…/turmas`, `…/turmas/{turma}` | ligada (redesenho) |
+| Pessoas (`#/pessoas`, `telas/pessoas.js`): busca que filtra enquanto se digita, cadastro em uma página e perfil sem abas | `GET /gestao/pessoas`, `POST /gestao/pessoas` | ligada (redesenho) |
+| Atividades e frequência (`#/atividades`, `#/atividades/{programa}`): agenda por dia, com a semana em setas | `…/agenda` | ligada (T-57; redesenho) |
+| Registrar o encontro, com a chamada em uma página (`#/atividades/{programa}/registro/{turma}?data=`) | `…/turmas/{turma}` (lista), `…/turmas/{turma}/atividades`, `…/atividades/{id}/evidencias` (pela fila) | ligada (T-57; redesenho) |
 | Registros no dispositivo · fila local (`#/sincronizacao`) | a fila do aparelho | ligada (T-57) |
 | Encontro registrado: chamada e evidências (`#/atividades/{programa}/encontro/{atividade}`, aberto pela agenda, pela trajetória e pelo alerta) | `…/atividades/{id}`, `…/evidencias/{id}/arquivo` | ligada (T-89) |
-| Alertas e busca ativa (`#/alertas`, `#/alertas/{id}`) | `GET /gestao/alertas`, `GET /gestao/alertas/{id}`, `…/acoes`, `…/encerramento` | ligada (T-60) |
-| Início por papel (`#/inicio`, `telas/inicio.js`): saudação, cartão com a ação principal do papel e "Seus programas"; na Direção, o total da MDCA e a tabela por programa | `GET /gestao/indicadores`, `GET /gestao/programas`, agenda, alertas, `GET /admin/usuarios` e, pelo Financeiro, `/lancamentos`, `/orcamentos?vigentes_em=`, `/projetos` | ligada (redesenho, Task 6) |
+| Alertas (`#/alertas`, `#/alertas/{id}`): uma ação principal por alerta | `GET /gestao/alertas`, `GET /gestao/alertas/{id}`, `…/acoes`, `…/encerramento` | ligada (T-60; redesenho) |
+| Indicadores (`#/indicadores`): mês com setas, totais e um cartão por programa | `GET /gestao/indicadores` | ligada (redesenho) |
+| Relatórios (`#/relatorios`, `telas/relatorios.js`): prestação de contas, com prévia, PDF e planilha | `GET /relatorios/prestacao-contas` e os relatórios da Gestão | ligada (redesenho) |
+| Auditoria (`#/auditoria`, `telas/auditoria.js`): ações em frases, com chips e seletor de período; módulos Gestão, Financeiro e plataforma | `GET /auditoria` | ligada (redesenho) |
 | Avisos da equipe: contador de alertas abertos no item Alertas do menu (`base/avisos.js`) | `GET /gestao/alertas?situacao=aberto`, só para quem acompanha alertas; os avisos fictícios de infrequência saem, os de rede de proteção e aprendizagem seguem na demonstração | ligada (T-90) |
-| Demais telas | — | demonstração, até a US de cada uma |
+| Aprendizagem, Importação e piloto, Atendimentos, Rede de proteção, Guia, Mapa e Prévia para celular | — | demonstração, até a US de cada uma |
 
 - **Equipe e espaços:** aberta pelo link de cada programa na lista. Mostra a equipe com
   o histórico (quem saiu aparece como Desligado) e os espaços. Coordenação e
   administração veem os botões de vincular, desligar (com data de saída obrigatória) e
   cadastrar espaço. Os programas fictícios do protótipo (`p1`…) continuam na
   demonstração.
-- **Programas (T-45):** cada programa do cadastro real tem as abas Resumo, Plano e metas
-  e Equipe e espaços. O cadastro bloqueia o envio quando falta campo obrigatório e mostra
+- **Programas (T-45):** cada programa do cadastro real tem a tela única do programa e as
+  páginas Plano e metas e Equipe e espaços. O cadastro bloqueia o envio quando falta campo obrigatório e mostra
   a recusa da API (ex.: identificador repetido). No plano, cada meta mostra planejado,
   realizado e percentual; a ação mostra a média dos percentuais das suas metas, porque
   metas da mesma ação podem ter unidades diferentes. Os botões de cadastro, edição e
   registro aparecem para coordenação e administração; quem gerencia de fato será
   conferido pela API na T-87.
-- **Usuários e acessos:** contas com perfis da plataforma e vínculos ativos. Criar e
-  editar contas ainda não têm rota na API.
+- **Contas (Administração):** a criação e edição de contas fica na tela Contas de
+  `Frontend/Admin/`, aberta pelo menu da plataforma; a Gestão não tem mais tela de
+  usuários (`#/usuarios` leva para lá).
+- **Menu único:** o menu de cada papel vem de `Frontend/Shared/menu-plataforma.js` e é o
+  mesmo na Gestão, no Financeiro e na Administração; Visão geral e Visão integrada saíram
+  (o dinheiro do programa aparece na tela do programa).
 
 Para ligar uma tela nova:
 

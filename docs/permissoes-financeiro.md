@@ -38,6 +38,7 @@ mesmos da Gestão. Implementação: `Backend/Financeiro/autenticacao.py`; testes
 | Lançar despesa (com foto) | `POST /lancamentos`, `/rascunhos/.../completar` | Sim | Sim | Sim | No programa do vínculo |
 | Ver lista de lançamentos | `GET /lancamentos` | Todos | Todos | Todos | Só os próprios |
 | Ver um lançamento | `GET /lancamentos/{id}` | Sim | Sim | Sim | Só os próprios (404 nos outros) |
+| Ver o histórico de uma despesa (quem fez o quê e quando; só os registros dela, não a trilha toda) | `GET /lancamentos/{id}/historico` | Sim | Sim | Sim | Só os próprios (404 nos outros) |
 | Aprovar / rejeitar despesa | `PATCH /lancamentos/{id}/aprovar`, `/rejeitar` | Sim | Sim | **Não** | — |
 | Reenviar despesa rejeitada | `PATCH /lancamentos/{id}/reenviar` | Quem lançou | Quem lançou | Quem lançou | Quem lançou |
 | Conciliar com o extrato | `PATCH /lancamentos/{id}/conciliar` | — | — | Sim | — |

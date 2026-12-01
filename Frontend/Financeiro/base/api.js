@@ -104,30 +104,6 @@ const rota = (id) => encodeURIComponent(id);
 // Projetos (lista, status) e o painel da Direção saíram daqui: a tela do programa fica na
 // Gestão e chama a API do Financeiro por Gestao/base/api.js.
 
-/**
- * Relatório oficial de prestação de contas (PDF ou XLSX) como Blob.
- * parametros: {projeto_id, data_inicio, data_fim, formato}. Devolve {status, blob, nome, corpo}:
- * `nome` vem do Content-Disposition (ou null) e `corpo` é o JSON do erro.
- */
-export async function baixarRelatorio(parametros = {}) {
-  try {
-    const resposta = await fetch(urlDaApi() + `/relatorios/prestacao-contas${consulta(parametros)}`, { headers: cabecalhos() });
-    sessaoRecusada(resposta.status);
-    if (!resposta.ok) {
-      let corpo = null;
-      try {
-        corpo = await resposta.json();
-      } catch {
-        /* resposta sem JSON */
-      }
-      return { status: resposta.status, blob: null, nome: null, corpo };
-    }
-    return { status: resposta.status, blob: await resposta.blob(), nome: nomeDoArquivo(resposta.headers.get("Content-Disposition")), corpo: null };
-  } catch {
-    return { status: 0, blob: null, nome: null, corpo: null };
-  }
-}
-
 export const listarOrcamentos = (vigentesEm) => requisitar(`/orcamentos${consulta({ vigentes_em: vigentesEm })}`);
 export const obterOrcamento = (id) => requisitar(`/orcamentos/${rota(id)}`);
 export const criarOrcamento = (dados) => requisitar("/orcamentos", comJson("POST", dados));

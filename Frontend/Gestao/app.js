@@ -22,7 +22,7 @@ import { armazenamentoDoAparelho, criarFila } from './base/fila.js';
 import { apagarCopias } from './base/copia-local.js';
 import { encerrarSessao, enviarEvidencia, listarAlertas, listarProgramas, registrarAtividade, sessaoAtiva } from './base/api.js';
 import { criarAvisos } from './base/avisos.js';
-import { abrirFormulario, campo } from './base/formulario.js';
+import { campo } from './base/formulario.js';
 import { menuDaPlataforma, papelDaPlataforma, sincronizarPapel } from '../Shared/menu-plataforma.js';
 import { icone } from '../Financeiro/base/icones.js';
 const $ = (s, root = document) => root.querySelector(s);
@@ -305,7 +305,6 @@ function integratedContent(ps){return info('Consulta autorizada de execução f�
 /* Início por papel (telas/inicio.js · spec §7.1): a saudação e o conteúdo vêm da própria tela. */
 function dashboardApiPage(){return '<div id="tela-api"></div>'}
 function indicatorsApiPage(){return '<div id="tela-api"></div>'}
-function integratedPage(){return head('Um programa, duas perspectivas','Resultados e recursos associados ao mesmo Programa/Projeto.')+filters()+'<section class="card"><div class="card-head"><div><h2>Execução física e financeira</h2><small>Somente consulta · valores ilustrativos do protótipo</small></div>'+badge('Acesso autorizado')+'</div><div class="card-body">'+integratedContent(scope(db.programs))+'</div></section>'}
 function reportsApiPage(){return '<div id="tela-api"></div>'}
 function auditApiPage(){return head('Auditoria','Ações registradas na Gestão, no Financeiro e no acesso à plataforma, só para consulta.')+'<div id="tela-api"></div>'}
 function importPage(step='arquivo'){let body='';

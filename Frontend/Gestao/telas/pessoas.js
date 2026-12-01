@@ -18,7 +18,7 @@
 
 import * as api from "../base/api.js";
 import { ErroApi } from "../base/api.js";
-import { carregando, carregarNaTela } from "../base/estados.js";
+import { carregarNaTela } from "../base/estados.js";
 import { el, secao } from "../base/dom.js";
 import { abrirFormulario, campo, hojeIso, selecao } from "../base/formulario.js";
 import { validarArquivo } from "./atividades.js";

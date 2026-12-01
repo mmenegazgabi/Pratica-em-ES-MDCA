@@ -58,7 +58,6 @@ const motivoDoErro = (erro) => (erro instanceof ErroApi ? erro.detalhe || erro.m
 
 // --- Lista ---------------------------------------------------------------------------
 
-
 /** Uma linha por alerta: a pessoa e "N faltas seguidas · turma"; a linha toda abre o detalhe. */
 function linhaDoAlerta(a) {
   return el(

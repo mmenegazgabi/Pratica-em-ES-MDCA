@@ -153,41 +153,6 @@ test("criarRascunho envia o comprovante em multipart", async () => {
   assert.equal("Content-Type" in chamadas[0].headers, false);
 });
 
-test("baixarRelatorio pede o relatório oficial e usa o nome do Content-Disposition", async () => {
-  globalThis.fetch = async (url, opcoes = {}) => {
-    chamadas.push({ url, ...opcoes });
-    return new Response(new Uint8Array([37, 80, 68, 70]), {
-      status: 200,
-      headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="prestacao-contas-leitura-2026-01-01-a-2026-12-31.pdf"' },
-    });
-  };
-  const r = await modulo.baixarRelatorio({ projeto_id: "p 1", data_inicio: "2026-01-01", data_fim: "2026-12-31", formato: "pdf" });
-  assert.equal(chamadas[0].url, `${API_PADRAO}/relatorios/prestacao-contas?projeto_id=p+1&data_inicio=2026-01-01&data_fim=2026-12-31&formato=pdf`);
-  assert.equal(chamadas[0].headers.Authorization, "Bearer tok-sessao");
-  assert.equal(r.status, 200);
-  assert.equal(r.nome, "prestacao-contas-leitura-2026-01-01-a-2026-12-31.pdf");
-  assert.equal(r.blob.size, 4);
-});
-
-test("baixarRelatorio sem Content-Disposition devolve nome nulo; erro traz o corpo", async () => {
-  globalThis.fetch = async () => new Response("x", { status: 200 });
-  assert.equal((await modulo.baixarRelatorio({ projeto_id: "p1" })).nome, null);
-  globalThis.fetch = async () => new Response(JSON.stringify({ detail: "Projeto não encontrado." }), { status: 404 });
-  assert.deepEqual(await modulo.baixarRelatorio({ projeto_id: "p9" }), { status: 404, blob: null, nome: null, corpo: { detail: "Projeto não encontrado." } });
-  globalThis.fetch = async () => {
-    throw new TypeError("rede fora");
-  };
-  assert.deepEqual(await modulo.baixarRelatorio({ projeto_id: "p1" }), { status: 0, blob: null, nome: null, corpo: null });
-});
-
-test("baixarRelatorio trata o 401 como as outras", async () => {
-  globalThis.fetch = async () => new Response(null, { status: 401 });
-  const r = await modulo.baixarRelatorio({ projeto_id: "p1" });
-  assert.equal(r.status, 401);
-  assert.equal(localStorage.getItem("mdca.sessao"), null);
-  assert.deepEqual(destinos, ["../"]);
-});
-
 test("nomeDoArquivo lê filename com e sem aspas e filename*", () => {
   assert.equal(modulo.nomeDoArquivo('attachment; filename="a b.pdf"'), "a b.pdf");
   assert.equal(modulo.nomeDoArquivo("attachment; filename=rel.xlsx"), "rel.xlsx");
