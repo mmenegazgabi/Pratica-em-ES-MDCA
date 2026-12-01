@@ -47,7 +47,6 @@ const ARQUIVOS = [
   "telas/plano.js",
   "telas/programas.js",
   "telas/turmas.js",
-  "telas/usuarios.js",
   "telas/inicio.js",
   "telas/programa.js",
   "telas/relatorios.js",

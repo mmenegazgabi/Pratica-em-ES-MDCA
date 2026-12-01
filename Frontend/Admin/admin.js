@@ -2,6 +2,7 @@
 import { el, limpar } from "../Financeiro/base/dom.js";
 import { logo } from "../Financeiro/base/logo.js";
 import { icone } from "../Financeiro/base/icones.js";
+import { acoes } from "../Shared/visual.js";
 import { menuDaPlataforma, sincronizarPapel } from "../Shared/menu-plataforma.js";
 import { atualizarUsuario, encerrarSessaoLocal, lerSessao, sair, temPapel, urlDaApi } from "../Shared/plataforma.js";
 
@@ -192,10 +193,10 @@ export async function iniciar(raiz, { redirecionar = (destino) => window.locatio
     const email = el("input", { id: "adm-email", name: "email", class: "entrada", type: "email", autocomplete: "off", autocapitalize: "off" });
     const erro = el("p", { class: "admin__erro", role: "alert", hidden: true });
     const form = el("form", { novalidate: true });
-    const dialogo = dialogoBase("Cadastrar pessoa", form);
+    const dialogo = dialogoBase("Nova conta", form);
     const rod = rodape(dialogo, "Cadastrar");
     form.append(
-      el("h2", { style: "font-size:15px;margin:0 0 4px" }, "Cadastrar pessoa"),
+      el("h2", { style: "font-size:15px;margin:0 0 4px" }, "Nova conta"),
       campo("Nome", nome),
       campo("E-mail", email),
       el("div", { class: "campo" }, el("span", { class: "campo__rotulo" }, "Papéis"), caixasDePapeis()),
@@ -309,51 +310,81 @@ export async function iniciar(raiz, { redirecionar = (destino) => window.locatio
 
   // ---------- lista ----------
 
+  let contas = [];
+  let termo = "";
+  const corpoDaTabela = el("tbody", {});
+  const vazio = el("p", { class: "aviso-tela", hidden: true });
+
   function cabecalho() {
     return el(
       "div",
       { class: "admin__topo" },
-      el("div", {}, el("h1", {}, "Pessoas e papéis"), el("p", { class: "sub" }, "Quem entra na plataforma e o que cada pessoa pode acessar.")),
-      el("div", { class: "admin__acoes" }, el("button", { type: "button", class: "btn", onclick: () => abrir(dialogoCadastro()) }, "Cadastrar pessoa")),
+      el("div", {}, el("h1", {}, "Contas"), el("p", { class: "sub" }, "Quem entra na plataforma e com qual papel")),
+      acoes({ principal: { rotulo: "Nova conta", aoClicar: () => abrir(dialogoCadastro()) } }),
     );
   }
 
-  function tabela(pessoas) {
-    if (!pessoas.length) return el("p", { class: "aviso-tela" }, "Nenhuma pessoa cadastrada ainda.");
+  const normalizar = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  function linha(p) {
+    const aguardando = p.situacao === "aguardando_primeiro_acesso";
+    return el(
+      "tr",
+      {},
+      el(
+        "td",
+        {},
+        el("div", { class: "admin__nome" }, p.nome),
+        el("div", { class: "admin__email" }, p.email || ""),
+      ),
+      el(
+        "td",
+        {},
+        p.papeis.map((x) => x.nome).join(", "),
+        p.situacao !== "ativo" ? el("span", { class: `chip admin__situacao--${p.situacao}` }, SITUACOES[p.situacao] || p.situacao) : null,
+      ),
+      el(
+        "td",
+        { class: "admin__acao" },
+        aguardando
+          ? el("button", { type: "button", class: "btn btn--sec btn--pequeno", onclick: (evento) => gerarCodigo(p, evento.currentTarget) }, "Gerar código")
+          : el("button", { type: "button", class: "btn btn--sec btn--pequeno", onclick: () => abrir(dialogoEdicao(p)) }, "Editar"),
+      ),
+    );
+  }
+
+  function desenharLinhas() {
+    const t = normalizar(termo.trim());
+    const visiveis = t ? contas.filter((p) => normalizar(p.nome).includes(t) || normalizar(p.email).includes(t)) : contas;
+    corpoDaTabela.replaceChildren(...visiveis.map(linha));
+    vazio.hidden = visiveis.length > 0;
+    vazio.textContent = contas.length ? "Nenhuma conta encontrada." : "Nenhuma conta cadastrada ainda.";
+  }
+
+  function tabela() {
+    const busca = el("input", {
+      type: "search",
+      class: "entrada busca",
+      placeholder: "Buscar por nome ou e-mail",
+      "aria-label": "Buscar por nome ou e-mail",
+      autocomplete: "off",
+    });
+    busca.value = termo;
+    busca.addEventListener("input", () => {
+      termo = busca.value;
+      desenharLinhas();
+    });
+    desenharLinhas();
     return el(
       "div",
-      { class: "caixa admin__tabela" },
+      {},
+      el("div", { class: "admin__busca" }, busca),
       el(
-        "table",
-        { class: "tabela" },
-        el("thead", {}, el("tr", {}, ["Nome", "E-mail", "Papéis", "Situação", "Ações"].map((t) => el("th", {}, t)))),
-        el(
-          "tbody",
-          {},
-          pessoas.map((p) =>
-            el(
-              "tr",
-              {},
-              el("td", {}, p.nome),
-              el("td", {}, p.email),
-              el("td", {}, p.papeis.map((x) => x.nome).join(", ")),
-              el("td", { class: `admin__situacao--${p.situacao}` }, SITUACOES[p.situacao] || p.situacao),
-              el(
-                "td",
-                {},
-                el(
-                  "div",
-                  { class: "admin__acoes" },
-                  el("button", { type: "button", class: "btn btn--sec btn--pequeno", onclick: () => abrir(dialogoEdicao(p)) }, "Editar"),
-                  p.situacao === "desativado"
-                    ? null
-                    : el("button", { type: "button", class: "btn btn--sec btn--pequeno", onclick: (evento) => gerarCodigo(p, evento.currentTarget) }, "Gerar código"),
-                ),
-              ),
-            ),
-          ),
-        ),
+        "div",
+        { class: "caixa admin__tabela" },
+        el("table", { class: "tabela" }, el("thead", {}, el("tr", {}, ["Pessoa", "Papéis", ""].map((t) => el("th", {}, t)))), corpoDaTabela),
       ),
+      vazio,
     );
   }
 
@@ -375,7 +406,8 @@ export async function iniciar(raiz, { redirecionar = (destino) => window.locatio
       return;
     }
     if (catalogo.status === 200 && Array.isArray(catalogo.corpo)) papeis = catalogo.corpo;
-    principal.append(tabela(lista.corpo));
+    contas = lista.corpo;
+    principal.append(tabela());
   }
 
   limpar(raiz).append(lateral(), principal);

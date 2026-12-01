@@ -41,7 +41,7 @@ test("nenhum style fixo nas telas: só larguras e alturas que vêm do dado (T-00
   const app = ler("app.js");
   const fixosNoApp = [...app.matchAll(/style="([^"]*)"/g)].map((m) => m[1]).filter((v) => !v.includes("'+"));
   assert.deepEqual(fixosNoApp, []);
-  const telas = ["alertas", "atividades", "equipe", "inicio", "pessoas", "plano", "programa", "programas", "turmas", "usuarios"].map((t) => ler(`telas/${t}.js`)).join("\n");
+  const telas = ["alertas", "atividades", "equipe", "inicio", "pessoas", "plano", "programa", "programas", "turmas"].map((t) => ler(`telas/${t}.js`)).join("\n");
   // Só valores de CSS (propriedade: valor); `style: "currency"` é opção do Intl.NumberFormat.
   const fixosNasTelas = [...telas.matchAll(/style:\s*"([^"]*)"/g)].map((m) => m[1]).filter((v) => v.includes(":"));
   assert.deepEqual(fixosNasTelas, []);

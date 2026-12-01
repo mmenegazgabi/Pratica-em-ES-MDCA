@@ -7,6 +7,12 @@
 .admin__rodape { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .admin__codigo { font: 600 22px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; padding: 12px; margin: 12px 0 4px; text-align: center; background: var(--fundo-suave); border: 1px solid var(--borda); border-radius: var(--raio); user-select: all; }
 .admin__ajuda { color: var(--texto-suave); font-size: 12px; margin: 8px 0 0; }
+.admin__busca { margin: 14px 0 10px; }
+.admin__busca .busca { width: 100%; max-width: 340px; }
+.admin__nome { font-weight: 600; }
+.admin__email { color: var(--texto-suave); font-size: 12px; }
+.admin__acao { text-align: right; white-space: nowrap; }
+.chip { display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 11px; border-radius: 999px; background: var(--fundo-suave); border: 1px solid var(--borda); }
 .admin__situacao--aguardando_primeiro_acesso { color: var(--pendente-texto); }
 .admin__situacao--desativado { color: var(--texto-suave); }
 .admin .dialogo { width: 420px; max-width: calc(100vw - 32px); }
