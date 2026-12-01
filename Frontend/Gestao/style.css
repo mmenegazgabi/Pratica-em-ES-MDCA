@@ -441,7 +441,16 @@ h1[tabindex="-1"]:focus{outline:none}
 .pessoa-responsavel{display:grid;grid-template-columns:2fr 1fr 1fr auto auto;gap:8px;align-items:center;margin-bottom:8px}
 .pessoa-documento{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .pessoa-duplicados ul{margin:8px 0 0;padding-left:18px}
-.pessoa-cabecalho h2{margin:0 0 4px}
+.pessoa__topo{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.pessoa__topo h1{margin:0}
+.pessoa__resumo{display:block;margin-top:4px;font-size:13px;color:var(--texto-suave)}
+.pessoa__lista{list-style:none;margin:0;padding:0}
+.pessoa__lista li{padding:10px 0;border-bottom:1px solid var(--linha);font-size:13px}
+.pessoa__lista li:last-child{border-bottom:0}
+.pessoa__lista small{display:block}
+.pessoa-cadastro__parte h3{font-size:18px;margin:0 0 12px}
+.pessoa-cadastro__parte h3 .muted{font-size:13px}
+.form-body > .pessoa-cadastro__parte + *{margin-top:24px}
 @media (max-width:760px){.pessoa-responsavel{grid-template-columns:1fr}}
 .pessoa-cadastro .field > .btn{justify-self:start;align-self:flex-start;width:auto}
 
