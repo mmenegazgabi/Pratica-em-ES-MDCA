@@ -479,3 +479,25 @@ export const exportarRelatorio = ({ formato = "pdf", ...pedido }) =>
 
 /** Emissões (mais recentes primeiro), dos programas que a pessoa consulta. */
 export const listarEmissoes = (programaId = "") => requisitar(`${RELATORIO_TECNICO}/emissoes${consultaDe({ programa_id: programaId })}`);
+
+// --- Atendimentos técnicos (T-63 · US-07; telas da T-64) ----------------------------
+
+/** filtros: { programaId, pessoaId } — sem o relato; `conteudo_restrito` no que não abre. */
+export function listarAtendimentos({ programaId = "", pessoaId = "" } = {}) {
+  const busca = new URLSearchParams();
+  if (programaId) busca.set("programa_id", programaId);
+  if (pessoaId) busca.set("pessoa_id", pessoaId);
+  const consulta = busca.toString();
+  return requisitar(`/gestao/atendimentos${consulta ? `?${consulta}` : ""}`);
+}
+
+const atendimento = (id) => `/gestao/atendimentos/${encodeURIComponent(id)}`;
+
+/** Versão atual, histórico de versões e `pode_editar` (a consulta vai para a auditoria). */
+export const obterAtendimento = (id) => requisitar(atendimento(id));
+
+/** dados: { pessoa_id, tipo, nivel_sigilo?, data, modalidade, participantes, relato, providencias }. */
+export const registrarAtendimento = (dados) => requisitar("/gestao/atendimentos", { metodo: "POST", dados });
+
+/** Edição: uma versão nova e completa { data, modalidade, participantes, relato, providencias }. */
+export const editarAtendimento = (id, dados) => requisitar(`${atendimento(id)}/versoes`, { metodo: "POST", dados });
