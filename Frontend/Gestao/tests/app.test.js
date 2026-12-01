@@ -1,4 +1,4 @@
-// Aplicação inteira no jsdom: menu lateral, Visão geral pela API (T-91),
+// Aplicação inteira no jsdom: menu lateral, Início por papel (§7.1),
 // Programas pela API, troca de módulo e menu por perfil.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -60,39 +60,39 @@ async function irPara(hash) {
   await esperar();
 }
 
-test("abre na Visão geral pela API, com o menu único da plataforma e sem o aviso de demonstração", async () => {
+test("abre no Início da coordenação, com o menu único da plataforma e sem o aviso de demonstração", async () => {
   await esperar();
-  assert.match($("#main h1").textContent, /^(Bom dia|Boa tarde|Boa noite), Ana\./);
+  assert.match($("#main h1").textContent, /^(Bom dia|Boa tarde|Boa noite), Ana$/);
   // Menu único (Shared/menu-plataforma.js): uma lista só, sem grupos, com os ícones do Financeiro.
   assert.equal(document.querySelectorAll(".lateral .lateral__grupo").length, 0);
   assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Alertas", "Despesas", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem", "Importação e piloto"]);
   assert.ok($('.lateral__item[href="#/inicio"] svg.icone'));
   assert.equal($('.lateral__item[aria-current="page"] span').textContent, "Início");
-  // T-91: a Visão geral deixou de ser demonstração.
   assert.equal($(".demo-banner"), null);
   const urls = chamadas.map((c) => c.url.replace(/^https?:\/\/[^/]+/, ""));
-  assert.ok(urls.includes("/gestao/alertas?situacao=aberto"));
   assert.ok(urls.some((u) => u.startsWith("/gestao/indicadores?inicio=")));
-  assert.ok(urls.some((u) => u.startsWith("/gestao/pendencias?inicio=")));
-  assert.ok(urls.some((u) => u.startsWith("/gestao/programas/p-1/agenda?")));
-  assert.match($("#main").textContent, /Pessoas acompanhadas\s*3/);
+  const despesas = chamadas.find((c) => c.url.includes("/lancamentos?status=pendente"));
+  assert.equal(despesas.headers["X-Papel-Usuario"], "coordenacao");
+  // Uma ação principal: Revisar despesas, para o mesmo destino do item Despesas do menu.
+  const principal = [...document.querySelectorAll("#main .btn:not(.btn--sec)")];
+  assert.deepEqual(principal.map((b) => b.textContent), ["Revisar despesas"]);
+  assert.equal(principal[0].getAttribute("href"), $('.lateral__item[href^="../Financeiro/"]').getAttribute("href"));
+  assert.match($("#main").textContent, /Seus programas/);
+  assert.equal($('#main a[href="#/programas/p-1"]').textContent.includes("Semear"), true);
 });
 
-test("notificações e Visão geral mostram os alertas reais da API, sem os de infrequência fictícios (T-90)", async () => {
+test("sem sino nem listas de alertas no Início: o contador fica só no item Alertas (T-90)", async () => {
   await irPara("#/inicio");
   await esperar();
 
-  // O contador de alertas abertos fica no item Alertas (pendência no item do papel que a resolve).
   assert.equal($('.lateral__item[href="#/inicio"] .lateral__contador'), null);
   const contador = $('.lateral__item[href="#/alertas"] .lateral__contador');
   assert.equal(contador.hidden, false);
   assert.match(contador.textContent, /^\d+$/);
-  const destinos = [...document.querySelectorAll("#main .priority-item a")].map((a) => a.getAttribute("href"));
-  assert.equal(destinos[0], "#/alertas/al-9");
-  assert.match(document.querySelector("#main .priority-item").textContent, /Lara Oliveira precisa de um contato.*4 faltas seguidas/);
-  // Os alertas fictícios de infrequência do protótipo saíram (o "al1" era de infrequência).
-  assert.ok(!destinos.includes("#/alertas/al1"));
-
+  assert.equal(document.querySelector("#main .priority-item"), null);
+  assert.equal($('[data-action="notifications"]'), null);
+  assert.doesNotMatch($("#main").textContent, /Pontos de atenção|Precisam do seu olhar/);
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/alertas?situacao=aberto")));
 });
 
 test("Programas carrega pela API, sem o aviso de demonstração", async () => {

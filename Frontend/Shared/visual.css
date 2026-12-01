@@ -19,3 +19,17 @@
 .icone-indicador { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--raio-grande); background: var(--fundo-suave); color: var(--texto-medio); }
 .icone-indicador--destaque { background: var(--ativo-fundo); color: var(--ativo-texto); }
 .icone-indicador svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Início por papel: saudação, cartão com a ação principal e "Seus programas". */
+.inicio__topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.inicio__topo h1, .inicio h1 { margin: 0; }
+.inicio__destaque { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; margin-top: 12px; }
+.inicio__destaque-texto { margin: 0; font-size: 14px; font-weight: 600; color: var(--texto); }
+.inicio__programas { display: flex; flex-direction: column; }
+.inicio__programa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 220px); align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); color: var(--texto); text-decoration: none; }
+.inicio__programa:hover .inicio__programa-nome { color: var(--ativo-texto); }
+.inicio__programa-nome { font-weight: 500; color: var(--texto); text-decoration: none; }
+.inicio__total { display: flex; flex-direction: column; gap: 4px; }
+.inicio__total-rotulo { font-size: 13px; color: var(--texto-medio); }
+.inicio__total .orcamento__texto { font-size: 22px; font-weight: 600; color: var(--texto); }
+@media (max-width: 640px) { .inicio__programa { grid-template-columns: 1fr; gap: 6px; } }

@@ -7,6 +7,12 @@ import { icone } from "../Financeiro/base/icones.js";
 
 const LIMITE_AVISO = 80;
 
+/** "Bom dia" até 11h59, "Boa tarde" até 17h59, "Boa noite" depois. */
+export function saudacao(hora) {
+  if (hora < 12) return "Bom dia";
+  return hora < 18 ? "Boa tarde" : "Boa noite";
+}
+
 /** Barra verde com "N% da meta"; com null, "Sem metas cadastradas" e nenhuma barra. */
 export function barraDeMeta(percentual, { rotulo = "da meta" } = {}) {
   if (percentual === null || percentual === undefined || !Number.isFinite(Number(percentual))) {

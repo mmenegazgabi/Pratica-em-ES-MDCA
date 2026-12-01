@@ -216,6 +216,9 @@ export const listarOrcamentosVigentes = (papel, hoje) => requisitarFinanceiro(`/
 /** Despesas (lançamentos) do Financeiro, com os filtros da API. */
 export const listarDespesas = (papel, filtros = {}) => requisitarFinanceiro(`/lancamentos${consultaDe(filtros)}`, { papel });
 
+/** Programas como o Financeiro os vê, com a situação (ativo ou encerrado). */
+export const listarProjetosDoFinanceiro = (papel) => requisitarFinanceiro("/projetos", { papel });
+
 /** Prestação de contas (PDF ou XLSX) como Blob. */
 export const baixarPrestacaoDeContas = (papel, { projeto_id, data_inicio, data_fim, formato } = {}) =>
   requisitarFinanceiro(`/relatorios/prestacao-contas${consultaDe({ projeto_id, data_inicio, data_fim, formato })}`, { papel, arquivo: true });
@@ -246,6 +249,8 @@ export const criarEspaco = (programaId, dados) =>
 
 // Usuários e papéis da plataforma (T-40).
 export const listarUsuarios = () => requisitar("/gestao/usuarios");
+/** Contas da plataforma (Administração), com a situação de cada uma. */
+export const listarContas = () => requisitar("/admin/usuarios");
 export const listarPapeis = () => requisitar("/gestao/papeis");
 
 // Programas e plano de ação (API da T-44; edição da T-45).

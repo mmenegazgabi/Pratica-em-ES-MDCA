@@ -8,12 +8,14 @@ import {
   baixarPrestacaoDeContas,
   criarEspaco,
   encerrarSessao,
+  listarContas,
   listarEquipe,
   listarDespesas,
   listarEspacos,
   listarOrcamentosVigentes,
   listarPapeis,
   listarProgramas,
+  listarProjetosDoFinanceiro,
   listarUsuarios,
   registrarDesligamento,
   requisitar,
@@ -246,6 +248,18 @@ test("requisitarFinanceiro manda o papel em X-Papel-Usuario e reusa o token da s
 test("chamadas da Gestão não mandam X-Papel-Usuario", async () => {
   await listarProgramas();
   assert.equal("X-Papel-Usuario" in chamadas[0].headers, false);
+});
+
+test("contas da Administração e programas do Financeiro (com a situação)", async () => {
+  await listarContas();
+  await listarProjetosDoFinanceiro("direcao");
+  assert.deepEqual(
+    chamadas.map((c) => [c.method, c.url.replace(API_PADRAO, ""), c.headers["X-Papel-Usuario"]]),
+    [
+      ["GET", "/admin/usuarios", undefined],
+      ["GET", "/projetos", "direcao"],
+    ],
+  );
 });
 
 test("orçamentos vigentes, despesas e prestação de contas pelo Financeiro", async () => {

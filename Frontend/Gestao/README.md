@@ -44,7 +44,8 @@ Gestao/
 | Registros no dispositivo · fila local (`#/sincronizacao`) | a fila do aparelho | ligada (T-57) |
 | Encontro registrado: chamada e evidências (`#/atividades/{programa}/encontro/{atividade}`, aberto pela agenda, pela trajetória e pelo alerta) | `…/atividades/{id}`, `…/evidencias/{id}/arquivo` | ligada (T-89) |
 | Alertas e busca ativa (`#/alertas`, `#/alertas/{id}`) | `GET /gestao/alertas`, `GET /gestao/alertas/{id}`, `…/acoes`, `…/encerramento` | ligada (T-60) |
-| Avisos da equipe: botão Notificações e, na Visão geral, Pontos de atenção e Precisam do seu olhar (`base/avisos.js`) | `GET /gestao/alertas?situacao=aberto`, só para quem acompanha alertas; os avisos fictícios de infrequência saem, os de rede de proteção e aprendizagem seguem na demonstração | ligada (T-90) |
+| Início por papel (`#/inicio`, `telas/inicio.js`): saudação, cartão com a ação principal do papel e "Seus programas"; na Direção, o total da MDCA e a tabela por programa | `GET /gestao/indicadores`, `GET /gestao/programas`, agenda, alertas, `GET /admin/usuarios` e, pelo Financeiro, `/lancamentos`, `/orcamentos?vigentes_em=`, `/projetos` | ligada (redesenho, Task 6) |
+| Avisos da equipe: contador de alertas abertos no item Alertas do menu (`base/avisos.js`) | `GET /gestao/alertas?situacao=aberto`, só para quem acompanha alertas; os avisos fictícios de infrequência saem, os de rede de proteção e aprendizagem seguem na demonstração | ligada (T-90) |
 | Demais telas | — | demonstração, até a US de cada uma |
 
 - **Equipe e espaços:** aberta pelo link de cada programa na lista. Mostra a equipe com
@@ -146,7 +147,7 @@ verde `#3f8a3a`, bordas finas). O `index.html` carrega, antes do `style.css`, os
 (`Frontend/Admin`). O `sw.js` guarda os três, para o registro em campo abrir sem internet.
 
 A estrutura das telas usa as classes do Financeiro (T-00k): barra lateral `.lateral` (marca,
-menu com `.lateral__item`, contador de alertas abertos no item Visão geral e a pessoa com
+menu com `.lateral__item`, contador de alertas abertos no item Alertas e a pessoa com
 "Sair" embaixo) e área `.principal`, sem barra superior. Adaptações da Gestão, montadas com
 as peças deles: o seletor de módulo (dois `.filtro`), os grupos do menu, o menu do perfil do
 protótipo e, no celular, a barra lateral como menu que abre por cima.

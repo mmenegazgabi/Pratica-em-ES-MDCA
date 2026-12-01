@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
-import { aviso, acoes, barraDeMeta, iconeDoIndicador, orcamentoVigente, textoDoOrcamento } from "../../Shared/visual.js";
+import { aviso, acoes, barraDeMeta, iconeDoIndicador, orcamentoVigente, saudacao, textoDoOrcamento } from "../../Shared/visual.js";
 
 const dom = new JSDOM("<!DOCTYPE html><body></body>");
 globalThis.document = dom.window.document;
@@ -41,7 +41,7 @@ test("nenhum style fixo nas telas: só larguras e alturas que vêm do dado (T-00
   const app = ler("app.js");
   const fixosNoApp = [...app.matchAll(/style="([^"]*)"/g)].map((m) => m[1]).filter((v) => !v.includes("'+"));
   assert.deepEqual(fixosNoApp, []);
-  const telas = ["alertas", "atividades", "equipe", "pessoas", "plano", "programas", "turmas", "usuarios", "visao-integrada"].map((t) => ler(`telas/${t}.js`)).join("\n");
+  const telas = ["alertas", "atividades", "equipe", "inicio", "pessoas", "plano", "programas", "turmas", "usuarios", "visao-integrada"].map((t) => ler(`telas/${t}.js`)).join("\n");
   // Só valores de CSS (propriedade: valor); `style: "currency"` é opção do Intl.NumberFormat.
   const fixosNasTelas = [...telas.matchAll(/style:\s*"([^"]*)"/g)].map((m) => m[1]).filter((v) => v.includes(":"));
   assert.deepEqual(fixosNasTelas, []);
@@ -282,4 +282,8 @@ test("visual.css: só variáveis de tokens.css, sem cor escrita à mão", () => 
   assert.deepEqual(css.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) || [], []);
   const tokens = readFileSync(new URL("../../Financeiro/base/tokens.css", import.meta.url), "utf8");
   for (const [, nome] of css.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(tokens.includes(`${nome}:`), nome);
+});
+
+test("saudação por hora", () => {
+  assert.deepEqual([saudacao(0), saudacao(8), saudacao(11), saudacao(12), saudacao(17), saudacao(18), saudacao(20)], ["Bom dia", "Bom dia", "Bom dia", "Boa tarde", "Boa tarde", "Boa noite", "Boa noite"]);
 });

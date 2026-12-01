@@ -1,87 +1,86 @@
-// Início: a tela montada (jsdom) com a API simulada.
+// Início do Financeiro (jsdom, API simulada): é a tela do voluntário financeiro. Os outros
+// papéis têm o Início na Gestão.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 
 const dom = new JSDOM('<!DOCTYPE html><body><span data-contador hidden>0</span><div id="c"></div></body>', { url: "http://localhost/Financeiro/" });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage });
-const { mostrar, saudacao } = await import("../telas/inicio.js");
+const { mostrar } = await import("../telas/inicio.js");
 
 const resposta = (status, corpo) => ({ ok: status < 400, status, headers: { get: () => "application/json" }, json: async () => corpo, text: async () => JSON.stringify(corpo) });
 const container = () => document.getElementById("c");
+const principais = () => [...container().querySelectorAll(".btn:not(.btn--sec)")];
 
-test("saudação por hora", () => {
-  assert.deepEqual([saudacao(8), saudacao(14), saudacao(20)], ["Bom dia", "Boa tarde", "Boa noite"]);
-});
+const LANCAMENTOS = [
+  { id: "l1", valor: 1800, categoria: "Materiais", status: "aprovado", conciliado: false, aprovado_em: "2026-11-20T10:00:00Z" },
+  { id: "l2", valor: 92.5, categoria: "Lanche", status: "aprovado", conciliado: false, aprovado_em: "2026-11-21T10:00:00Z" },
+  { id: "l3", valor: 30, categoria: "Lanche", status: "pendente", conciliado: false },
+];
+const ORCAMENTOS = [{ id: "o1", projeto_id: "p1", projeto_nome: "Esporte", valor_total: 10000, saldo: 1500, realizado: 8500, percentual_consumido: 85, data_inicio: "2026-01-01", data_fim: "2026-12-31" }];
 
-test("coordenação vê pendências, ação navega e contador é atualizado", async () => {
-  globalThis.fetch = async (url) =>
-    String(url).includes("/orcamentos")
-      ? resposta(200, [{ id: "o1", projeto_id: "p1", projeto_nome: "Esporte", saldo: 1500, percentual_consumido: 85, nivel_alerta: "atencao", data_fim: "2026-12-31" }])
-      : resposta(200, [{ id: "l1", orcamento_id: "o1", projeto_id: "p1", valor: 10, categoria: "Materiais", status: "pendente", conciliado: false, criado_em: new Date().toISOString() }]);
-  const destinos = [];
-  await mostrar(container(), { parametros: {}, sessao: { papel: "coordenacao", nome: "Luana Ferraz" }, navegar: (h) => destinos.push(h) });
-  assert.match(container().querySelector("h1").textContent, /^(Bom dia|Boa tarde|Boa noite), Luana$/);
-  assert.match(container().textContent, /2 itens precisam de você/);
-  // O contador do menu fica em Despesas: só a despesa aguardando aprovação, sem o alerta de orçamento.
-  assert.equal(document.querySelector("[data-contador]").textContent, "1");
-  container().querySelector("button").click();
-  assert.equal(destinos[0], "#/lancamentos?status=pendente&abrir=l1");
-});
-
-test("sem pendências mostra 'Nada pendente'", async () => {
-  globalThis.fetch = async () => resposta(200, []);
-  await mostrar(container(), { parametros: {}, sessao: { papel: "direcao", nome: "Jane Almeida" }, navegar() {} });
-  assert.match(container().textContent, /Nada pendente/);
-  assert.match(container().textContent, /Nenhum projeto cadastrado ainda\./);
-  assert.equal(container().querySelector("table"), null);
-});
-
-test("falha da API mostra mensagem em vez de quebrar", async () => {
-  globalThis.fetch = async () => { throw new Error("offline"); };
-  await mostrar(container(), { parametros: {}, sessao: { papel: "coordenacao", nome: "Luana" }, navegar() {} });
-  assert.match(container().querySelector("[role=alert]").textContent, /Não foi possível carregar/);
-});
-
-test("direção vê orçado, realizado e saldo por projeto do painel (GET /dashboard/projetos)", async () => {
+function api({ extrato = [{ id: "e1", valor: -1800 }], falhar = false } = {}) {
   const urls = [];
   globalThis.fetch = async (url) => {
     const u = String(url).replace(/^https?:\/\/[^/]+/, "");
     urls.push(u);
-    if (u.startsWith("/dashboard/projetos"))
-      return resposta(200, [
-        { projeto_id: "p2", nome: "Horta <i>", status: "encerrado", orcado: 500, realizado: 500, saldo: 0 },
-        { projeto_id: "p1", nome: "Esporte", status: "ativo", orcado: 10000, realizado: 8500, saldo: 1500 },
-      ]);
+    if (falhar) throw new Error("offline");
+    if (u.startsWith("/extrato")) return resposta(200, extrato);
+    if (u.startsWith("/orcamentos")) return resposta(200, ORCAMENTOS);
+    if (u.startsWith("/lancamentos")) return resposta(200, LANCAMENTOS);
     return resposta(200, []);
   };
+  return urls;
+}
+
+const voluntario = { papel: "voluntario_financeiro", nome: "Lucas Prado" };
+
+test("voluntário: saudação, despesas a conciliar e Conciliar", async () => {
+  api();
+  await mostrar(container(), { parametros: {}, sessao: voluntario, navegar() {} });
+  assert.match(container().querySelector("h1").textContent, /^(Bom dia|Boa tarde|Boa noite), Lucas$/);
+  assert.match(container().textContent, /2 despesas a conciliar/);
+  assert.deepEqual(principais().map((b) => b.textContent), ["Conciliar"]);
+  // O mesmo destino do item Despesas do menu do voluntário.
+  assert.equal(principais()[0].getAttribute("href"), "#/conciliacao");
+  assert.equal(document.querySelector("[data-contador]").textContent, "2");
+});
+
+test("test_voluntario_sem_numeros_de_orcamento", async () => {
+  const urls = api();
+  await mostrar(container(), { parametros: {}, sessao: voluntario, navegar() {} });
+  assert.doesNotMatch(container().textContent, /R\$/);
+  assert.equal(container().querySelector(".barra-meta, .aviso-atencao"), null);
+  assert.equal(urls.some((u) => u.startsWith("/dashboard")), false);
+});
+
+test("voluntário sem extrato importado: Importar extrato", async () => {
+  api({ extrato: [] });
+  await mostrar(container(), { parametros: {}, sessao: voluntario, navegar() {} });
+  assert.match(container().textContent, /Importe o extrato do banco para começar/);
+  assert.deepEqual(principais().map((b) => b.textContent), ["Importar extrato"]);
+  assert.equal(principais()[0].getAttribute("href"), "#/conciliacao");
+});
+
+test("voluntário com tudo conciliado ainda vê o cartão", async () => {
+  globalThis.fetch = async (url) => resposta(200, String(url).includes("/extrato") ? [{ id: "e1" }] : []);
+  await mostrar(container(), { parametros: {}, sessao: voluntario, navegar() {} });
+  assert.match(container().textContent, /Nenhuma despesa a conciliar/);
+  assert.deepEqual(principais().map((b) => b.textContent), ["Conciliar"]);
+});
+
+test("falha da API mostra mensagem em vez de quebrar", async () => {
+  api({ falhar: true });
+  await mostrar(container(), { parametros: {}, sessao: voluntario, navegar() {} });
+  assert.match(container().querySelector("[role=alert]").textContent, /Não foi possível carregar/);
+});
+
+test("coordenação e direção: o Início fica na Gestão", async () => {
+  const urls = api();
   await mostrar(container(), { parametros: {}, sessao: { papel: "direcao", nome: "Jane Almeida" }, navegar() {} });
-  assert.ok(urls.includes("/dashboard/projetos"));
-  assert.match(container().textContent, /Nada pendente/);
-  const linhas = [...container().querySelectorAll("tbody tr")].map((tr) => tr.textContent);
-  assert.equal(linhas.length, 3);
-  assert.match(linhas[0], /Esporte.*R\$\s10\.000,00.*R\$\s8\.500,00.*R\$\s1\.500,00/);
-  assert.match(linhas[1], /Horta <i>.*Encerrado/);
-  assert.match(linhas[2], /Total.*R\$\s10\.500,00.*R\$\s9\.000,00.*R\$\s1\.500,00/);
-});
-
-test("direção: falha do painel aparece sem esconder as pendências", async () => {
-  globalThis.fetch = async (url) =>
-    String(url).includes("/dashboard/projetos")
-      ? resposta(503, {})
-      : resposta(200, [{ id: "o1", projeto_id: "p1", projeto_nome: "Esporte", saldo: 1500, realizado: 8500, percentual_consumido: 85, nivel_alerta: "atencao", data_fim: "2099-12-31" }]);
-  await mostrar(container(), { parametros: {}, sessao: { papel: "direcao", nome: "Jane" }, navegar() {} });
-  assert.match(container().textContent, /Esporte passou de 80%/);
-  assert.match(container().querySelector("[role=alert]").textContent, /Não foi possível carregar o resumo dos projetos/);
-});
-
-test("outros papéis não chamam o painel da direção", async () => {
-  const urls = [];
-  globalThis.fetch = async (url) => {
-    urls.push(String(url));
-    return resposta(200, []);
-  };
-  await mostrar(container(), { parametros: {}, sessao: { papel: "coordenacao", nome: "Luana" }, navegar() {} });
-  await mostrar(container(), { parametros: {}, sessao: { papel: "voluntario_financeiro", nome: "Lucas" }, navegar() {} });
-  assert.equal(urls.some((u) => u.includes("/dashboard")), false);
+  assert.match(container().querySelector("h1").textContent, /Jane$/);
+  assert.deepEqual(principais().map((b) => b.textContent), ["Ir para o Início"]);
+  assert.equal(principais()[0].getAttribute("href"), "../Gestao/#/inicio");
+  assert.doesNotMatch(container().textContent, /R\$/);
+  assert.equal(urls.some((u) => u.startsWith("/dashboard")), false);
 });
