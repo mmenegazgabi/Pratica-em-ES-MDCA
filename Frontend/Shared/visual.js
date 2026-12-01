@@ -9,14 +9,14 @@ const LIMITE_AVISO = 80;
 
 /** Barra verde com "N% da meta"; com null, "Sem metas cadastradas" e nenhuma barra. */
 export function barraDeMeta(percentual, { rotulo = "da meta" } = {}) {
-  if (percentual === null || percentual === undefined) {
+  if (percentual === null || percentual === undefined || !Number.isFinite(Number(percentual))) {
     return el("span", { class: "meta-vazia" }, "Sem metas cadastradas");
   }
   const largura = Math.min(100, Math.max(0, Number(percentual)));
   return el(
     "div",
     { class: "meta" },
-    el("div", { class: "barra-meta", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(largura) },
+    el("div", { class: "barra-meta", role: "progressbar", "aria-label": `${Math.floor(Number(percentual))}% ${rotulo}`, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(largura) },
       el("div", { class: "barra-meta__preenchimento", style: `width: ${largura}%` })),
     el("span", { class: "meta__texto" }, `${Math.floor(Number(percentual))}% ${rotulo}`),
   );
@@ -51,11 +51,13 @@ export function textoDoOrcamento(orcamento, { podeCriar = false, aoCriar } = {})
   );
 }
 
+const dia = (data) => String(data).slice(0, 10);
+
 /** Entre os orçamentos do projeto vigentes em `hoje` (AAAA-MM-DD), o de data_inicio mais recente. */
 export function orcamentoVigente(orcamentos, projetoId, hoje) {
-  const vigentes = orcamentos.filter((o) => o.projeto_id === projetoId && o.data_inicio <= hoje && hoje <= o.data_fim);
+  const vigentes = orcamentos.filter((o) => o.projeto_id === projetoId && dia(o.data_inicio) <= dia(hoje) && dia(hoje) <= dia(o.data_fim));
   if (!vigentes.length) return null;
-  return vigentes.reduce((a, b) => (b.data_inicio > a.data_inicio ? b : a));
+  return vigentes.reduce((a, b) => (dia(b.data_inicio) > dia(a.data_inicio) ? b : a));
 }
 
 /** Uma principal (.btn); uma secundária (.btn--sec); duas ou mais, o menu "⋯". */
@@ -73,18 +75,40 @@ export function acoes({ principal, secundarias = [] } = {}) {
   return el("div", { class: "acoes" }, ...filhos);
 }
 
+let fecharAberto = null; // só um menu "⋯" aberto por vez
+
+// Disclosure simples: botão com aria-expanded e uma lista de botões. Os ouvintes do
+// documento só existem enquanto o menu está aberto.
 function menuMais(itens) {
-  const lista = el("div", { class: "menu-mais__lista", role: "menu", hidden: true });
-  const gatilho = el("button", { type: "button", class: "btn btn--sec", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "Mais ações" }, "⋯");
-  const alternar = (aberto) => {
-    lista.hidden = !aberto;
-    gatilho.setAttribute("aria-expanded", String(aberto));
-  };
-  gatilho.addEventListener("click", () => alternar(lista.hidden));
-  for (const item of itens) {
-    lista.append(el("button", { type: "button", role: "menuitem", class: "menu-mais__item", onclick: () => { alternar(false); item.aoClicar(); } }, item.rotulo));
+  const lista = el("div", { class: "menu-mais__lista", hidden: true });
+  const gatilho = el("button", { type: "button", class: "btn btn--sec", "aria-expanded": "false", "aria-label": "Mais ações" }, "⋯");
+  const caixa = el("div", { class: "menu-mais" }, gatilho, lista);
+
+  const aoClicarFora = (e) => { if (!caixa.contains(e.target)) fechar(); };
+  const aoTeclar = (e) => { if (e.key === "Escape") { fechar(); gatilho.focus(); } };
+  function fechar() {
+    lista.hidden = true;
+    gatilho.setAttribute("aria-expanded", "false");
+    document.removeEventListener("click", aoClicarFora);
+    document.removeEventListener("keydown", aoTeclar);
+    if (fecharAberto === fechar) fecharAberto = null;
   }
-  return el("div", { class: "menu-mais" }, gatilho, lista);
+  function abrir() {
+    if (fecharAberto) fecharAberto();
+    lista.hidden = false;
+    gatilho.setAttribute("aria-expanded", "true");
+    document.addEventListener("click", aoClicarFora);
+    document.addEventListener("keydown", aoTeclar);
+    fecharAberto = fechar;
+  }
+  gatilho.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (lista.hidden) abrir(); else fechar();
+  });
+  for (const item of itens) {
+    lista.append(el("button", { type: "button", class: "menu-mais__item", onclick: () => { fechar(); item.aoClicar(); } }, item.rotulo));
+  }
+  return caixa;
 }
 
 /** Ícone do indicador num quadrado; destaque usa o verde do item ativo. */

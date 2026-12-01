@@ -188,22 +188,77 @@ test("test_acoes_uma_secundaria_sem_menu", () => {
   assert.ok(!no.textContent.includes("⋯"));
 });
 
+const montar = (no) => { document.body.append(no); return no; };
+
 test("test_acoes_duas_secundarias_viram_menu", () => {
   const chamadas = [];
-  const no = acoes({ secundarias: [{ rotulo: "Editar", aoClicar: () => chamadas.push("e") }, { rotulo: "Excluir", aoClicar: () => chamadas.push("x") }] });
+  const no = montar(acoes({ secundarias: [{ rotulo: "Editar", aoClicar: () => chamadas.push("e") }, { rotulo: "Excluir", aoClicar: () => chamadas.push("x") }] }));
   assert.equal(no.querySelectorAll(".btn--sec").length, 1, "só o gatilho ⋯; nenhuma secundária solta");
-  const gatilho = no.querySelector('[aria-haspopup="menu"]');
+  const gatilho = no.querySelector("[aria-expanded]");
   assert.equal(gatilho.textContent, "⋯");
-  assert.equal(no.querySelector('[role="menu"]').hidden, true);
+  assert.equal(no.querySelector(".menu-mais__lista").hidden, true);
   gatilho.click();
-  const lista = no.querySelector('[role="menu"]');
+  const lista = no.querySelector(".menu-mais__lista");
   assert.equal(lista.hidden, false);
   assert.equal(gatilho.getAttribute("aria-expanded"), "true");
-  const itens = [...lista.querySelectorAll('[role="menuitem"]')];
+  const itens = [...lista.querySelectorAll("button")];
   assert.deepEqual(itens.map((i) => i.textContent), ["Editar", "Excluir"]);
   itens[1].click();
   assert.deepEqual(chamadas, ["x"]);
   assert.equal(lista.hidden, true);
+  no.remove();
+});
+
+const menu2 = () => montar(acoes({ secundarias: [{ rotulo: "A", aoClicar() {} }, { rotulo: "B", aoClicar() {} }] }));
+
+test("menu ⋯: Escape fecha e devolve o foco ao gatilho", () => {
+  const no = menu2();
+  const gatilho = no.querySelector("[aria-expanded]");
+  gatilho.click();
+  no.querySelector(".menu-mais__item").focus();
+  document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  assert.equal(no.querySelector(".menu-mais__lista").hidden, true);
+  assert.equal(gatilho.getAttribute("aria-expanded"), "false");
+  assert.equal(document.activeElement, gatilho);
+  no.remove();
+});
+
+test("menu ⋯: clique fora fecha; clique dentro da lista não", () => {
+  const no = menu2();
+  no.querySelector("[aria-expanded]").click();
+  const lista = no.querySelector(".menu-mais__lista");
+  lista.click();
+  assert.equal(lista.hidden, false);
+  document.body.click();
+  assert.equal(lista.hidden, true);
+  no.remove();
+});
+
+test("menu ⋯: abrir um fecha o outro", () => {
+  const um = menu2();
+  const dois = menu2();
+  um.querySelector("[aria-expanded]").click();
+  dois.querySelector("[aria-expanded]").click();
+  assert.equal(um.querySelector(".menu-mais__lista").hidden, true);
+  assert.equal(dois.querySelector(".menu-mais__lista").hidden, false);
+  document.body.click();
+  um.remove();
+  dois.remove();
+});
+
+test("barraDeMeta: percentual não numérico vira Sem metas cadastradas; barra tem nome acessível", () => {
+  for (const ruim of ["abc", NaN, undefined]) {
+    const no = barraDeMeta(ruim);
+    assert.equal(no.textContent, "Sem metas cadastradas");
+    assert.equal(no.querySelector(".barra-meta"), null);
+  }
+  assert.equal(barraDeMeta(40).querySelector("[role=progressbar]").getAttribute("aria-label"), "40% da meta");
+});
+
+test("orcamentoVigente: compara só AAAA-MM-DD (data_inicio com horário)", () => {
+  const lista = [orc("a", "p1", "2026-06-01T00:00:00Z", "2026-12-31T00:00:00Z")];
+  assert.equal(orcamentoVigente(lista, "p1", "2026-06-01").id, "a");
+  assert.equal(orcamentoVigente(lista, "p1", "2026-12-31").id, "a");
 });
 
 test("aviso: texto escrito na classe aviso-atencao", () => {
