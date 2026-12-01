@@ -6,7 +6,7 @@
 // Rede primeiro: com conexão, sempre a versão publicada mais recente (e o cache é
 // atualizado); sem conexão, a última versão guardada.
 
-const VERSAO = "mdca-gestao-v7";
+const VERSAO = "mdca-gestao-v8";
 
 // O teste tests/pwa.test.js confere que todo arquivo .js do app está nesta lista.
 // (Script clássico, sem import/export: nem todo navegador aceita service worker módulo.)
