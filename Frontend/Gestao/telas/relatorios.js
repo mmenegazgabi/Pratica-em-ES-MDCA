@@ -6,8 +6,11 @@
 //   as pendências e as evidências; "Exportar" pede o arquivo (/exportacao), que entra no
 //   histórico. A Direção emite só para circulação externa (acesso.finalidades_do_relatorio).
 //
-// O formulário tem um destaque, "Gerar relatório"; a prévia do técnico troca o formulário e
-// tem o seu, "Exportar", com "Voltar" em contorno. Embaixo, "Gerados recentemente": as
+// O formulário tem um destaque, "Gerar relatório". A prévia aparece só depois do clique e troca
+// o formulário: na prestação, o que entra no arquivo (orçado, realizado, saldo e despesas
+// aprovadas, como a tela antiga do Financeiro) com o destaque "Baixar"; no técnico, o
+// conteúdo, as pendências e as evidências, com o destaque "Exportar". As duas têm "Voltar"
+// em contorno. Embaixo, "Gerados recentemente": as
 // emissões do técnico (GET /emissoes); "Baixar" pede de novo o arquivo com a configuração
 // registrada. A prestação de contas não tem histórico na API, por isso não aparece ali.
 //
@@ -17,7 +20,8 @@ import * as api from "../base/api.js";
 import { carregarNaTela } from "../base/estados.js";
 import { el } from "../base/dom.js";
 import { hojeIso } from "../base/formulario.js";
-import { acoes, aviso, orcamentoVigente } from "../../Shared/visual.js";
+import { acoes, aviso, orcamentoVigente, textoDoOrcamento } from "../../Shared/visual.js";
+import { formatarMoeda, somarReais } from "../../Financeiro/base/formatar.js";
 
 const API_PADRAO = {
   listarProgramas: api.listarProgramas,
@@ -26,6 +30,7 @@ const API_PADRAO = {
   obterPreviaDoRelatorio: api.obterPreviaDoRelatorio,
   exportarRelatorio: api.exportarRelatorio,
   listarEmissoes: api.listarEmissoes,
+  listarDespesas: api.listarDespesas,
   baixar: baixarArquivo,
 };
 
@@ -200,8 +205,9 @@ export function mostrarRelatorios(container, { papel = "", hoje = hojeIso(), avi
         try {
           if (estado.tipo === "prestacao") {
             const pedido = { projeto_id: estado.programa, data_inicio: estado.inicio, data_fim: estado.fim, formato: estado.formato };
-            const arquivo = await chamadas.baixarPrestacaoDeContas(papel, pedido);
-            chamadas.baixar(nomeDaPrestacao(nomes.get(estado.programa), estado.inicio, estado.fim, estado.formato), arquivo);
+            // Sem a lista de despesas, a prévia avisa e o arquivo continua podendo ser baixado.
+            const despesas = await Promise.resolve(chamadas.listarDespesas(papel, { status: "aprovado" })).catch(() => null);
+            corpo.replaceChildren(previaDaPrestacao(pedido, despesas));
           } else {
             const pedido = pedidoTecnico();
             const resposta = await chamadas.obterPreviaDoRelatorio(pedido);
@@ -237,6 +243,71 @@ export function mostrarRelatorios(container, { papel = "", hoje = hojeIso(), avi
       evidencias: null,
     });
 
+    // --- Prévia da prestação de contas ----------------------------------------------
+
+    function previaDaPrestacao(pedido, despesas) {
+      const erro = el("div", { class: "error-message", role: "alert", hidden: true });
+      const programa = nomes.get(pedido.projeto_id) || pedido.projeto_id;
+      const orcamento = orcamentoVigente(orcamentos, pedido.projeto_id, hoje);
+      // As mesmas despesas do arquivo: aprovadas, do programa, com data dentro do período.
+      const doPeriodo = (despesas || [])
+        .filter((l) => l.status === "aprovado" && l.projeto_id === pedido.projeto_id && l.data_despesa && l.data_despesa >= pedido.data_inicio && l.data_despesa <= pedido.data_fim)
+        .sort((a, b) => a.data_despesa.localeCompare(b.data_despesa));
+      const naoConciliadas = doPeriodo.filter((l) => !l.conciliado).length;
+
+      let resumo;
+      if (!despesas) {
+        resumo = [el("p", { class: "muted" }, "Não foi possível carregar as despesas deste programa. O arquivo pode ser baixado mesmo assim.")];
+      } else {
+        const quantas = doPeriodo.length === 0
+          ? "Nenhuma despesa aprovada neste período."
+          : doPeriodo.length === 1 ? "1 despesa aprovada entra no relatório." : `${doPeriodo.length} despesas aprovadas entram no relatório.`;
+        const nota = doPeriodo.length === 0
+          ? null
+          : "O arquivo inclui só despesas aprovadas." +
+            (naoConciliadas === 0 ? "" : naoConciliadas === 1 ? " 1 despesa do período ainda não foi conciliada." : ` ${naoConciliadas} despesas do período ainda não foram conciliadas.`);
+        resumo = [
+          el("p", {}, `Realizado no período: ${formatarMoeda(somarReais(doPeriodo.map((l) => l.valor)))}`),
+          el("p", {}, quantas),
+          doPeriodo.length
+            ? tabela(["Data", "Categoria", "Descrição", "Valor"], doPeriodo.map((l) => [dataBr(l.data_despesa), l.categoria, l.descricao, formatarMoeda(l.valor)]))
+            : null,
+          nota ? el("p", { class: "muted" }, nota) : null,
+        ];
+      }
+
+      async function baixar(botao) {
+        erro.hidden = true;
+        botao.disabled = true;
+        try {
+          const arquivo = await chamadas.baixarPrestacaoDeContas(papel, pedido);
+          chamadas.baixar(nomeDaPrestacao(programa, pedido.data_inicio, pedido.data_fim, pedido.formato), arquivo);
+        } catch (e) {
+          erro.textContent = motivo(e);
+          erro.hidden = false;
+        } finally {
+          botao.disabled = false;
+        }
+      }
+
+      return el(
+        "div",
+        { class: "stack relatorio-previa" },
+        el(
+          "div",
+          {},
+          el("h2", {}, `Prestação de contas — ${programa}`),
+          el("p", { class: "muted" }, `${dataBr(pedido.data_inicio)} a ${dataBr(pedido.data_fim)} · ${pedido.formato.toUpperCase()}`),
+        ),
+        el("div", { class: "relatorio-prestacao" }, textoDoOrcamento(orcamento), ...resumo),
+        erro,
+        acoes({
+          secundarias: [{ rotulo: "Voltar", aoClicar: () => desenhar() }],
+          principal: { rotulo: "Baixar", aoClicar: (evento) => baixar(evento.currentTarget) },
+        }),
+      );
+    }
+
     // --- Prévia do técnico ----------------------------------------------------------
 
     function previa(pedido, r) {
@@ -252,11 +323,14 @@ export function mostrarRelatorios(container, { papel = "", hoje = hojeIso(), avi
           : el("p", { class: "muted" }, "Nenhuma pendência no período."),
       );
 
+      // Na circulação externa, evidência sem liberação (autorização de imagem) fica
+      // desmarcada e bloqueada, e nunca vai no pedido.
+      const bloqueada = (e) => externa && !e.liberada_externa;
       const escolhas = (r.evidencias_disponiveis || []).map((e) =>
         el(
           "label",
           { class: "check-row" },
-          el("input", { type: "checkbox", name: "evidencia", value: e.id, checked: true }),
+          el("input", { type: "checkbox", name: "evidencia", value: e.id, checked: !bloqueada(e), disabled: bloqueada(e) }),
           el("span", {}, `${dataBr(e.data)} · ${e.turma}${externa && !e.liberada_externa ? " · sem autorização para circulação externa" : ""}`),
         ),
       );
@@ -281,7 +355,7 @@ export function mostrarRelatorios(container, { papel = "", hoje = hojeIso(), avi
 
       async function exportar(botao) {
         erro.hidden = true;
-        const escolhidas = escolhas.length ? escolhas.map((l) => l.querySelector("input")).filter((i) => i.checked).map((i) => i.value) : null;
+        const escolhidas = escolhas.length ? escolhas.map((l) => l.querySelector("input")).filter((i) => i.checked && !i.disabled).map((i) => i.value) : null;
         const dados = { ...pedido, evidencias: escolhidas, formato: estado.formato };
         botao.disabled = true;
         try {

@@ -36,6 +36,13 @@ const PREVIA = {
   ],
   finalidades_permitidas: ["externa", "interna"],
 };
+// Despesas aprovadas: duas do Semear no período (uma não conciliada), uma fora do período e uma de outro programa.
+const DESPESAS = [
+  { id: "l-1", projeto_id: "p-1", orcamento_id: "o-1", valor: 100, descricao: "Tintas", categoria: "Materiais", data_despesa: "2026-03-10", status: "aprovado", conciliado: true },
+  { id: "l-2", projeto_id: "p-1", orcamento_id: "o-1", valor: 50.5, descricao: "Lanche", categoria: "Alimentação", data_despesa: "2026-09-01", status: "aprovado", conciliado: false },
+  { id: "l-3", projeto_id: "p-1", orcamento_id: "o-1", valor: 999, descricao: "Antiga", categoria: "Materiais", data_despesa: "2026-01-15", status: "aprovado", conciliado: false },
+  { id: "l-4", projeto_id: "p-2", orcamento_id: "o-2", valor: 70, descricao: "Outro", categoria: "Materiais", data_despesa: "2026-05-01", status: "aprovado", conciliado: false },
+];
 const EMISSOES = [
   { momento: "2026-11-20T14:00:00Z", usuario: "Ana Martins", programa_id: "p-2", programa: "Arte e Cultura", inicio: "2026-08-01", fim: "2026-10-31", finalidade: "interna", secoes: ["plano", "indicadores"], formato: "xlsx", evidencias: ["ev-9"] },
 ];
@@ -61,6 +68,7 @@ function substitutos(extra = {}) {
     obterPreviaDoRelatorio: anotar("obterPreviaDoRelatorio", PREVIA),
     exportarRelatorio: anotar("exportarRelatorio", new Blob(["arquivo"])),
     listarEmissoes: anotar("listarEmissoes", EMISSOES),
+    listarDespesas: anotar("listarDespesas", DESPESAS),
     baixar: (nome, blob) => baixados.push([nome, blob]),
     ...extra,
   };
@@ -181,11 +189,52 @@ test("test_prestacao_baixa_arquivo", async () => {
   botao("Gerar relatório").click();
   await esperar();
 
+  // Gerar mostra a prévia e não baixa nada.
+  assert.ok(!chamadas.some((c) => c[0] === "baixarPrestacaoDeContas"));
+  assert.deepEqual(baixados, []);
+  assert.equal($("#relatorio-programa"), null);
+  assert.deepEqual(chamadas.find((c) => c[0] === "listarDespesas").slice(1), ["coordenacao", { status: "aprovado" }]);
+  const previa = $(".relatorio-previa");
+  assert.equal(previa.querySelector("h2").textContent, "Prestação de contas — Semear");
+  assert.match(previa.textContent, /01\/02\/2026 a 31\/10\/2026 · XLSX/);
+  const texto = previa.textContent.replace(/ /g, " ");
+  assert.match(texto, /Restam R\$ 400,00 de R\$ 1\.000,00/);
+  assert.match(texto, /Realizado no período: R\$ 150,50/);
+  assert.match(texto, /2 despesas aprovadas entram no relatório\./);
+  assert.match(texto, /O arquivo inclui só despesas aprovadas\. 1 despesa do período ainda não foi conciliada\./);
+  assert.equal(previa.querySelector(".barra-meta"), null); // dinheiro escrito, sem barra
+  assert.deepEqual(destaques().map((b) => b.textContent), ["Baixar"]);
+  assert.ok(botao("Voltar").classList.contains("btn--sec"));
+
+  botao("Baixar").click();
+  await esperar();
   const pedido = chamadas.find((c) => c[0] === "baixarPrestacaoDeContas");
   assert.deepEqual(pedido.slice(1), ["coordenacao", { projeto_id: "p-1", data_inicio: "2026-02-01", data_fim: "2026-10-31", formato: "xlsx" }]);
   assert.deepEqual(baixados.map(([nome]) => nome), ["prestacao-de-contas-semear-2026-02-01-a-2026-10-31.xlsx"]);
   assert.ok(baixados[0][1] instanceof Blob);
   assert.ok(!chamadas.some((c) => c[0] === "obterPreviaDoRelatorio"));
+
+  botao("Voltar").click();
+  assert.equal($(".relatorio-previa"), null);
+  assert.equal($("#relatorio-fim").value, "2026-10-31");
+  assert.equal($('input[name="tipo-de-relatorio"]:checked').value, "prestacao");
+  assert.deepEqual(destaques().map((b) => b.textContent), ["Gerar relatório"]);
+});
+
+test("prévia da prestação sem orçamento vigente e sem despesas", async () => {
+  await abrir();
+  const programa = $("#relatorio-programa");
+  programa.value = "p-2";
+  programa.dispatchEvent(new window.Event("change", { bubbles: true }));
+  $("#relatorio-inicio").value = "2026-06-01";
+
+  botao("Gerar relatório").click();
+  await esperar();
+
+  const texto = $(".relatorio-previa").textContent;
+  assert.match(texto, /Sem orçamento vigente/);
+  assert.match(texto, /Nenhuma despesa aprovada neste período\./);
+  assert.doesNotMatch(texto, /conciliad/);
 });
 
 test("período invertido não gera nada e explica", async () => {
@@ -242,6 +291,40 @@ test("test_tecnico_mostra_previa_depois_do_clique", async () => {
   assert.equal($(".relatorio-previa"), null);
   assert.equal($("#relatorio-programa").value, "p-1");
   assert.equal($('input[name="tipo-de-relatorio"]:checked').value, "tecnico");
+});
+
+test("na circulação externa, evidência sem liberação fica desmarcada, bloqueada e fora do pedido", async () => {
+  const previa = {
+    ...PREVIA,
+    evidencias_disponiveis: [
+      { id: "ev-1", data: "2026-09-02", turma: "Oficina de arte", liberada_externa: true },
+      { id: "ev-3", data: "2026-09-20", turma: "Reforço", liberada_externa: false },
+    ],
+  };
+  await abrir("coordenacao", { obterPreviaDoRelatorio: async () => previa });
+  escolher("tecnico");
+  botao("Gerar relatório").click();
+  await esperar();
+
+  const [livre, bloqueada] = $$('input[name="evidencia"]');
+  assert.deepEqual([livre.checked, livre.disabled], [true, false]);
+  assert.deepEqual([bloqueada.checked, bloqueada.disabled], [false, true]);
+  assert.match(bloqueada.parentElement.textContent, /sem autorização para circulação externa/);
+  bloqueada.checked = true; // mesmo forçada, não vai no pedido
+  botao("Exportar").click();
+  await esperar();
+  assert.deepEqual(chamadas.find((c) => c[0] === "exportarRelatorio")[1].evidencias, ["ev-1"]);
+});
+
+test("na consulta interna, toda evidência pode ser escolhida", async () => {
+  const previa = { ...PREVIA, finalidade: "interna", evidencias_disponiveis: [{ id: "ev-3", data: "2026-09-20", turma: "Reforço", liberada_externa: false }] };
+  await abrir("coordenacao", { obterPreviaDoRelatorio: async () => previa });
+  escolher("tecnico");
+  botao("Gerar relatório").click();
+  await esperar();
+
+  const [ev] = $$('input[name="evidencia"]');
+  assert.deepEqual([ev.checked, ev.disabled], [true, false]);
 });
 
 test("erro da API na prévia aparece na tela, sem trocar o formulário", async () => {

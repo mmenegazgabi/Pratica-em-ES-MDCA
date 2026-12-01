@@ -836,3 +836,5 @@ h5, h6 { font-size: 11px; font-weight: 600; }
 .relatorios-gerados__item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); font-size: 14px; }
 .relatorios-gerados__item small { display: block; color: var(--texto-suave); }
 .relatorio-previa .relatorio-secao h3 { margin: 0 0 6px; }
+.relatorio-prestacao { display: grid; gap: 8px; }
+.relatorio-prestacao p { margin: 0; }
