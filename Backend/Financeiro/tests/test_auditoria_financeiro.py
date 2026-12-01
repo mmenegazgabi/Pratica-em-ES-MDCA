@@ -51,8 +51,7 @@ def eventos(motor, **filtro):
 
 def criar_orcamento(valor_total=1000):
     r = client.post("/orcamentos", headers=COORD, json={
-        "projeto_id": "p-1", "valor_total": valor_total, "data_inicio": "2026-01-01", "data_fim": "2026-12-31",
-        "categorias": [{"nome": "Materiais", "valor_orcado": 600}]})
+        "projeto_id": "p-1", "valor_total": valor_total, "data_inicio": "2026-01-01", "data_fim": "2026-12-31"})
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -60,7 +59,7 @@ def criar_orcamento(valor_total=1000):
 def lancar(orcamento_id, valor="180.00", headers=EDUCADOR):
     r = client.post("/lancamentos", headers=headers, files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},
                     data={"orcamento_id": orcamento_id, "valor": valor, "descricao": "Tinta",
-                          "categoria": "Materiais", "data_despesa": "2026-05-15"})
+                          "categoria": "Material", "data_despesa": "2026-05-15"})
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -76,13 +75,13 @@ def test_aprovar_gera_linha_com_usuario_horario_e_acao_que_aparece_na_auditoria(
     [linha] = eventos(banco_financeiro, acao="aprovar_lancamento")
     assert (linha["usuario_id"], linha["alvo_tipo"], linha["alvo_id"]) == ("luana", "lancamento", lancamento)
     assert linha["ocorrido_em"] is not None
-    assert linha["descricao"] == "Materiais · R$ 180,00 · Semear"
+    assert linha["descricao"] == "Material · R$ 180,00 · Semear"
     assert linha["detalhes"]["saldo_orcamento"] == 820.0
 
     tela_auditoria = client.get("/auditoria", params={"modulo": "financeiro"}, headers=COORD).json()
     primeiro = tela_auditoria["itens"][0]
     assert (primeiro["quem"], primeiro["acao"], primeiro["alvo"], primeiro["codigo"]) == (
-        "luana", "Aprovou despesa", "Materiais · R$ 180,00 · Semear", "aprovar_lancamento")
+        "luana", "Aprovou despesa", "Material · R$ 180,00 · Semear", "aprovar_lancamento")
     assert primeiro["quando"]
 
 
@@ -99,7 +98,7 @@ def test_fluxo_completo_registra_cada_acao_na_ordem(banco_financeiro):
     rejeitado = lancar(orcamento, "64.00")
     client.patch(f"/lancamentos/{rejeitado}/rejeitar", json={"motivo": "Nota ilegível"}, headers=COORD)
     client.patch(f"/lancamentos/{rejeitado}/reenviar", headers=EDUCADOR, data={
-        "valor": "64.00", "descricao": "Lanche", "categoria": "Materiais", "data_despesa": "2026-05-16"})
+        "valor": "64.00", "descricao": "Lanche", "categoria": "Material", "data_despesa": "2026-05-16"})
     client.patch(f"/lancamentos/{aprovado}/conciliar", json={"referencia_extrato": "EXT-1024-02"}, headers=VOLUNTARIO)
     client.get("/relatorios/prestacao-contas", headers=DIRECAO, params={
         "projeto_id": "p-1", "data_inicio": "2026-07-01", "data_fim": "2026-09-30", "formato": "xlsx"})
@@ -124,7 +123,7 @@ def test_fluxo_completo_registra_cada_acao_na_ordem(banco_financeiro):
     assert (por_acao["editar_orcamento"]["detalhes"]["antes"]["valor_total"],
             por_acao["editar_orcamento"]["detalhes"]["depois"]["valor_total"]) == (1000.0, 1500.0)
     assert por_acao["rejeitar_lancamento"]["detalhes"]["motivo"] == "Nota ilegível"
-    assert por_acao["conciliar_lancamento"]["descricao"] == "Materiais · R$ 180,00 · Semear · EXT-1024-02"
+    assert por_acao["conciliar_lancamento"]["descricao"] == "Material · R$ 180,00 · Semear · EXT-1024-02"
     assert por_acao["gerar_relatorio"]["descricao"] == "Semear · 01/07/2026 a 30/09/2026 · XLSX"
 
 
@@ -137,7 +136,7 @@ def test_acao_que_falha_nao_deixa_registro(banco_financeiro):
     antes = len(eventos(banco_financeiro))
 
     client.patch(f"/lancamentos/{lancamento}/rejeitar", json={"motivo": ""}, headers=COORD)  # 400
-    client.patch(f"/orcamentos/{orcamento}", json={"valor_total": 10}, headers=COORD)  # 400 (soma das categorias)
+    client.patch(f"/orcamentos/{orcamento}", json={"data_fim": "2025-01-01"}, headers=COORD)  # 400 (fim antes do início)
     assert client.patch(f"/lancamentos/{lancamento}/aprovar", headers=COORD).status_code == 200
     assert client.patch(f"/lancamentos/{lancamento}/aprovar", headers=COORD).status_code == 409
 
@@ -243,7 +242,7 @@ def test_filtros_e_paginas_da_auditoria(banco_financeiro):
     so_lancamentos = client.get("/auditoria", params={"acao": "criar_lancamento"}, headers=COORD).json()
     assert so_lancamentos["total"] == 3
     assert [i["alvo"] for i in so_lancamentos["itens"]] == [
-        "Materiais · R$ 30,00 · Semear", "Materiais · R$ 20,00 · Semear", "Materiais · R$ 10,00 · Semear"]
+        "Material · R$ 30,00 · Semear", "Material · R$ 20,00 · Semear", "Material · R$ 10,00 · Semear"]
     pagina_2 = client.get("/auditoria", params={"tamanho": 2, "pagina": 2}, headers=COORD).json()
     assert (pagina_2["total"], len(pagina_2["itens"])) == (4, 2)
     assert client.get("/auditoria", params={"usuario_id": "luana"}, headers=COORD).json()["total"] == 1

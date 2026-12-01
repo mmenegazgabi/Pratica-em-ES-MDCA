@@ -57,18 +57,16 @@ export function erroDoComprovante(arquivo) {
 
 /**
  * Valida os campos. Devolve um objeto { campo: mensagem }; vazio = tudo certo.
- * `orcamento` é o item de GET /orcamentos escolhido (ou undefined).
+ * `categorias` é a lista da instituição (GET /categorias). `orcamento` é o item de GET /orcamentos escolhido (ou undefined).
  * `exigirArquivo: false` vale para completar e reenviar: a foto já está no servidor.
  */
-export function validarFormulario({ orcamento, categoria, valor, data, descricao, arquivo }, { exigirArquivo = true } = {}) {
+export function validarFormulario({ orcamento, categoria, valor, data, descricao, arquivo }, { categorias = [], exigirArquivo = true } = {}) {
   const erros = {};
 
   if (!orcamento) erros.projeto = "Escolha o projeto.";
 
   if (!categoria) erros.categoria = "Escolha a categoria.";
-  else if (orcamento && !orcamento.categorias_despesa.includes(categoria)) {
-    erros.categoria = "Categoria não pertence a este projeto.";
-  }
+  else if (!categorias.includes(categoria)) erros.categoria = "Escolha a categoria.";
 
   const numero = converterValor(valor);
   if (numero === null) erros.valor = "Informe o valor, por exemplo 486,90.";

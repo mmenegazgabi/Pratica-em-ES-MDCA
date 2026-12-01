@@ -138,8 +138,10 @@ export function usuarioSalvo() {
  * Chama a API e devolve o corpo JSON (ou `null` sem corpo).
  * Qualquer falha vira `ErroApi`: sem conexão, tempo esgotado ou status de erro.
  */
-export async function requisitar(caminho, { metodo = "GET", dados, formulario, arquivo = false, tempoLimite = TEMPO_LIMITE_MS } = {}) {
+export async function requisitar(caminho, { metodo = "GET", dados, formulario, arquivo = false, tempoLimite = TEMPO_LIMITE_MS, papel = "" } = {}) {
   const cabecalhos = { Accept: "application/json" };
+  // O Financeiro pede o papel em uso (requisitarFinanceiro); a Gestão lê os papéis pelo token.
+  if (papel) cabecalhos["X-Papel-Usuario"] = papel;
   const sessao = sessaoAtiva();
   // Sem sessão (nunca entrou ou expirou), nem chama a API: é preciso entrar de novo.
   if (!sessao) throw new ErroApi(ERROS.SESSAO_EXPIRADA, 401, "Entre na plataforma para continuar.");
@@ -188,6 +190,50 @@ export async function requisitar(caminho, { metodo = "GET", dados, formulario, a
   return corpo;
 }
 
+/**
+ * Chamada à API do Financeiro pela Gestão (menu único): mesmo cliente e mesma sessão,
+ * com o papel em uso em `X-Papel-Usuario`, que o Financeiro exige.
+ */
+export function requisitarFinanceiro(caminho, { papel, metodo = "GET", dados, formulario, arquivo = false, tempoLimite = TEMPO_LIMITE_MS } = {}) {
+  // Sem papel o Financeiro recusa a chamada: é erro de programação, não de rede.
+  if (!papel) return Promise.reject(new Error("requisitarFinanceiro precisa do papel em uso."));
+  return requisitar(caminho, { papel, metodo, dados, formulario, arquivo, tempoLimite });
+}
+
+/** "?a=1&b=2" sem os filtros vazios; "" sem nenhum. */
+function consultaDe(filtros = {}) {
+  const parametros = new URLSearchParams();
+  for (const [chave, valor] of Object.entries(filtros)) {
+    if (valor !== undefined && valor !== null && valor !== "") parametros.set(chave, valor);
+  }
+  const texto = parametros.toString();
+  return texto ? `?${texto}` : "";
+}
+
+/** Orçamentos vigentes na data `hoje` ("AAAA-MM-DD"). */
+export const listarOrcamentosVigentes = (papel, hoje) => requisitarFinanceiro(`/orcamentos${consultaDe({ vigentes_em: hoje })}`, { papel });
+
+/** Despesas (lançamentos) do Financeiro, com os filtros da API. */
+export const listarDespesas = (papel, filtros = {}) => requisitarFinanceiro(`/lancamentos${consultaDe(filtros)}`, { papel });
+
+/** Programas como o Financeiro os vê, com a situação (ativo ou encerrado). */
+export const listarProjetosDoFinanceiro = (papel) => requisitarFinanceiro("/projetos", { papel });
+
+/** Encerra ("encerrado") ou reabre ("ativo") o programa, pela rota de status do Financeiro. */
+export const alterarStatusDoPrograma = (papel, programaId, status) =>
+  requisitarFinanceiro(`/projetos/${encodeURIComponent(programaId)}/status`, { papel, metodo: "PATCH", dados: { status } });
+
+/** Novo orçamento do programa: { projeto_id, valor_total, data_inicio, data_fim } (sem categorias). */
+export const criarOrcamento = (papel, dados) => requisitarFinanceiro("/orcamentos", { papel, metodo: "POST", dados });
+
+/** Edição do orçamento: valor total e vigência. */
+export const editarOrcamento = (papel, orcamentoId, dados) =>
+  requisitarFinanceiro(`/orcamentos/${encodeURIComponent(orcamentoId)}`, { papel, metodo: "PATCH", dados });
+
+/** Prestação de contas (PDF ou XLSX) como Blob. */
+export const baixarPrestacaoDeContas = (papel, { projeto_id, data_inicio, data_fim, formato } = {}) =>
+  requisitarFinanceiro(`/relatorios/prestacao-contas${consultaDe({ projeto_id, data_inicio, data_fim, formato })}`, { papel, arquivo: true });
+
 export const listarProgramas = () => requisitar("/gestao/programas");
 
 // Equipe e espaços do programa (T-39). Ids vão sempre codificados no caminho.
@@ -214,6 +260,8 @@ export const criarEspaco = (programaId, dados) =>
 
 // Usuários e papéis da plataforma (T-40).
 export const listarUsuarios = () => requisitar("/gestao/usuarios");
+/** Contas da plataforma (Administração), com a situação de cada uma. */
+export const listarContas = () => requisitar("/admin/usuarios");
 export const listarPapeis = () => requisitar("/gestao/papeis");
 
 // Programas e plano de ação (API da T-44; edição da T-45).
@@ -245,16 +293,6 @@ export const registrarRealizado = (programaId, metaId, dados) =>
 
 /** { programa_id, metas: [{ meta_id, descricao, unidade, acao_id, acao, objetivo_id, objetivo, planejado, realizado, percentual }] } */
 export const obterPainel = (programaId) => requisitar(`${programa(programaId)}/painel`);
-
-// Visão integrada da execução física e financeira (T-78 · US-12).
-/** filtros: { inicio?, fim? } em AAAA-MM-DD; a parte financeira vem null para quem não a vê. */
-export function obterVisaoIntegrada(programaId, { inicio = "", fim = "" } = {}) {
-  const busca = new URLSearchParams();
-  if (inicio) busca.set("inicio", inicio);
-  if (fim) busca.set("fim", fim);
-  const consulta = busca.toString();
-  return requisitar(`${programa(programaId)}/visao-integrada${consulta ? `?${consulta}` : ""}`);
-}
 
 // Indicadores agregados por programa e período (T-72 · US-10).
 /**
@@ -425,3 +463,19 @@ export const registrarAcaoDeAlerta = (id, dados) => requisitar(`${alerta(id)}/ac
 
 export const encerrarAlerta = (id, justificativa) =>
   requisitar(`${alerta(id)}/encerramento`, { metodo: "POST", dados: { justificativa } });
+
+// --- Relatório técnico (T-75 · US-11; tela única de Relatórios) -------------------
+// Rotas em Backend/Gestao/routers/relatorios.py, com o prefixo /gestao/relatorios-tecnicos.
+// pedido: { programa_id, inicio, fim, finalidade ("interna"|"externa"), secoes, evidencias (null = todas) }
+
+const RELATORIO_TECNICO = "/gestao/relatorios-tecnicos";
+
+/** Conteúdo, pendências e evidências do período, sem gerar arquivo nem entrar no histórico. */
+export const obterPreviaDoRelatorio = (pedido) => requisitar(`${RELATORIO_TECNICO}/previa`, { metodo: "POST", dados: pedido, tempoLimite: 60000 });
+
+/** Arquivo (Blob) do relatório: { ...pedido, formato: "pdf"|"xlsx" }. A emissão fica no histórico. */
+export const exportarRelatorio = ({ formato = "pdf", ...pedido }) =>
+  requisitar(`${RELATORIO_TECNICO}/exportacao${consultaDe({ formato })}`, { metodo: "POST", dados: pedido, arquivo: true, tempoLimite: 60000 });
+
+/** Emissões (mais recentes primeiro), dos programas que a pessoa consulta. */
+export const listarEmissoes = (programaId = "") => requisitar(`${RELATORIO_TECNICO}/emissoes${consultaDe({ programa_id: programaId })}`);

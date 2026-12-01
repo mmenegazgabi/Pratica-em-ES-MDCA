@@ -5,7 +5,7 @@ PostgreSQL compartilhado com a Gestão, nas tabelas das migrations do Alembic
 (``Backend/Shared/migrations``):
 
 - ``projetos`` — o cadastro canônico de programas, o mesmo da Gestão;
-- ``orcamentos`` + ``orcamento_categorias`` — orçamento, vigência e valor por categoria;
+- ``orcamentos`` — orçamento e vigência (``orcamento_categorias`` ficou sem uso);
 - ``lancamentos`` — despesas, aprovação, rejeição, reenvio e conciliação;
 - ``notificacoes`` e ``rascunhos_lancamento``;
 - ``extrato_itens`` — itens do extrato bancário importado e o lançamento a que cada um
@@ -38,6 +38,7 @@ from Shared import banco
 
 if __package__:
     from .alerta_saldo import _em_centavos
+    from .categorias import CATEGORIAS_EM_MEMORIA, CategoriaInvalida
     from .extrato import (
         CaixaDoExtrato,
         ItemExtrato,
@@ -58,6 +59,7 @@ if __package__:
     from .rascunhos import CaixaDeRascunhos, Rascunho, RascunhoNaoEncontrado, caixa_de_rascunhos
 else:
     from alerta_saldo import _em_centavos
+    from categorias import CATEGORIAS_EM_MEMORIA, CategoriaInvalida
     from extrato import (
         CaixaDoExtrato,
         ItemExtrato,
@@ -106,10 +108,13 @@ def _filtrar_auditoria(
     desde: Optional[date],
     ate: Optional[date],
     modulos=("financeiro",),
+    alvo: Optional[Tuple[str, str]] = None,
 ):
     for evento in eventos:
         dia = evento["ocorrido_em"].date()
         if evento.get("modulo", "financeiro") not in modulos:
+            continue
+        if alvo and (evento["alvo_tipo"], evento["alvo_id"]) != tuple(alvo):
             continue
         if acao and evento["acao"] != acao:
             continue
@@ -148,6 +153,11 @@ class RepositorioMemoria:
     def cadastro_de_projetos(self) -> Iterator[None]:
         with _trava:
             yield
+
+    @contextmanager
+    def orcamentos_do_programa(self, projeto_id: str) -> Iterator[None]:
+        # Sem banco não há requisições em paralelo de verdade: nada a travar.
+        yield
 
     def listar_projetos(self) -> List[Projeto]:
         with _trava:
@@ -224,7 +234,22 @@ class RepositorioMemoria:
     def vincular_item_extrato(self, item_id: str, lancamento_id: str) -> None:
         self._extrato.vincular(item_id, lancamento_id)
 
+    # Categorias
+
+    def listar_categorias(self) -> List[str]:
+        return sorted(CATEGORIAS_EM_MEMORIA)
+
+    def incluir_categoria(self, nome: str) -> None:
+        if nome.casefold() in (existente.casefold() for existente in CATEGORIAS_EM_MEMORIA):
+            raise CategoriaInvalida("Essa categoria já existe.")
+        CATEGORIAS_EM_MEMORIA.append(nome)
+
+    def retirar_categoria(self, nome: str) -> None:
+        if nome in CATEGORIAS_EM_MEMORIA:
+            CATEGORIAS_EM_MEMORIA.remove(nome)
+
     # Auditoria
+
     def auditar(self, *, usuario_id, acao, alvo_tipo=None, alvo_id=None, descricao=None, detalhes=None) -> None:
         AUDITORIA_EM_MEMORIA.append(
             {
@@ -242,11 +267,12 @@ class RepositorioMemoria:
         )
 
     def listar_auditoria(
-        self, *, modulos=("financeiro",), acao=None, usuario_id=None, desde=None, ate=None, pagina=1, tamanho=50
+        self, *, modulos=("financeiro",), acao=None, usuario_id=None, desde=None, ate=None, pagina=1, tamanho=50,
+        alvo: Optional[Tuple[str, str]] = None,
     ) -> Tuple[List[Dict[str, Any]], int]:
         # Sem banco só existe a trilha do Financeiro (a Gestão e o login sempre usam o banco).
         eventos = sorted(
-            _filtrar_auditoria(AUDITORIA_EM_MEMORIA, acao, usuario_id, desde, ate, modulos),
+            _filtrar_auditoria(AUDITORIA_EM_MEMORIA, acao, usuario_id, desde, ate, modulos, alvo),
             key=lambda e: (e["ocorrido_em"], e["id"]),
             reverse=True,
         )
@@ -304,6 +330,17 @@ class RepositorioBanco:
         self._executar("SELECT pg_advisory_xact_lock(hashtext('financeiro.cadastro_de_projetos'))")
         yield
 
+    @contextmanager
+    def orcamentos_do_programa(self, projeto_id: str) -> Iterator[None]:
+        # Serializa criar/editar vigência de orçamentos do mesmo programa até o fim da
+        # transação: sem isso, duas requisições simultâneas leem "sem cruzamento" e as
+        # duas gravam períodos que se cruzam.
+        self._executar(
+            "SELECT pg_advisory_xact_lock(hashtext('financeiro.orcamento:' || :projeto))",
+            {"projeto": projeto_id},
+        )
+        yield
+
     @staticmethod
     def _projeto(linha) -> Projeto:
         return Projeto(nome=linha.nome, id=linha.id, status=StatusProjeto(linha.status))
@@ -344,7 +381,7 @@ class RepositorioBanco:
         self, filtro: str = "", parametros: Optional[dict] = None, para_alterar: bool = False
     ) -> List[Orcamento]:
         linhas = self._executar(
-            "SELECT id, projeto_id, valor_total, periodo_inicio, periodo_fim, categorias "
+            "SELECT id, projeto_id, valor_total, periodo_inicio, periodo_fim "
             f"FROM orcamentos {filtro} ORDER BY periodo_inicio, id"
             + (" FOR UPDATE" if para_alterar else ""),
             parametros,
@@ -352,14 +389,6 @@ class RepositorioBanco:
         if not linhas:
             return []
         ids = [linha.id for linha in linhas]
-
-        valores: dict = {orcamento_id: {} for orcamento_id in ids}
-        for linha in self._executar(
-            "SELECT orcamento_id, nome, valor_orcado FROM orcamento_categorias "
-            "WHERE orcamento_id = ANY(:ids)",
-            {"ids": ids},
-        ):
-            valores[linha.orcamento_id][linha.nome] = float(linha.valor_orcado)
 
         lancamentos: dict = {orcamento_id: [] for orcamento_id in ids}
         for linha in self._executar(
@@ -397,9 +426,7 @@ class RepositorioBanco:
                 valor_total=float(linha.valor_total),
                 data_inicio=linha.periodo_inicio,
                 data_fim=linha.periodo_fim,
-                categorias_despesa=list(linha.categorias),
                 lancamentos=lancamentos[linha.id],
-                valores_categorias=valores[linha.id],
             )
             for linha in linhas
         ]
@@ -426,17 +453,6 @@ class RepositorioBanco:
             return None
         return self.buscar_orcamento(orcamento_id, para_alterar)
 
-    def _gravar_categorias(self, orcamento: Orcamento) -> None:
-        self._executar(
-            "DELETE FROM orcamento_categorias WHERE orcamento_id = :id", {"id": orcamento.id}
-        )
-        for nome, valor in orcamento.valores_categorias.items():
-            self._executar(
-                "INSERT INTO orcamento_categorias (orcamento_id, nome, valor_orcado) "
-                "VALUES (:id, :nome, :valor)",
-                {"id": orcamento.id, "nome": nome, "valor": _em_centavos(valor)},
-            )
-
     def inserir_orcamento(self, orcamento: Orcamento) -> None:
         self._executar(
             """
@@ -449,19 +465,18 @@ class RepositorioBanco:
                 "valor_total": _em_centavos(orcamento.valor_total),
                 "inicio": orcamento.data_inicio,
                 "fim": orcamento.data_fim,
-                "categorias": list(orcamento.categorias_despesa),
+                "categorias": [],
             },
         )
-        self._gravar_categorias(orcamento)
         for lancamento in orcamento.lancamentos:
             self.salvar_lancamento(orcamento, lancamento)
 
     def salvar_orcamento(self, orcamento: Orcamento) -> None:
-        """Grava valor, vigência e categorias depois de uma edição."""
+        """Grava valor e vigência depois de uma edição."""
         self._executar(
             """
             UPDATE orcamentos SET valor_total = :valor_total, periodo_inicio = :inicio,
-                periodo_fim = :fim, categorias = :categorias
+                periodo_fim = :fim
             WHERE id = :id
             """,
             {
@@ -469,10 +484,8 @@ class RepositorioBanco:
                 "valor_total": _em_centavos(orcamento.valor_total),
                 "inicio": orcamento.data_inicio,
                 "fim": orcamento.data_fim,
-                "categorias": list(orcamento.categorias_despesa),
             },
         )
-        self._gravar_categorias(orcamento)
 
     def salvar_lancamento(self, orcamento: Orcamento, lancamento: Lancamento) -> None:
         """Insere o lançamento novo ou grava o estado atual de um existente."""
@@ -719,6 +732,26 @@ class RepositorioBanco:
         if not ligado:
             raise ItemJaConciliado()
 
+    # Categorias ----------------------------------------------------------------
+
+    def listar_categorias(self) -> List[str]:
+        linhas = self._executar("SELECT nome FROM categorias_despesa").all()
+        # Ordena aqui, não no SQL: a ordem do banco depende do idioma configurado nele.
+        return sorted(linha.nome for linha in linhas)
+
+    def incluir_categoria(self, nome: str) -> None:
+        inserida = self._executar(
+            "INSERT INTO categorias_despesa (nome) "
+            "SELECT :nome WHERE NOT EXISTS (SELECT 1 FROM categorias_despesa WHERE lower(nome) = lower(:nome)) "
+            "ON CONFLICT DO NOTHING",
+            {"nome": nome},
+        )
+        if inserida.rowcount == 0:
+            raise CategoriaInvalida("Essa categoria já existe.")
+
+    def retirar_categoria(self, nome: str) -> None:
+        self._executar("DELETE FROM categorias_despesa WHERE nome = :nome", {"nome": nome})
+
     # Auditoria ----------------------------------------------------------------
 
     def auditar(self, *, usuario_id, acao, alvo_tipo=None, alvo_id=None, descricao=None, detalhes=None) -> None:
@@ -737,7 +770,8 @@ class RepositorioBanco:
         )
 
     def listar_auditoria(
-        self, *, modulos=("financeiro",), acao=None, usuario_id=None, desde=None, ate=None, pagina=1, tamanho=50
+        self, *, modulos=("financeiro",), acao=None, usuario_id=None, desde=None, ate=None, pagina=1, tamanho=50,
+        alvo: Optional[Tuple[str, str]] = None,
     ) -> Tuple[List[Dict[str, Any]], int]:
         filtros = ["l.modulo = ANY(:modulos)"]
         parametros: Dict[str, Any] = {"modulos": list(modulos)}
@@ -747,6 +781,9 @@ class RepositorioBanco:
         if usuario_id:
             filtros.append("l.usuario_id = :usuario")
             parametros["usuario"] = usuario_id
+        if alvo:
+            filtros.append("l.alvo_tipo = :alvo_tipo AND l.alvo_id = :alvo_id")
+            parametros["alvo_tipo"], parametros["alvo_id"] = alvo
         if desde:
             filtros.append("l.ocorrido_em >= :desde")
             parametros["desde"] = datetime.combine(desde, datetime.min.time(), timezone.utc)

@@ -37,7 +37,6 @@ def ambiente(monkeypatch):
             valor_total=1000,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=["materiais", "transporte"],
         )
     )
     armazenamento = ArmazenamentoEmMemoria()
@@ -58,7 +57,7 @@ def completar(rascunho_id, usuario="marcos", **overrides):
         "orcamento_id": "orcamento-1",
         "valor": "42.50",
         "descricao": "Lanche",
-        "categoria": "materiais",
+        "categoria": "Material",
         "data_despesa": "2026-10-10",
     }
     dados.update(overrides)
@@ -160,7 +159,7 @@ def test_post_lancamentos_continua_igual():
             "orcamento_id": "orcamento-1",
             "valor": "10",
             "descricao": "Direto",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-10-10",
         },
         files={"comprovante": ("n.jpg", JPEG, "image/jpeg")},

@@ -65,7 +65,6 @@ def criar_orcamento(valor_total=1000):
             "valor_total": valor_total,
             "data_inicio": "2026-01-01",
             "data_fim": "2026-12-31",
-            "categorias_despesa": ["materiais", "alimentacao"],
         },headers=LEITURA_ORCAMENTO)
     assert resposta.status_code == 201
     return resposta.json()["id"]
@@ -78,7 +77,7 @@ def lancar(orcamento_id, valor, autor="educadora-ana", descricao="Tintas"):
             "orcamento_id": orcamento_id,
             "valor": str(valor),
             "descricao": descricao,
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-10-10",
         },
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},

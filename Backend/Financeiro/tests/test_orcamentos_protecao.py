@@ -39,7 +39,6 @@ def orcamento_com_lancamentos():
             valor_total=1000,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=["materiais"],
             lancamentos=[
                 Lancamento(
                     id="pendente",
@@ -94,7 +93,6 @@ def test_criar_orcamento_fora_da_coordenacao_da_403(papel):
             "valor_total": 500.0,
             "data_inicio": "2026-01-01",
             "data_fim": "2026-12-31",
-            "categorias_despesa": ["materiais"],
         },
         headers=como(papel),
     )

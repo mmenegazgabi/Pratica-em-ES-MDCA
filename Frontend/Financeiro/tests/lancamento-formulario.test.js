@@ -17,10 +17,11 @@ import {
   validarFormulario,
 } from "../lancamento/formulario.js";
 
+const CATEGORIAS = ["alimentacao", "transporte"];
+
 const ORCAMENTO = {
   id: "orc-1",
   projeto_id: "semear",
-  categorias_despesa: ["alimentacao", "transporte"],
   data_inicio: "2026-01-01",
   data_fim: "2026-12-31",
 };
@@ -60,7 +61,7 @@ describe("valor digitado no celular", () => {
 
 describe("campos obrigatórios (projeto, categoria, valor, data, descrição, comprovante)", () => {
   test("formulário completo não tem erro", () => {
-    assert.deepEqual(validarFormulario(dadosValidos()), {});
+    assert.deepEqual(validarFormulario(dadosValidos(), { categorias: CATEGORIAS }), {});
   });
 
   test("formulário vazio aponta erro em todos os campos obrigatórios", () => {
@@ -69,28 +70,28 @@ describe("campos obrigatórios (projeto, categoria, valor, data, descrição, co
   });
 
   test("valor zero é recusado", () => {
-    assert.match(validarFormulario(dadosValidos({ valor: "0,00" })).valor, /maior que zero/);
+    assert.match(validarFormulario(dadosValidos({ valor: "0,00" }), { categorias: CATEGORIAS }).valor, /maior que zero/);
   });
 
-  test("categoria de outro projeto é recusada", () => {
-    assert.ok(validarFormulario(dadosValidos({ categoria: "aluguel" })).categoria);
+  test("test_formulario_usa_lista_unica: categoria fora da lista é recusada", () => {
+    assert.equal(validarFormulario(dadosValidos({ categoria: "aluguel" }), { categorias: CATEGORIAS }).categoria, "Escolha a categoria.");
   });
 
   test("data fora da vigência é recusada", () => {
-    assert.match(validarFormulario(dadosValidos({ data: "2025-12-31" })).data, /vigência/);
+    assert.match(validarFormulario(dadosValidos({ data: "2025-12-31" }), { categorias: CATEGORIAS }).data, /vigência/);
   });
 
   test("descrição só com espaços é recusada", () => {
-    assert.ok(validarFormulario(dadosValidos({ descricao: "   " })).descricao);
+    assert.ok(validarFormulario(dadosValidos({ descricao: "   " }), { categorias: CATEGORIAS }).descricao);
   });
 
   test("validarFormulario sem exigir arquivo aceita dados sem foto", () => {
     // Completar um rascunho ou reenviar: a foto já está no servidor.
-    assert.deepEqual(validarFormulario(dadosValidos({ arquivo: null }), { exigirArquivo: false }), {});
+    assert.deepEqual(validarFormulario(dadosValidos({ arquivo: null }), { categorias: CATEGORIAS, exigirArquivo: false }), {});
   });
 
   test("sem exigir arquivo, uma foto nova ainda passa pelas regras", () => {
-    const erros = validarFormulario(dadosValidos({ arquivo: arquivo({ nome: "nota.docx", tipo: "application/msword" }) }), { exigirArquivo: false });
+    const erros = validarFormulario(dadosValidos({ arquivo: arquivo({ nome: "nota.docx", tipo: "application/msword" }) }), { categorias: CATEGORIAS, exigirArquivo: false });
     assert.match(erros.comprovante, /foto|PDF/);
   });
 });
@@ -108,17 +109,17 @@ describe("comprovante (foto ou PDF, até 5 MB)", () => {
   }
 
   test("recusa outros tipos", () => {
-    const erros = validarFormulario(dadosValidos({ arquivo: arquivo({ nome: "nota.docx", tipo: "application/msword" }) }));
+    const erros = validarFormulario(dadosValidos({ arquivo: arquivo({ nome: "nota.docx", tipo: "application/msword" }) }), { categorias: CATEGORIAS });
     assert.match(erros.comprovante, /foto|PDF/);
   });
 
   test("recusa arquivo acima de 5 MB", () => {
     const grande = arquivo({ tamanho: TAMANHO_MAXIMO_BYTES + 1 });
-    assert.match(validarFormulario(dadosValidos({ arquivo: grande })).comprovante, /5 MB/);
+    assert.match(validarFormulario(dadosValidos({ arquivo: grande }), { categorias: CATEGORIAS }).comprovante, /5 MB/);
   });
 
   test("sem comprovante é erro", () => {
-    assert.ok(validarFormulario(dadosValidos({ arquivo: null })).comprovante);
+    assert.ok(validarFormulario(dadosValidos({ arquivo: null }), { categorias: CATEGORIAS }).comprovante);
   });
 
   test("fotos grandes são reduzidas antes do envio; PDF e HEIC não", () => {

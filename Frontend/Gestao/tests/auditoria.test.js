@@ -20,8 +20,6 @@ let container;
 let consultas;
 const esperar = () => new Promise((r) => setTimeout(r, 0));
 const $ = (seletor) => container.querySelector(seletor);
-const linhas = () => [...container.querySelectorAll("#auditoria-tabela tbody tr")];
-const celulas = (tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent);
 
 function pagina(itens = EVENTOS, extra = {}) {
   return { itens, total: itens.length, pagina: 1, tamanho: 50, escopo: "todos", ...extra };
@@ -56,61 +54,111 @@ test("o cliente da API pede GET /auditoria só com os filtros preenchidos", asyn
   assert.match(urls[0], /\/auditoria\?modulo=todos&ate=2026-11-24&pagina=2&tamanho=50$/);
 });
 
-test("abre com todos os módulos e mostra a coluna Módulo", async () => {
-  await abrir();
+const { periodoEscolhido, fraseDoEvento } = await import("../../Shared/auditoria-dados.js");
+const linhaTexto = (li) => li.textContent.replace(/\s+/g, " ").trim();
+const chip = (texto) => [...container.querySelectorAll(".auditoria-chips button")].find((b) => b.textContent === texto);
 
-  assert.deepEqual(consultas[0], { modulo: "todos", desde: "", ate: "", pagina: 1, tamanho: 50 });
-  const cabecalho = [...container.querySelectorAll("#auditoria-tabela th")].map((th) => th.textContent);
-  assert.deepEqual(cabecalho, ["Quando", "Módulo", "Quem", "Ação", "Detalhe"]);
-  assert.deepEqual(linhas().map((tr) => celulas(tr)[1]), ["Acesso e contas", "Gestão", "Financeiro"]);
-  assert.deepEqual(celulas(linhas()[2]), ["24/11/2026 16:00", "Financeiro", "Luana Ferraz", "Aprovou despesa", "Materiais · R$ 180,00 · Semear"]);
-  assert.equal(celulas(linhas()[0])[4], "—"); // evento sem detalhe
+test("abre em Tudo, últimos 30 dias, com linhas em frase e a etiqueta do módulo", async () => {
+  await abrir();
+  assert.equal(consultas[0].modulo, "todos");
+  assert.match(consultas[0].desde, /^\d{4}-\d\d-\d\d$/);
+  assert.match(consultas[0].ate, /^\d{4}-\d\d-\d\d$/);
+  assert.deepEqual([...container.querySelectorAll(".auditoria-chips button")].map((b) => b.textContent), ["Tudo", "Gestão", "Financeiro", "Acesso"]);
+  assert.equal(chip("Tudo").getAttribute("aria-pressed"), "true");
+  const itens = [...container.querySelectorAll("#auditoria-lista li")];
+  assert.equal(itens.length, 3);
+  assert.equal(itens[2].querySelector(".auditoria-quando").textContent, "24/11 16:00");
+  assert.match(linhaTexto(itens[2]), /Luana aprovou a despesa "Materiais"/);
+  assert.match(linhaTexto(itens[2]), /R\$ 180,00 · Semear/);
+  assert.match(linhaTexto(itens[2]), /Financeiro$/);
   assert.equal($("#auditoria-intervalo").textContent, "1–3 de 3");
   assert.equal($("#auditoria-escopo"), null);
-  // Só leitura: nenhum botão de editar ou apagar.
-  assert.deepEqual([...container.querySelectorAll("button")].map((b) => b.textContent), ["Aplicar", "Anterior", "Próxima"]);
 });
 
-test("o filtro de módulo consulta a API de novo com o módulo escolhido", async () => {
-  await abrir((filtros) => pagina(EVENTOS.filter((e) => filtros.modulo === "todos" || e.modulo === filtros.modulo)));
-  const modulo = $("#auditoria-modulo");
-  assert.deepEqual([...modulo.options].map((o) => [o.value, o.textContent]), [
-    ["todos", "Todos"], ["gestao", "Gestão"], ["financeiro", "Financeiro"], ["plataforma", "Acesso e contas"],
-  ]);
-
-  modulo.value = "gestao";
-  modulo.dispatchEvent(new window.Event("change"));
-  await esperar();
-
-  assert.equal(consultas.at(-1).modulo, "gestao");
-  assert.deepEqual(linhas().map((tr) => celulas(tr)[1]), ["Gestão"]);
-});
-
-test("período: De e Até vão para a API; Até antes de De não consulta", async () => {
+test("test_sem_botao_aplicar: sem botão Aplicar nem botão principal: só chips, paginação e o que muda e consulta", async () => {
   await abrir();
+  const botoes = [...container.querySelectorAll("button")].map((b) => b.textContent);
+  assert.ok(!botoes.includes("Aplicar"));
+  assert.equal(container.querySelector("button.btn:not(.btn--sec)"), null); // tela de consulta: nenhum botão verde cheio
+  assert.deepEqual(botoes, ["Tudo", "Gestão", "Financeiro", "Acesso", "Anterior", "Próxima"]);
+});
+
+test("test_chip_filtra_modulo: o chip consulta a API com o módulo escolhido", async () => {
+  await abrir((filtros) => pagina(EVENTOS.filter((e) => filtros.modulo === "todos" || e.modulo === filtros.modulo)));
+  chip("Gestão").click();
+  await esperar();
+  assert.equal(consultas.at(-1).modulo, "gestao");
+  assert.equal(chip("Gestão").getAttribute("aria-pressed"), "true");
+  assert.equal(chip("Tudo").getAttribute("aria-pressed"), "false");
+  assert.deepEqual([...container.querySelectorAll("#auditoria-lista li")].map((li) => li.dataset.modulo), ["gestao"]);
+  chip("Acesso").click();
+  await esperar();
+  assert.equal(consultas.at(-1).modulo, "plataforma");
+  chip("Tudo").click();
+  await esperar();
+  assert.equal(consultas.at(-1).modulo, "todos");
+});
+
+test("período: Este mês e Escolher datas consultam sozinhos; datas invertidas não consultam", async () => {
+  await abrir();
+  const periodo = $("#auditoria-periodo");
+  assert.deepEqual([...periodo.options].map((o) => o.textContent), ["Últimos 30 dias", "Este mês", "Escolher datas…"]);
+  assert.equal($("#auditoria-desde").hidden, true);
+
+  periodo.value = "mes";
+  periodo.dispatchEvent(new window.Event("change"));
+  await esperar();
+  assert.match(consultas.at(-1).desde, /-01$/);
+
+  periodo.value = "datas";
+  periodo.dispatchEvent(new window.Event("change"));
+  await esperar();
+  assert.equal($("#auditoria-desde").hidden, false);
+  assert.equal($("#auditoria-ate").hidden, false);
+
   $("#auditoria-desde").value = "2026-11-01";
   $("#auditoria-ate").value = "2026-11-30";
-  $("form").dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
+  $("#auditoria-ate").dispatchEvent(new window.Event("change"));
   await esperar();
   assert.deepEqual(consultas.at(-1), { modulo: "todos", desde: "2026-11-01", ate: "2026-11-30", pagina: 1, tamanho: 50 });
 
+  const antes = consultas.length;
   $("#auditoria-ate").value = "2026-10-01";
-  $("form").dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
+  $("#auditoria-ate").dispatchEvent(new window.Event("change"));
   await esperar();
-  assert.equal(consultas.length, 2);
+  assert.equal(consultas.length, antes);
   assert.match(container.querySelector('[role="alert"]').textContent, /data final não pode ser anterior/);
 });
 
-test("a busca filtra a página sem chamar a API, inclusive pelo módulo", async () => {
+test("a busca filtra a página enquanto digita, sem chamar a API, inclusive pelo módulo", async () => {
   await abrir();
+  const total = consultas.length;
   const busca = $("#auditoria-busca");
   busca.value = "gestão";
   busca.dispatchEvent(new window.Event("input"));
-  assert.deepEqual(linhas().map((tr) => celulas(tr)[2]), ["Paula"]);
+  assert.deepEqual([...container.querySelectorAll("#auditoria-lista li")].map((li) => li.dataset.codigo), ["download_documento"]);
   busca.value = "ninguém";
   busca.dispatchEvent(new window.Event("input"));
   assert.match(container.textContent, /Nenhuma ação desta página corresponde à busca/);
-  assert.equal(consultas.length, 1);
+  assert.equal(consultas.length, total);
+});
+
+test("test_periodo_30_dias", () => {
+  assert.deepEqual(periodoEscolhido("30dias", "2026-11-30"), { desde: "2026-10-31", ate: "2026-11-30" });
+  assert.deepEqual(periodoEscolhido("mes", "2026-11-30"), { desde: "2026-11-01", ate: "2026-11-30" });
+  assert.deepEqual(periodoEscolhido("datas", "2026-11-30", { desde: "2026-01-02", ate: "2026-01-09" }), { desde: "2026-01-02", ate: "2026-01-09" });
+  assert.deepEqual(periodoEscolhido("datas", "2026-11-30"), { desde: "", ate: "" });
+});
+
+test("test_frase_aprovacao e demais frases", () => {
+  assert.deepEqual(
+    fraseDoEvento({ quem: "Luana Ferraz", acao: "Aprovou despesa", codigo: "aprovar_lancamento", alvo: "Bolas e coletes · R$ 180,00 · Semear" }),
+    { frase: 'Luana aprovou a despesa "Bolas e coletes"', detalhe: "R$ 180,00 · Semear" },
+  );
+  assert.equal(fraseDoEvento({ quem: "Luana Ferraz", codigo: "login", acao: "Entrou no sistema", alvo: null }).frase, "Luana entrou no sistema");
+  assert.equal(fraseDoEvento({ quem: "Paula", codigo: "download_documento", acao: "x", alvo: "Doc" }).frase, "Paula baixou um documento de pessoa atendida");
+  assert.deepEqual(fraseDoEvento({ quem: "Ana Souza", codigo: "inventado", acao: "Fez algo", alvo: "Detalhe" }), { frase: "Ana Souza · Fez algo", detalhe: "Detalhe" });
+  assert.equal(fraseDoEvento({ quem: null, codigo: "inventado", acao: "Fez algo", alvo: null }).frase, "— · Fez algo");
 });
 
 test("páginas: Próxima pede a página seguinte", async () => {
@@ -124,10 +172,10 @@ test("páginas: Próxima pede a página seguinte", async () => {
   assert.equal($("#auditoria-anterior").disabled, false);
 });
 
-test("psicologia: a tela avisa que mostra só os próprios registros", async () => {
+test("test_psicologo_continua_so_proprios: a tela avisa que mostra só os próprios registros", async () => {
   await abrir(() => pagina([EVENTOS[1]], { escopo: "proprios" }));
   assert.equal($("#auditoria-escopo").textContent, "Você vê só os registros feitos por você.");
-  assert.equal(linhas().length, 1);
+  assert.equal(container.querySelectorAll("#auditoria-lista li").length, 1);
 });
 
 test("sem registros e sem permissão", async () => {
@@ -139,4 +187,59 @@ test("sem registros e sem permissão", async () => {
     throw new ErroApi(ERROS.SEM_PERMISSAO, 403, "A auditoria é para Coordenação, Direção e Administração.");
   });
   assert.match(container.textContent, /Acesso restrito/);
+});
+
+test("chips trocados rápido: a resposta lenta do primeiro não sobrescreve o segundo", async () => {
+  const lentas = [];
+  await mostrarAuditoria(container, {
+    listar: (filtros) => {
+      consultas.push(filtros);
+      if (filtros.modulo === "todos") return Promise.resolve(pagina());
+      return new Promise((resolver) => lentas.push(() => resolver(pagina(EVENTOS.filter((e) => e.modulo === filtros.modulo)))));
+    },
+  });
+  await esperar();
+  chip("Gestão").click();
+  chip("Financeiro").click();
+  lentas[1](); // Financeiro responde primeiro
+  await esperar();
+  lentas[0](); // Gestão chega tarde
+  await esperar();
+  assert.equal(chip("Financeiro").getAttribute("aria-pressed"), "true");
+  assert.deepEqual([...container.querySelectorAll("#auditoria-lista li")].map((li) => li.dataset.modulo), ["financeiro"]);
+  // a busca usa a página mais recente
+  const busca = $("#auditoria-busca");
+  busca.value = "paula";
+  busca.dispatchEvent(new window.Event("input"));
+  assert.match(container.textContent, /Nenhuma ação desta página corresponde/);
+});
+
+test("a busca acha pela frase e pelo detalhe que aparecem na linha", async () => {
+  await abrir();
+  const busca = $("#auditoria-busca");
+  const codigos = () => [...container.querySelectorAll("#auditoria-lista li")].map((li) => li.dataset.codigo);
+  busca.value = "aprovou a despesa";
+  busca.dispatchEvent(new window.Event("input"));
+  assert.deepEqual(codigos(), ["aprovar_lancamento"]);
+  busca.value = "entrou no sistema";
+  busca.dispatchEvent(new window.Event("input"));
+  assert.deepEqual(codigos(), ["login"]);
+  busca.value = "R$ 180,00 · Semear";
+  busca.dispatchEvent(new window.Event("input"));
+  assert.deepEqual(codigos(), ["aprovar_lancamento"]);
+});
+
+test("datas invertidas: o chip clicado não muda enquanto a consulta não acontece", async () => {
+  await abrir();
+  $("#auditoria-periodo").value = "datas";
+  $("#auditoria-periodo").dispatchEvent(new window.Event("change"));
+  await esperar();
+  $("#auditoria-desde").value = "2026-11-30";
+  $("#auditoria-ate").value = "2026-11-01";
+  const antes = consultas.length;
+  chip("Gestão").click();
+  await esperar();
+  assert.equal(consultas.length, antes);
+  assert.equal(chip("Tudo").getAttribute("aria-pressed"), "true");
+  assert.equal(chip("Gestão").getAttribute("aria-pressed"), "false");
 });

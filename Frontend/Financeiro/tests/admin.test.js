@@ -35,6 +35,7 @@ const PESSOAS = [
   { id: "u2", nome: "Beto Novo", email: "beto@mdca.org.br", ativo: true, papeis: [PAPEIS[2]], situacao: "aguardando_primeiro_acesso" },
   { id: "u3", nome: "Cris Fora", email: "cris@mdca.org.br", ativo: false, papeis: [PAPEIS[1]], situacao: "desativado" },
 ];
+const EVA = { id: "u5", nome: "Eva Ativa", email: "eva@mdca.org.br", ativo: true, papeis: [PAPEIS[2]], situacao: "ativo" };
 
 function sessaoDe(papeis) {
   localStorage.setItem(
@@ -98,15 +99,16 @@ test("lista as pessoas com situação traduzida, papéis e ações", async () =>
   assert.equal(chamadas[2].url, `${API}/gestao/papeis`);
   assert.deepEqual(
     [...raiz.querySelectorAll("thead th")].map((th) => th.textContent).slice(0, 4),
-    ["Nome", "E-mail", "Papéis", "Situação"],
+    ["Pessoa", "Papéis", ""],
   );
   const l = linhas();
   assert.equal(l.length, 3);
   assert.match(l[0].textContent, /Ana Admin/);
   assert.match(l[0].textContent, /Administração, Coordenação/);
-  assert.match(l[0].textContent, /Ativo/);
+  assert.doesNotMatch(l[0].textContent, /Ativo/);
   assert.match(l[1].textContent, /Aguardando primeiro acesso/);
   assert.match(l[2].textContent, /Desativado/);
+  assert.match(l[0].textContent, /ana@mdca\.org\.br/);
   assert.ok(botao("Editar", l[2]));
   assert.ok(!botao("Gerar código", l[2]));
   assert.ok(botao("Gerar código", l[1]));
@@ -142,7 +144,7 @@ test("403 mostra o aviso da administração", async () => {
 test("cadastrar envia nome, e-mail e papéis e mostra o código", async () => {
   sessaoDe(ADMIN);
   await abrir();
-  botao("Cadastrar pessoa").click();
+  botao("Nova conta").click();
   const dlg = raiz.querySelector("dialog");
   dlg.querySelector('input[name="nome"]').value = "Dora Nova";
   dlg.querySelector('input[name="email"]').value = "dora@mdca.org.br";
@@ -172,7 +174,7 @@ test("cadastrar envia nome, e-mail e papéis e mostra o código", async () => {
 test("cadastrar com e-mail repetido mostra o erro do backend no diálogo", async () => {
   sessaoDe(ADMIN);
   await abrir();
-  botao("Cadastrar pessoa").click();
+  botao("Nova conta").click();
   const dlg = raiz.querySelector("dialog");
   dlg.querySelector('input[name="nome"]').value = "Ana";
   dlg.querySelector('input[name="email"]').value = "ana@mdca.org.br";
@@ -197,19 +199,19 @@ test("Gerar código chama a rota e mostra o código novo", async () => {
 
 test("Editar envia só os campos alterados", async () => {
   sessaoDe(ADMIN);
-  await abrir();
-  botao("Editar", linhas()[1]).click();
+  await abrir({ lista: [...PESSOAS, EVA] });
+  botao("Editar", linhas()[3]).click();
   const dlg = raiz.querySelector("dialog");
-  assert.equal(dlg.querySelector('input[name="nome"]').value, "Beto Novo");
+  assert.equal(dlg.querySelector('input[name="nome"]').value, "Eva Ativa");
   assert.equal(dlg.querySelector('input[value="voluntario_financeiro"]').checked, true);
-  dlg.querySelector('input[name="nome"]').value = "Beto Silva";
-  respostas = [[200, { ...PESSOAS[1], nome: "Beto Silva" }], [200, PESSOAS]];
+  dlg.querySelector('input[name="nome"]').value = "Eva Silva";
+  respostas = [[200, { ...EVA, nome: "Eva Silva" }], [200, PESSOAS]];
   chamadas = [];
   enviar(dlg.querySelector("form"));
   await esperar(20);
   assert.equal(chamadas[0].method, "PATCH");
-  assert.equal(chamadas[0].url, `${API}/admin/usuarios/u2`);
-  assert.deepEqual(JSON.parse(chamadas[0].body), { nome: "Beto Silva" });
+  assert.equal(chamadas[0].url, `${API}/admin/usuarios/u5`);
+  assert.deepEqual(JSON.parse(chamadas[0].body), { nome: "Eva Silva" });
   assert.equal(raiz.querySelector("dialog"), null);
 });
 
@@ -227,14 +229,45 @@ test("Editar: desativar envia ativo=false e erro do backend aparece no diálogo"
   assert.match(raiz.querySelector("dialog").textContent, /Você não pode desativar a própria conta\./);
 });
 
-test("a lateral tem Voltar ao início e Sair", async () => {
+test("a lateral tem o menu único da administração, com Contas marcada, e Sair", async () => {
   sessaoDe(ADMIN);
   await abrir();
-  assert.equal(raiz.querySelector('.lateral a[href="../"]').textContent.includes("Voltar ao início"), true);
+  const itens = [...raiz.querySelectorAll(".lateral__item")];
+  assert.deepEqual(
+    itens.map((a) => [a.textContent, a.getAttribute("href")]),
+    [
+      ["Início", "../Gestao/#/inicio"],
+      ["Programas", "../Gestao/#/programas"],
+      ["Pessoas", "../Gestao/#/pessoas"],
+      ["Atividades", "../Gestao/#/atividades"],
+      ["Alertas", "../Gestao/#/alertas"],
+      ["Indicadores", "../Gestao/#/indicadores"],
+      ["Relatórios", "../Gestao/#/relatorios"],
+      ["Auditoria", "../Gestao/#/auditoria"],
+      ["Contas", "./"],
+      ["Aprendizagem", "../Gestao/#/aprendizagem"],
+      ["Importação e piloto", "../Gestao/#/importacao"],
+    ],
+  );
+  assert.ok(itens.every((a) => a.querySelector("svg.icone")));
+  assert.deepEqual(itens.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent), ["Contas"]);
+  assert.ok(raiz.querySelector(".lateral").classList.contains("lateral--unica"));
+  // Mesmo rodapé dos módulos: nome e papel em uso.
+  assert.match(raiz.querySelector(".lateral__usuario").textContent, /Ana Admin.*Administração/);
+  // Os itens da Gestão abrem com o papel de administração.
+  assert.equal(localStorage.getItem("mdca.gestao.papel"), "admin");
+  assert.equal(botao("Trocar papel"), undefined, "um papel só: nada para trocar");
   respostas = [[204]];
   botao("Sair").click();
   await esperar(20);
   assert.equal(localStorage.getItem("mdca.sessao"), null);
+  assert.equal(destino, "../");
+});
+
+test("com mais de um papel, Trocar papel volta à página inicial para escolher", async () => {
+  sessaoDe([...ADMIN, { id: "coordenacao", nome: "Coordenação" }]);
+  await abrir();
+  botao("Trocar papel").click();
   assert.equal(destino, "../");
 });
 
@@ -281,19 +314,19 @@ test("/auth/eu sem rede segue com a sessão guardada", async () => {
 
 test("Editar mostra o e-mail e só o envia quando muda", async () => {
   sessaoDe(ADMIN);
-  const comDuda = [...PESSOAS, { id: "u4", nome: "Duda Antiga", email: null, ativo: true, papeis: [PAPEIS[1]], situacao: "aguardando_primeiro_acesso" }];
+  const comDuda = [...PESSOAS, EVA, { id: "u4", nome: "Duda Antiga", email: null, ativo: true, papeis: [PAPEIS[1]], situacao: "ativo" }];
   await abrir({ lista: comDuda });
-  botao("Editar", linhas()[1]).click();
+  botao("Editar", linhas()[3]).click();
   let dlg = raiz.querySelector("dialog");
-  assert.equal(dlg.querySelector('input[name="email"]').value, "beto@mdca.org.br");
-  dlg.querySelector('input[name="nome"]').value = "Beto Silva";
-  respostas = [[200, { ...PESSOAS[1], nome: "Beto Silva" }], [200, comDuda], [200, PAPEIS]];
+  assert.equal(dlg.querySelector('input[name="email"]').value, "eva@mdca.org.br");
+  dlg.querySelector('input[name="nome"]').value = "Eva Silva";
+  respostas = [[200, { ...EVA, nome: "Eva Silva" }], [200, comDuda], [200, PAPEIS]];
   chamadas = [];
   enviar(dlg.querySelector("form"));
   await esperar(20);
-  assert.deepEqual(JSON.parse(chamadas[0].body), { nome: "Beto Silva" });
+  assert.deepEqual(JSON.parse(chamadas[0].body), { nome: "Eva Silva" });
 
-  botao("Editar", linhas()[3]).click();
+  botao("Editar", linhas()[4]).click();
   dlg = raiz.querySelector("dialog");
   assert.equal(dlg.querySelector('input[name="email"]').value, "");
   dlg.querySelector('input[name="email"]').value = "  duda@mdca.org.br ";
@@ -306,10 +339,22 @@ test("Editar mostra o e-mail e só o envia quando muda", async () => {
   assert.match(raiz.querySelector("dialog").textContent, /Já existe uma pessoa com este e-mail\./);
 });
 
+test("clicar no nome de quem aguarda o primeiro acesso abre a edição", async () => {
+  sessaoDe(ADMIN);
+  await abrir();
+  const nome = linhas()[1].querySelector(".admin__nome-link");
+  assert.equal(nome.textContent, "Beto Novo");
+  assert.equal(nome.getAttribute("type"), "button");
+  nome.click();
+  const dlg = raiz.querySelector("dialog");
+  assert.equal(dlg.getAttribute("aria-label"), "Editar pessoa");
+  assert.equal(dlg.querySelector('input[name="email"]').value, "beto@mdca.org.br");
+});
+
 test("Editar não aceita e-mail apagado", async () => {
   sessaoDe(ADMIN);
   await abrir();
-  botao("Editar", linhas()[1]).click();
+  linhas()[1].querySelector(".admin__nome-link").click();
   const dlg = raiz.querySelector("dialog");
   dlg.querySelector('input[name="email"]').value = " ";
   chamadas = [];
@@ -356,4 +401,71 @@ test("Gerar código com sessão vencida (401) redireciona sem abrir diálogo de 
   await esperar(20);
   assert.equal(destino, "../");
   assert.equal(raiz.querySelector("dialog"), null);
+});
+
+// — Task 17: tela de Contas —
+
+test("titulo Contas, subtítulo e destaque Nova conta", async () => {
+  sessaoDe(ADMIN);
+  await abrir();
+  assert.equal(raiz.querySelector("h1").textContent, "Contas");
+  assert.equal(raiz.querySelector(".sub").textContent, "Quem entra na plataforma e com qual papel");
+  const nova = botao("Nova conta");
+  assert.ok(nova.classList.contains("primary"));
+  assert.equal(botao("Cadastrar pessoa"), undefined);
+  nova.click();
+  assert.equal(raiz.querySelector("dialog").getAttribute("aria-label"), "Nova conta");
+  assert.equal(raiz.querySelector("dialog h2").textContent, "Nova conta");
+});
+
+test("busca por nome ou e-mail filtra a lista carregada enquanto se digita", async () => {
+  sessaoDe(ADMIN);
+  await abrir();
+  const busca = raiz.querySelector('input[type="search"], input.busca');
+  assert.ok(busca);
+  chamadas = [];
+  const digitar = (v) => {
+    busca.value = v;
+    busca.dispatchEvent(new window.Event("input", { bubbles: true }));
+  };
+  digitar("BETO");
+  assert.deepEqual(linhas().map((l) => l.querySelector("td").textContent.includes("Beto")), [true]);
+  digitar("cris@");
+  assert.equal(linhas().length, 1);
+  assert.match(linhas()[0].textContent, /Cris Fora/);
+  digitar("zzz");
+  assert.equal(linhas().length, 0);
+  assert.match(raiz.textContent, /Nenhuma conta encontrada/);
+  digitar("");
+  assert.equal(linhas().length, 3);
+  assert.equal(chamadas.length, 0, "filtra no navegador");
+  assert.equal(botao("Buscar"), undefined);
+});
+
+test("uma ação por linha: Gerar código se aguardando, senão Editar", async () => {
+  sessaoDe(ADMIN);
+  await abrir();
+  for (const l of linhas()) assert.equal(l.querySelectorAll(".btn").length, 1);
+  assert.deepEqual(linhas().map((l) => l.querySelector(".btn").textContent), ["Editar", "Gerar código", "Editar"]);
+});
+
+test("situação ativo não aparece; as outras aparecem como chip; e-mail abaixo do nome", async () => {
+  sessaoDe(ADMIN);
+  await abrir();
+  const l = linhas();
+  assert.equal(l[0].querySelector(".chip"), null);
+  assert.doesNotMatch(l[0].textContent, /Ativo/);
+  assert.equal(l[1].querySelector(".chip").textContent, "Aguardando primeiro acesso");
+  assert.equal(l[2].querySelector(".chip").textContent, "Desativado");
+  const celula = l[0].querySelector("td");
+  assert.equal(celula.querySelector(".admin__email").textContent, "ana@mdca.org.br");
+  assert.equal(celula.firstElementChild.textContent, "Ana Admin");
+});
+
+test("usa o menu da plataforma: contas ativo", async () => {
+  sessaoDe(ADMIN);
+  await abrir();
+  const ativos = [...raiz.querySelectorAll(".lateral__item")].filter((a) => a.getAttribute("aria-current") === "page");
+  assert.deepEqual(ativos.map((a) => a.textContent), ["Contas"]);
+  assert.equal(raiz.querySelectorAll("aside").length, 1);
 });

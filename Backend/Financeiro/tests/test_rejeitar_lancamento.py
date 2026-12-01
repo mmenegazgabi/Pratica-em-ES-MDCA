@@ -54,7 +54,6 @@ def criar_orcamento(*lancamentos, valor_total=1000):
         valor_total=valor_total,
         data_inicio=date(2026, 1, 1),
         data_fim=date(2026, 12, 31),
-        categorias_despesa=["materiais"],
         lancamentos=list(lancamentos),
     )
     _orcamentos.append(orcamento)
@@ -140,7 +139,7 @@ def test_quem_lancou_ve_o_motivo_ao_consultar_o_lancamento():
             "orcamento_id": "orcamento-1",
             "valor": "150",
             "descricao": "Lanche da oficina",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-10-10",
         },
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},

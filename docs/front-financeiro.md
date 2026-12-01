@@ -36,48 +36,44 @@ mais enviado. Quem só tem o papel educador é levado ao app do celular (`lancam
 
 | Tela | Coordenação | Direção | Voluntário financeiro |
 | --- | --- | --- | --- |
-| Início (`#/inicio`) | Despesas aguardando aprovação e alertas de orçamento (>= 80%) | Alertas de orçamento, prestações de contas a gerar (vigência terminou ou termina em até 30 dias) e orçado, realizado e saldo por projeto (`GET /dashboard/projetos`, com total) | Aprovados sem conciliação |
-| Lançamentos (`#/lancamentos`) | Filas Aguardando/Aprovados/Rejeitados/Todos, filtro por projeto, painel com Aprovar e Rejeitar (motivo obrigatório) | não aparece | Abre em Aprovados (consulta) |
-| Painel (`#/painel`) | não aparece | Orçado, realizado e saldo de cada projeto (`GET /dashboard/projetos`), com filtro de período e de situação (todos, ativos, encerrados); os filtros também podem vir na rota (`#/painel?inicio=AAAA-MM-DD&fim=AAAA-MM-DD&situacao=ativo`) | não aparece |
-| Projetos (`#/projetos`) | Totais, uso por projeto (projeto encerrado aparece como "Encerrado"), Novo projeto/Criar orçamento | Só leitura | não aparece |
-| Detalhe do projeto (`#/projetos/<orçamento>`) | Orçado, gasto, disponível, gasto / limite por categoria, últimos lançamentos, **Editar orçamento** e **Encerrar/Reativar projeto** (com confirmação, `PATCH /projetos/{id}/status`) | Igual, sem Editar orçamento | não aparece |
-| Conciliação (`#/conciliacao`) | não aparece | não aparece | Extrato em aberto (`GET /extrato?em_aberto=true`) e aprovados lado a lado; marca um de cada e concilia (`PATCH /lancamentos/{id}/conciliar` com o `id` do item em `referencia_extrato`); **Importar extrato (CSV)** (`POST /extrato`). A Conciliação e a importação são do voluntário financeiro; a API também aceita a importação pela coordenação, mas o front não oferece |
-| Relatórios (`#/relatorios`) | Prestação de contas: projeto, período, prévia na tela e arquivo oficial da API em PDF ou Planilha (XLSX) (`GET /relatorios/prestacao-contas`) | Igual | não aparece |
-| Auditoria (`#/auditoria`) | Trilha do Financeiro (`GET /auditoria?modulo=financeiro`), mais recentes primeiro, horário de Brasília, filtro de período, busca na página e páginas de 50; só leitura | Igual | não aparece |
+| Início (`#/inicio`) | Despesas aguardando aprovação e alertas de orçamento (>= 80%) | Vai para o Início da Gestão | Aprovados sem conciliação |
+| Despesas (`#/despesas`, no lugar de Lançamentos e Conciliação) | Abre em "Aguardando aprovação"; ao abrir a despesa, o comprovante, **Aprovar**, Rejeitar (motivo obrigatório) e o Histórico (`GET /lancamentos/{id}/historico`); o menu ⋯ traz Importar extrato e Categorias (`GET/POST /categorias`, `DELETE /categorias/{nome}`) | não aparece | Abre em "A conciliar": ao escolher uma despesa, os itens do extrato com o mesmo valor e **Conciliar** (`PATCH /lancamentos/{id}/conciliar`); sem extrato, só o convite para importar (`POST /extrato`) |
+| Programas | Na Gestão (`#/programas`): lista, tela do programa, orçamento (um por vez em cada programa) e Criar orçamento | não tem item no menu: chega às páginas dos programas pelo Início, em só leitura | não aparece |
+| Relatórios | Na Gestão (`#/relatorios`): prestação de contas com prévia e arquivo oficial da API em PDF ou Planilha (XLSX) (`GET /relatorios/prestacao-contas`) | Igual | não aparece |
+| Auditoria | Na Gestão (`#/auditoria`): trilha do Financeiro e dos outros módulos (`GET /auditoria`) | Igual | não aparece |
+
+Lançamentos, Conciliação, Projetos, Detalhe do projeto, Painel e Relatórios deixaram de
+existir no Financeiro. Os endereços antigos (`#/lancamentos`, `#/conciliacao`) levam a
+Despesas, e `#/projetos`, `#/painel`, `#/relatorios` e `#/auditoria` levam à Gestão.
+O menu é o único da plataforma (`Frontend/Shared/menu-plataforma.js`), igual nos três
+módulos.
 
 O papel **Educador** vai direto para o app do celular (`lancamento/`). A gestão de
 pessoas e papéis fica na tela Administração da página inicial (`Frontend/Admin/`,
 veja `docs/login.md`), não no Financeiro.
 
-As barras de uso são verdes abaixo de 80%, amarelas de 80% a 99,99% e vermelhas a
-partir de 100% (campo `nivel_alerta`: normal, atencao, estourado). Rotas fora do
-papel voltam para o Início.
+O dinheiro aparece sempre escrito ("Restam R$ X de R$ Y"), nunca em barra. A partir de
+80% usado há um aviso amarelo ("N% do orçamento já foi usado"); orçamento estourado diz
+"Passou R$ X do orçamento de R$ Y" (campo `nivel_alerta`: normal, atencao, estourado).
+Rotas fora do papel voltam para o Início.
 
 ### Dados de exemplo
 
-Nenhum. `telas/dados-exemplo.js` (extrato fixo) saiu: a Conciliação usa o extrato da
+Nenhum. `telas/dados-exemplo.js` (extrato fixo) saiu: Despesas usa o extrato da
 API. A geração do relatório também deixou de ser feita no navegador
-(saíram o CSV montado no front e a impressão com `window.print`): o arquivo é o oficial
-do backend, com o nome do `Content-Disposition` (ou
-`prestacao-de-contas-<projeto>-<início>-a-<fim>.<pdf|xlsx>` se o cabeçalho não vier).
-A prévia na tela continua calculada dos lançamentos aprovados.
+(saíram o CSV montado no front e a impressão com `window.print`): o arquivo oficial
+é baixado na tela Relatórios da Gestão. A prévia na tela continua calculada dos lançamentos aprovados.
 
 Detalhes das telas ligadas à API:
 
-- **Relatórios**: `baixarRelatorio(parametros)` em `base/api.js` devolve
-  `{status, blob, nome, corpo}`; o projeto é o `projeto_id` do orçamento escolhido.
-  Erros (404, 422, 403, sem conexão) aparecem abaixo do botão.
-- **Conciliação**: o extrato tem saída negativa; "mesmo valor" e o aviso de valor
-  diferente comparam sem o sinal. A importação mostra "N itens importados, M repetidos
-  ignorados." (repetidos = linhas que já estavam guardadas) ou o erro da API, que diz
-  a linha ("Linha 3: valor inválido."). Arquivo acima de 1 MB nem é enviado. Enquanto importa, "Conciliar" fica
-  bloqueado (e vice-versa). Se o
-  extrato não carregar, só a coluna dele mostra o erro. O extrato fica no banco
-  (tabela `extrato_itens`, junto dos lançamentos; veja `docs/persistencia-financeiro.md`),
-  e a importação e a conciliação vão para a auditoria do Financeiro.
-- **Início da direção**: o painel "Projetos" lista ativos primeiro e os encerrados
-  marcados, com uma linha de total. Se `GET /dashboard/projetos` falhar, as pendências
-  continuam e o painel mostra o aviso.
+- **Despesas**: o extrato tem saída negativa; "mesmo valor" e o aviso de valor diferente
+  comparam sem o sinal. A importação mostra "N itens importados, M repetidos ignorados."
+  ou o erro da API, que diz a linha ("Linha 3: valor inválido."). Arquivo acima de 1 MB
+  nem é enviado. O extrato fica no banco (tabela `extrato_itens`, junto dos
+  lançamentos; veja `docs/persistencia-financeiro.md`), e a importação e a conciliação
+  vão para a auditoria do Financeiro.
+- **Pendência**: aparece só como contador no item Despesas do menu de quem a resolve
+  (aguardando aprovação na Coordenação, a conciliar no voluntário financeiro).
 
 ## Rotas do backend adicionadas na parte 1
 
@@ -103,5 +99,6 @@ Tickets de acompanhamento:
 
 - **Trocar foto de rascunho**: em "A completar" só dá para completar; falta trocar a
   foto antes de enviar (em despesa rejeitada já existe "Trocar foto").
-- **Segundo orçamento por projeto**: "Criar orçamento" só aparece em projeto sem
-  orçamento.
+- **Segundo orçamento por programa**: só existe um orçamento vigente por vez em cada
+  programa; um novo só entra depois do fim do anterior (a API responde 409 se o período
+  cruza).

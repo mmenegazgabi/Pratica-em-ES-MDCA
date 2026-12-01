@@ -46,7 +46,6 @@ def criar_orcamento(*lancamentos, id="orcamento-1", projeto_id="projeto-1"):
         valor_total=10000,
         data_inicio=date(2026, 1, 1),
         data_fim=date(2026, 12, 31),
-        categorias_despesa=["materiais"],
         lancamentos=list(lancamentos),
     )
     _orcamentos.append(orcamento)
@@ -210,7 +209,7 @@ def test_resumo_traz_projeto_e_comprovante_url():
             "orcamento_id": "orcamento-1",
             "valor": "80.5",
             "descricao": "Lanche da oficina",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-10-10",
         },
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},
@@ -226,7 +225,7 @@ def test_resumo_traz_projeto_e_comprovante_url():
         "projeto_id": "projeto-1",
         "valor": 80.5,
         "descricao": "Lanche da oficina",
-        "categoria": "materiais",
+        "categoria": "Material",
         "data_despesa": "2026-10-10",
         "status": "pendente",
         "status_descricao": "Pendente de aprovação",

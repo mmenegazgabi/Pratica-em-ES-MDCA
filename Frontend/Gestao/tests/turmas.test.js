@@ -124,27 +124,31 @@ test("descreve o horário e valida o cadastro", () => {
 
 // --- Lista ---------------------------------------------------------------------
 
-test("lista as turmas do programa com vagas e espera, e troca de programa", async () => {
-  await mostrarTurmas(container, { podeGerenciar: true, ...api() });
-  await esperar();
+test("lista uma linha por turma, com horário, educador e vagas, e destaca Nova turma", async () => {
+  const caminhos = [];
+  await mostrarTurmas(container, { programaInicial: "p-1", podeGerenciar: true, ir: (c) => caminhos.push(c), ...api() });
 
-  assert.match(texto(container.querySelector("tbody")), /Oficina de arte.*seg e qua · 14:00–16:00.*Ateliê.*Jéssica Almeida.*2 de 2.*Turma lotada.*2 na espera/);
-  assert.equal(container.querySelector("tbody a").getAttribute("href"), "#/turmas/p-1/t-1");
-  assert.equal(botao("+ Criar turma").getAttribute("href"), "#/turmas/p-1/nova");
-
-  const programa = container.querySelector('[name="programa"]');
-  programa.value = "p-2";
-  programa.dispatchEvent(new window.Event("change"));
-  await esperar();
-  assert.deepEqual(chamadas("listarTurmas").at(-1), ["p-2"]);
-  assert.match(texto(), /Nenhuma turma neste programa/);
+  const linhas = [...container.querySelectorAll(".turma-linha")].map((l) => texto(l));
+  assert.deepEqual(linhas, ["Oficina de arteseg e qua, 14:00–16:00 · Jéssica AlmeidaLotada · 2 na espera"]);
+  assert.equal(container.querySelector(".turma-linha a").getAttribute("href"), "#/turmas/p-1/t-1");
+  assert.equal(container.querySelector("select"), null);
+  const nova = botao("Nova turma");
+  assert.equal(nova.className, "btn primary");
+  nova.click();
+  assert.deepEqual(caminhos, ["/turmas/p-1/nova"]);
 });
 
-test("sem gerenciar, a lista não oferece criar turma", async () => {
-  await mostrarTurmas(container, { programaInicial: "p-1", ...api() });
-  await esperar();
+test("turma com vaga mostra N de M vagas", async () => {
+  const aberta = { ...TURMA, ativas: 18, capacidade: 20, vagas_livres: 2, em_espera: 0 };
+  await mostrarTurmas(container, { programaInicial: "p-1", ...api({ listarTurmas: async () => [aberta] }) });
+  assert.match(texto(container.querySelector(".turma-linha")), /18 de 20 vagas$/);
+});
 
-  assert.equal(botao("+ Criar turma").hidden, true);
+test("sem gerenciar, a lista não oferece Nova turma; programa sem turmas explica", async () => {
+  await mostrarTurmas(container, { programaInicial: "p-1", ...api() });
+  assert.equal(botao("Nova turma"), undefined);
+  await mostrarTurmas(container, { programaInicial: "p-2", ...api() });
+  assert.match(texto(), /Nenhuma turma neste programa/);
 });
 
 // --- Cadastro --------------------------------------------------------------------
@@ -201,28 +205,62 @@ test("edição abre com os dados atuais da turma", async () => {
 
 // --- Detalhe -----------------------------------------------------------------------
 
-test("participantes mostram o conflito de horário de cada matrícula", async () => {
+test("cabeçalho, participantes com conflito e vagas", async () => {
   await mostrarTurma(container, "p-1", "t-1", { ...api() });
 
-  assert.match(texto(container.querySelector(".turma-resumo")), /Oficina de arte.*seg e qua · 14:00–16:00.*Ateliê.*Jéssica Almeida.*2 de 2 vagas ocupadas.*Turma lotada.*2 na lista de espera/);
-  const linhas = [...container.querySelectorAll("tbody tr")].map(linha);
-  assert.deepEqual(linhas, ["Davi 01/03/2026 Sem conflito", "Lara 01/03/2026 Conflito com Música"]);
+  assert.match(texto(container.querySelector(".turma-resumo")), /Oficina de arteseg e qua, 14:00–16:00 · Ateliê · Jéssica Almeida/);
+  const col = container.querySelector(".turma-participantes");
+  assert.match(texto(col.querySelector(".card-head")), /Participantes2 de 2 vagas · turma lotada/);
+  assert.deepEqual([...col.querySelectorAll("li")].map((l) => texto(l)), ["DaviEntrou em 01/03/2026", "LaraEntrou em 01/03/2026Conflito com Música"]);
 });
 
-test("turma lotada mostra a lista de espera em ordem, e chamar o próximo fica bloqueado", async () => {
-  await mostrarTurma(container, "p-1", "t-1", { aba: "espera", podeGerenciar: true, ...api() });
-
-  const linhas = [...container.querySelectorAll("tbody tr")].map(linha);
-  assert.deepEqual(linhas, ["1º Maria 01/03/2026 Tirar da fila", "2º Joana 01/03/2026 Tirar da fila"]);
-  assert.equal(botao("Chamar próximo da fila").disabled, true);
-  assert.equal(container.querySelector(".tab.active").textContent, "Lista de espera (2)");
+test("coordenação: Inscrever pessoa em destaque e Editar turma em contorno", async () => {
+  const caminhos = [];
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ir: (c) => caminhos.push(c), ...api() });
+  assert.equal(botao("Inscrever pessoa").className, "btn primary");
+  assert.equal(botao("Editar turma").className, "btn btn--sec");
+  botao("Editar turma").click();
+  assert.deepEqual(caminhos, ["/turmas/p-1/t-1/editar"]);
 });
 
-test("com vaga, chamar o próximo passa o primeiro da fila para a turma", async () => {
+  test("a fila de espera fica em caixa separada, com a posição de cada pessoa", async () => {
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api() });
+  const caixa = container.querySelector("section.fila-de-espera");
+  assert.match(texto(caixa.querySelector("h2")), /Fila de espera/);
+  assert.match(texto(caixa), /2 pessoas aguardando vaga, em ordem de inscrição/);
+  assert.deepEqual([...caixa.querySelectorAll(".posicao")].map((n) => n.textContent), ["1", "2"]);
+});
+
+test("fila vazia não mostra a caixa de espera", async () => {
+  await mostrarTurma(container, "p-1", "t-1", { ...api({ obterTurma: async () => ({ ...DETALHE, lista_de_espera: [] }) }) });
+  assert.equal(container.querySelector(".fila-de-espera"), null);
+});
+
+test("Chamar aparece só quando há vaga, dentro da caixa da fila, e é botão de contorno", async () => {
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api() });
+  assert.equal(botao("Chamar Maria"), undefined);
   const comVaga = { ...DETALHE, turma: { ...TURMA, ativas: 1, vagas_livres: 1 } };
-  await mostrarTurma(container, "p-1", "t-1", { aba: "espera", podeGerenciar: true, avisar: (m) => avisos.push(m), ...api({ obterTurma: async () => comVaga }) });
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api({ obterTurma: async () => comVaga }) });
+  assert.ok(container.querySelector(".fila-de-espera").contains(botao("Chamar Maria")));
+  assert.match(texto(container.querySelector(".turma-participantes .card-head")), /1 de 2 vagas$/);
+  assert.equal(botao("Chamar Maria").className, "btn btn--sec small");
+  // Uma ação principal por tela: com vaga e fila, só "Inscrever pessoa" é verde cheio.
+  assert.equal(container.querySelectorAll(".btn.primary").length, 1);
+});
 
-  botao("Chamar próximo da fila").click();
+test("participantes e fila de espera não se misturam", async () => {
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api() });
+  const col = texto(container.querySelector(".turma-participantes"));
+  for (const nome of ["Maria", "Joana"]) assert.ok(!col.includes(nome));
+  const fila = texto(container.querySelector(".fila-de-espera"));
+  for (const nome of ["Davi", "Lara"]) assert.ok(!fila.includes(nome));
+});
+
+test("com vaga, chamar o primeiro da fila passa para a turma", async () => {
+  const comVaga = { ...DETALHE, turma: { ...TURMA, ativas: 1, vagas_livres: 1 } };
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, avisar: (m) => avisos.push(m), ...api({ obterTurma: async () => comVaga }) });
+
+  botao("Chamar Maria").click();
   await esperar();
 
   assert.deepEqual(chamadas("chamarListaDeEspera"), [["p-1", "t-1"]]);
@@ -247,9 +285,11 @@ test("desligamento exige data e motivo no formulário", async () => {
   assert.deepEqual(avisos, ["Desligamento registrado."]);
 });
 
-test("histórico mostra data e motivo dos desligamentos", async () => {
-  await mostrarTurma(container, "p-1", "t-1", { aba: "historico", ...api() });
+test("Ver desligados (N) abre a lista com data e motivo", async () => {
+  await mostrarTurma(container, "p-1", "t-1", { ...api() });
 
+  assert.equal(container.querySelector("tbody"), null);
+  botao("Ver desligados (1)").click();
   assert.deepEqual([...container.querySelectorAll("tbody tr")].map(linha), ["Pedro 01/03/2026 10/04/2026 Mudou de cidade"]);
 });
 
@@ -259,7 +299,6 @@ test("inscrição em turma lotada avisa que vai para a lista de espera e informa
   botao("Inscrever pessoa").click();
   await esperar();
   assert.match(texto(dialogo()), /A turma está lotada: a pessoa entra na lista de espera/);
-  // Quem já está na turma ou na fila não aparece para inscrever.
   assert.deepEqual([...dialogo().querySelectorAll('[name="pessoa_id"] option')].map((o) => o.value), ["", "pe-bia"]);
   dialogo().querySelector('[name="pessoa_id"]').value = "pe-bia";
   await enviar(dialogo().querySelector("form"));
@@ -295,4 +334,18 @@ test("sem gerenciar, o detalhe não mostra ações", async () => {
 
   assert.equal(botao("Inscrever pessoa"), undefined);
   assert.equal(botao("Desligar"), undefined);
+  assert.equal(botao("Tirar da fila"), undefined);
+});
+
+test("clicar em Inscrever pessoa desabilita o botão até o formulário abrir", async () => {
+  let liberar;
+  const pessoas = new Promise((r) => { liberar = r; });
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api({ listarPessoas: () => pessoas }) });
+  const gatilho = botao("Inscrever pessoa");
+  gatilho.click();
+  assert.equal(gatilho.disabled, true);
+  liberar([{ id: "pe-bia", nome: "Bia" }]);
+  await esperar();
+  assert.equal(gatilho.disabled, false);
+  assert.match(texto(dialogo()), /Inscrever em Oficina de arte/);
 });

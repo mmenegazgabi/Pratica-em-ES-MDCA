@@ -68,23 +68,15 @@ export function nomeDoAutor(autorId) {
     .join(" ");
 }
 
-const ITENS = {
-  inicio: { id: "inicio", rotulo: "Início", icone: "inicio", rota: "#/inicio" },
-  lancamentos: { id: "lancamentos", rotulo: "Lançamentos", icone: "lancamentos", rota: "#/lancamentos" },
-  painel: { id: "painel", rotulo: "Painel", icone: "painel", rota: "#/painel" },
-  projetos: { id: "projetos", rotulo: "Projetos", icone: "projetos", rota: "#/projetos" },
-  conciliacao: { id: "conciliacao", rotulo: "Conciliação", icone: "conciliacao", rota: "#/conciliacao" },
-  relatorios: { id: "relatorios", rotulo: "Relatórios", icone: "relatorios", rota: "#/relatorios" },
+// Telas que cada papel abre no Financeiro: só para a permissão de rota (base/rotas.js).
+// O menu é o único da plataforma (Shared/menu-plataforma.js). A Direção não tem Despesas:
+// quem aprova é a Coordenação (spec §6).
+const TELAS_DO_PAPEL = {
+  coordenacao: ["inicio", "despesas"],
+  direcao: ["inicio"],
+  voluntario_financeiro: ["inicio", "despesas"],
 };
 
-const MENU_POR_PAPEL = {
-  coordenacao: ["inicio", "lancamentos", "projetos", "relatorios"],
-  // O painel é o dashboard da Diretoria (US-07): a API só responde para a Direção.
-  direcao: ["inicio", "painel", "projetos", "relatorios"],
-  voluntario_financeiro: ["inicio", "lancamentos", "conciliacao"],
-  educador: [],
-};
-
-export function itensDeMenu(papel) {
-  return (MENU_POR_PAPEL[papel] || []).map((id) => ({ ...ITENS[id] }));
+export function telasDoPapel(papel) {
+  return [...(TELAS_DO_PAPEL[papel] || [])];
 }

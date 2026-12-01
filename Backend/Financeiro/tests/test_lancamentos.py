@@ -34,7 +34,6 @@ def ambiente(monkeypatch):
             valor_total=1000,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=["materiais", "transporte"],
         )
     )
     armazenamento = ArmazenamentoEmMemoria()
@@ -53,7 +52,7 @@ def dados(**overrides):
         "orcamento_id": "orcamento-1",
         "valor": "150.75",
         "descricao": "Lanche da oficina",
-        "categoria": "materiais",
+        "categoria": "Material",
         "data_despesa": "2026-10-10",
     }
     base.update(overrides)
@@ -101,7 +100,7 @@ def test_lancamento_valido_com_comprovante_e_criado_como_pendente(ambiente):
     assert corpo["orcamento_id"] == "orcamento-1"
     assert corpo["valor"] == 150.75
     assert corpo["descricao"] == "Lanche da oficina"
-    assert corpo["categoria"] == "materiais"
+    assert corpo["categoria"] == "Material"
     assert corpo["data_despesa"] == "2026-10-10"
 
     [lancamento] = orcamento().lancamentos
@@ -205,7 +204,7 @@ def test_arquivo_exatamente_no_limite_de_5mb_e_aceito():
         ({"valor": "0"}, "maior que zero"),
         ({"valor": "-10"}, "maior que zero"),
         ({"valor": "nan"}, "maior que zero"),
-        ({"categoria": "aluguel"}, "Categoria não pertence ao orçamento"),
+        ({"categoria": "aluguel"}, "Categoria inválida"),
         ({"data_despesa": "2025-12-31"}, "fora da vigência"),
         ({"descricao": "   "}, "Descrição obrigatória"),
     ],

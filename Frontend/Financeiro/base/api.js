@@ -101,37 +101,8 @@ function consulta(filtros = {}) {
 
 const rota = (id) => encodeURIComponent(id);
 
-export const listarProjetos = () => requisitar("/projetos");
-export const criarProjeto = (nome) => requisitar("/projetos", comJson("POST", { nome }));
-/** status: "encerrado" ou "ativo" (coordenação e direção). */
-export const alterarStatusProjeto = (id, status) => requisitar(`/projetos/${rota(id)}/status`, comJson("PATCH", { status }));
-
-/** Orçado, realizado e saldo de cada projeto (só direção). */
-export const resumoDosProjetos = (filtros = {}) => requisitar(`/dashboard/projetos${consulta(filtros)}`);
-
-/**
- * Relatório oficial de prestação de contas (PDF ou XLSX) como Blob.
- * parametros: {projeto_id, data_inicio, data_fim, formato}. Devolve {status, blob, nome, corpo}:
- * `nome` vem do Content-Disposition (ou null) e `corpo` é o JSON do erro.
- */
-export async function baixarRelatorio(parametros = {}) {
-  try {
-    const resposta = await fetch(urlDaApi() + `/relatorios/prestacao-contas${consulta(parametros)}`, { headers: cabecalhos() });
-    sessaoRecusada(resposta.status);
-    if (!resposta.ok) {
-      let corpo = null;
-      try {
-        corpo = await resposta.json();
-      } catch {
-        /* resposta sem JSON */
-      }
-      return { status: resposta.status, blob: null, nome: null, corpo };
-    }
-    return { status: resposta.status, blob: await resposta.blob(), nome: nomeDoArquivo(resposta.headers.get("Content-Disposition")), corpo: null };
-  } catch {
-    return { status: 0, blob: null, nome: null, corpo: null };
-  }
-}
+// Projetos (lista, status) e o painel da Direção saíram daqui: a tela do programa fica na
+// Gestão e chama a API do Financeiro por Gestao/base/api.js.
 
 export const listarOrcamentos = (vigentesEm) => requisitar(`/orcamentos${consulta({ vigentes_em: vigentesEm })}`);
 export const obterOrcamento = (id) => requisitar(`/orcamentos/${rota(id)}`);
@@ -142,6 +113,13 @@ export const listarLancamentos = (filtros = {}) => requisitar(`/lancamentos${con
 export const obterLancamento = (id) => requisitar(`/lancamentos/${rota(id)}`);
 export const aprovarLancamento = (id) => requisitar(`/lancamentos/${rota(id)}/aprovar`, { method: "PATCH" });
 export const rejeitarLancamento = (id, motivo) => requisitar(`/lancamentos/${rota(id)}/rejeitar`, comJson("PATCH", { motivo }));
+/** Quem fez o quê e quando com a despesa: [{quando, quem, acao, descricao}], do mais antigo ao mais novo. */
+export const historicoDoLancamento = (id) => requisitar(`/lancamentos/${rota(id)}/historico`);
+
+// Lista única de categorias de despesa da instituição (a Coordenação mantém).
+export const listarCategorias = () => requisitar("/categorias");
+export const incluirCategoria = (nome) => requisitar("/categorias", comJson("POST", { nome }));
+export const retirarCategoria = (nome) => requisitar(`/categorias/${rota(nome)}`, { method: "DELETE" });
 /** Itens do extrato bancário; emAberto=true traz só os que não estão ligados a lançamento. */
 export const listarExtrato = (emAberto) => requisitar(`/extrato${consulta({ em_aberto: emAberto })}`);
 export function importarExtrato(arquivo) {

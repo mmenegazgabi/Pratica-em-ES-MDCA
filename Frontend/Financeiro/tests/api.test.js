@@ -6,10 +6,14 @@ import {
   configurarSaida,
   criarRascunho,
   editarOrcamento,
+  historicoDoLancamento,
+  incluirCategoria,
+  listarCategorias,
   listarLancamentos,
   listarOrcamentos,
   rejeitarLancamento,
   requisitar,
+  retirarCategoria,
 } from "../base/api.js";
 import { sessaoDeTeste } from "./ajuda-sessao.js";
 
@@ -103,6 +107,20 @@ test("api devolve status 0 sem conexão", async () => {
   assert.deepEqual(await requisitar("/projetos"), { status: 0, corpo: null });
 });
 
+test("categorias e histórico da despesa", async () => {
+  await listarCategorias();
+  await incluirCategoria("Limpeza");
+  await retirarCategoria("Material escolar");
+  await historicoDoLancamento("l 1");
+  assert.equal(chamadas[0].url, `${API_PADRAO}/categorias`);
+  assert.equal(chamadas[1].url, `${API_PADRAO}/categorias`);
+  assert.equal(chamadas[1].method, "POST");
+  assert.equal(chamadas[1].body, JSON.stringify({ nome: "Limpeza" }));
+  assert.equal(chamadas[2].url, `${API_PADRAO}/categorias/Material%20escolar`);
+  assert.equal(chamadas[2].method, "DELETE");
+  assert.equal(chamadas[3].url, `${API_PADRAO}/lancamentos/l%201/historico`);
+});
+
 test("listarLancamentos omite filtros indefinidos", async () => {
   await listarLancamentos({ status: "pendente", orcamento_id: undefined, meus: true, conciliado: false });
   assert.equal(chamadas[0].url, `${API_PADRAO}/lancamentos?status=pendente&meus=true&conciliado=false`);
@@ -135,41 +153,6 @@ test("criarRascunho envia o comprovante em multipart", async () => {
   assert.equal("Content-Type" in chamadas[0].headers, false);
 });
 
-test("baixarRelatorio pede o relatório oficial e usa o nome do Content-Disposition", async () => {
-  globalThis.fetch = async (url, opcoes = {}) => {
-    chamadas.push({ url, ...opcoes });
-    return new Response(new Uint8Array([37, 80, 68, 70]), {
-      status: 200,
-      headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="prestacao-contas-leitura-2026-01-01-a-2026-12-31.pdf"' },
-    });
-  };
-  const r = await modulo.baixarRelatorio({ projeto_id: "p 1", data_inicio: "2026-01-01", data_fim: "2026-12-31", formato: "pdf" });
-  assert.equal(chamadas[0].url, `${API_PADRAO}/relatorios/prestacao-contas?projeto_id=p+1&data_inicio=2026-01-01&data_fim=2026-12-31&formato=pdf`);
-  assert.equal(chamadas[0].headers.Authorization, "Bearer tok-sessao");
-  assert.equal(r.status, 200);
-  assert.equal(r.nome, "prestacao-contas-leitura-2026-01-01-a-2026-12-31.pdf");
-  assert.equal(r.blob.size, 4);
-});
-
-test("baixarRelatorio sem Content-Disposition devolve nome nulo; erro traz o corpo", async () => {
-  globalThis.fetch = async () => new Response("x", { status: 200 });
-  assert.equal((await modulo.baixarRelatorio({ projeto_id: "p1" })).nome, null);
-  globalThis.fetch = async () => new Response(JSON.stringify({ detail: "Projeto não encontrado." }), { status: 404 });
-  assert.deepEqual(await modulo.baixarRelatorio({ projeto_id: "p9" }), { status: 404, blob: null, nome: null, corpo: { detail: "Projeto não encontrado." } });
-  globalThis.fetch = async () => {
-    throw new TypeError("rede fora");
-  };
-  assert.deepEqual(await modulo.baixarRelatorio({ projeto_id: "p1" }), { status: 0, blob: null, nome: null, corpo: null });
-});
-
-test("baixarRelatorio trata o 401 como as outras", async () => {
-  globalThis.fetch = async () => new Response(null, { status: 401 });
-  const r = await modulo.baixarRelatorio({ projeto_id: "p1" });
-  assert.equal(r.status, 401);
-  assert.equal(localStorage.getItem("mdca.sessao"), null);
-  assert.deepEqual(destinos, ["../"]);
-});
-
 test("nomeDoArquivo lê filename com e sem aspas e filename*", () => {
   assert.equal(modulo.nomeDoArquivo('attachment; filename="a b.pdf"'), "a b.pdf");
   assert.equal(modulo.nomeDoArquivo("attachment; filename=rel.xlsx"), "rel.xlsx");
@@ -179,15 +162,9 @@ test("nomeDoArquivo lê filename com e sem aspas e filename*", () => {
   assert.equal(modulo.nomeDoArquivo("attachment"), null);
 });
 
-test("status do projeto, painel da direção e extrato", async () => {
-  await modulo.alterarStatusProjeto("p/1", "encerrado");
-  await modulo.resumoDosProjetos();
+test("extrato em aberto", async () => {
   await modulo.listarExtrato(true);
-  assert.equal(chamadas[0].url, `${API_PADRAO}/projetos/p%2F1/status`);
-  assert.equal(chamadas[0].method, "PATCH");
-  assert.equal(chamadas[0].body, JSON.stringify({ status: "encerrado" }));
-  assert.equal(chamadas[1].url, `${API_PADRAO}/dashboard/projetos`);
-  assert.equal(chamadas[2].url, `${API_PADRAO}/extrato?em_aberto=true`);
+  assert.equal(chamadas[0].url, `${API_PADRAO}/extrato?em_aberto=true`);
 });
 
 test("importarExtrato envia o CSV no campo arquivo, em multipart", async () => {

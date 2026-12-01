@@ -40,7 +40,6 @@ def orcamento(projeto, valor_total, inicio, fim, lancamentos=()):
         valor_total=valor_total,
         data_inicio=inicio,
         data_fim=fim,
-        categorias_despesa=["materiais"],
         lancamentos=list(lancamentos),
     )
     _orcamentos.append(o)

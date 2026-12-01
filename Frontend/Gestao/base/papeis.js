@@ -1,4 +1,5 @@
-// Perfis de acesso e menu lateral de Gestão, vindos do protótipo da E2.
+// Perfis de acesso da Gestão, vindos do protótipo da E2. O menu lateral é o da
+// plataforma (Shared/menu-plataforma.js); aqui fica o que cada rota deixa abrir.
 //
 // Aqui só se decide o que cada perfil VÊ na interface. Quem protege os dados é a
 // API (RBAC, T-33): esconder um item do menu não impede ninguém de chamar a rota.
@@ -44,6 +45,9 @@ export function pode(papel, tarefa) {
   return papel === "admin" || (TAREFAS[tarefa] || Object.keys(PAPEIS)).includes(papel);
 }
 
+// Integração, projetos, usuários e sincronização não são mais itens do menu: o app leva
+// #/turmas sem programa e #/integracao para Programas e #/usuarios para a Administração.
+// A Direção não tem Programas no menu, mas abre a tela de um programa (#/programas/{id}).
 export function rotaPermitida(papel, secao) {
   if (papel === "admin") return true;
   if (secao === "usuarios") return false;
@@ -59,32 +63,13 @@ export function rotaPermitida(papel, secao) {
   return true;
 }
 
-// Grupos curtos, no padrão do Financeiro; cada item reúne rotas irmãs e abre a
-// primeira que o perfil pode ver.
-export const MENU = [
-  ["Programas e público", [["Visão geral", ["inicio"]], ["Programas e turmas", ["programas", "turmas", "projetos"]], ["Pessoas e famílias", ["pessoas"]]]],
-  ["Execução e atendimento", [["Atividades e frequência", ["atividades", "sincronizacao"]], ["Acompanhamento técnico", ["alertas", "atendimentos", "rede"]], ["Aprendizagem", ["aprendizagem"]]]],
-  ["Resultados", [["Indicadores e relatórios", ["indicadores", "relatorios"]], ["Visão integrada", ["integracao"]]]],
-  ["Auditoria e implantação", [["Usuários e acessos", ["usuarios"]], ["Auditoria", ["auditoria"]], ["Importação e piloto", ["importacao"]]]],
-];
-
 // Abas que ligam telas irmãs agrupadas no mesmo item do menu.
 export const ABAS = {
-  programas: [["Programas", "programas"], ["Turmas", "turmas"]],
+  // Turmas ficam só dentro do programa (aba Turmas): a lista de programas não tem aba.
+  programas: [["Programas", "programas"]],
   acompanhamento: [["Alertas e busca ativa", "alertas"], ["Atendimentos", "atendimentos"], ["Rede de proteção", "rede"]],
-  resultados: [["Indicadores", "indicadores"], ["Relatório técnico", "relatorios"]],
+  resultados: [["Indicadores", "indicadores"], ["Relatórios", "relatorios"]],
 };
-
-/** Menu do perfil: grupos sem item permitido somem. */
-export function menuDoPapel(papel, secaoAtual = "") {
-  return MENU.map(([grupo, itens]) => ({
-    grupo,
-    itens: itens.flatMap(([rotulo, secoes]) => {
-      const destino = secoes.find((s) => rotaPermitida(papel, s));
-      return destino ? [{ rotulo, secao: destino, ativo: secoes.includes(secaoAtual) }] : [];
-    }),
-  })).filter((g) => g.itens.length);
-}
 
 // Login (T-35): papel da plataforma (tabela `papeis`) -> perfil da interface.
 // O voluntário financeiro não tem perfil na Gestão.

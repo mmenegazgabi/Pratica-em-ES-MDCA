@@ -270,32 +270,40 @@ export function mostrarPlano(container, programaId, { podeGerenciar = false, avi
   }
 
   function registrarRealizado(meta) {
-    const data = el("input", { type: "date", required: true });
-    data.value = hojeIso();
-    const valor = el("input", { type: "number", min: "0.01", step: "0.01", required: true });
-    const observacao = el("textarea", { rows: 2, maxlength: 2000 });
-    abrirFormulario({
-      titulo: "Registrar realizado",
-      aviso: el("p", { class: "muted" }, `${meta.descricao} · planejado ${numero(meta.planejado)}${meta.unidade ? ` ${meta.unidade}` : ""}`),
-      campos: [
-        campo("f-registro-data", "Data", data),
-        campo("f-registro-valor", "Valor realizado", valor),
-        campo("f-registro-observacao", "Observação (opcional)", observacao, { largo: true }),
-      ],
-      validar: () => {
-        if (!data.value) return "Informe a data.";
-        if (!(Number(valor.value) > 0)) return "Informe um valor realizado maior que zero.";
-        return "";
-      },
-      enviar: () =>
-        chamadas.registrarRealizado(programaId, meta.meta_id, {
-          data: data.value,
-          valor_realizado: Number(valor.value),
-          observacao: observacao.value.trim() || null,
-        }),
-      aoConcluir: concluir("Realizado registrado."),
-    });
+    abrirRegistroDeRealizado(programaId, meta, { registrarRealizado: chamadas.registrarRealizado, aoConcluir: concluir("Realizado registrado.") });
   }
 
   return recarregar();
+}
+
+/**
+ * Diálogo "Registrar realizado" de uma meta do painel ({ meta_id, descricao, planejado,
+ * unidade }). Usado aqui e na tela do programa (telas/programa.js).
+ */
+export function abrirRegistroDeRealizado(programaId, meta, { registrarRealizado = api.registrarRealizado, aoConcluir = () => {} } = {}) {
+  const data = el("input", { type: "date", required: true });
+  data.value = hojeIso();
+  const valor = el("input", { type: "number", min: "0.01", step: "0.01", required: true });
+  const observacao = el("textarea", { rows: 2, maxlength: 2000 });
+  abrirFormulario({
+    titulo: "Registrar realizado",
+    aviso: el("p", { class: "muted" }, `${meta.descricao} · planejado ${numero(meta.planejado)}${meta.unidade ? ` ${meta.unidade}` : ""}`),
+    campos: [
+      campo("f-registro-data", "Data", data),
+      campo("f-registro-valor", "Valor realizado", valor),
+      campo("f-registro-observacao", "Observação (opcional)", observacao, { largo: true }),
+    ],
+    validar: () => {
+      if (!data.value) return "Informe a data.";
+      if (!(Number(valor.value) > 0)) return "Informe um valor realizado maior que zero.";
+      return "";
+    },
+    enviar: () =>
+      registrarRealizado(programaId, meta.meta_id, {
+        data: data.value,
+        valor_realizado: Number(valor.value),
+        observacao: observacao.value.trim() || null,
+      }),
+    aoConcluir,
+  });
 }

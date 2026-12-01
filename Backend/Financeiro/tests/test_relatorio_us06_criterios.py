@@ -92,7 +92,6 @@ def semear():
             valor_total=15000.55,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=["Alimentação", "Transporte", "Material"],
             lancamentos=[
                 lancamento(1200, date(2026, 4, 2), "Transporte", "Fretamento"),
                 lancamento(486.9, date(2026, 3, 12), "Alimentação", "Lanche da oficina"),
@@ -112,7 +111,6 @@ def semear():
             valor_total=2000.45,
             data_inicio=date(2025, 7, 1),
             data_fim=date(2026, 1, 31),
-            categorias_despesa=["Alimentação"],
             lancamentos=[
                 lancamento(250.1, date(2026, 1, 1), descricao="Primeiro dia do período"),
                 lancamento(90, date(2025, 12, 31), descricao="Antes do período"),
@@ -125,7 +123,6 @@ def semear():
             valor_total=9999,
             data_inicio=date(2027, 1, 1),
             data_fim=date(2027, 12, 31),
-            categorias_despesa=["Alimentação"],
         ),
         Orcamento(
             id="o-horta",
@@ -133,7 +130,6 @@ def semear():
             valor_total=5000,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=["Alimentação"],
             lancamentos=[lancamento(999, date(2026, 2, 2), descricao="Outro projeto")],
         ),
     ])
@@ -389,7 +385,6 @@ def test_mesmas_linhas_quando_o_pdf_tem_varias_paginas():
         valor_total=50000,
         data_inicio=INICIO,
         data_fim=FIM,
-        categorias_despesa=["Transporte"],
         lancamentos=[lancamento(10 + i * 1.11, date(2026, 1 + i % 6, 1 + i % 28), "Transporte", f"Passagem {i:03d}") for i in range(80)],
     ))
     pdf = baixar(projeto.id, "pdf")

@@ -5,15 +5,21 @@ import {
   API_PADRAO,
   ERROS,
   ErroApi,
+  baixarPrestacaoDeContas,
   criarEspaco,
   encerrarSessao,
+  listarContas,
   listarEquipe,
+  listarDespesas,
   listarEspacos,
+  listarOrcamentosVigentes,
   listarPapeis,
   listarProgramas,
+  listarProjetosDoFinanceiro,
   listarUsuarios,
   registrarDesligamento,
   requisitar,
+  requisitarFinanceiro,
   salvarServidor,
   sessaoAtiva,
   urlDaApi,
@@ -226,4 +232,64 @@ test("encerrarSessao apaga a sessão dos dois armazenamentos", () => {
   encerrarSessao();
 
   assert.equal(sessaoAtiva(), null);
+});
+
+// Financeiro pela Gestão (menu único): mesmo cliente, com o papel em uso no X-Papel-Usuario.
+test("requisitarFinanceiro manda o papel em X-Papel-Usuario e reusa o token da sessão", async () => {
+  await requisitarFinanceiro("/categorias", { papel: "coordenacao", metodo: "POST", dados: { nome: "Lanche" } });
+
+  assert.equal(chamadas[0].url, `${API_PADRAO}/categorias`);
+  assert.equal(chamadas[0].method, "POST");
+  assert.equal(chamadas[0].headers["X-Papel-Usuario"], "coordenacao");
+  assert.equal(chamadas[0].headers.Authorization, "Bearer mdca1.carga.assinatura");
+  assert.equal(chamadas[0].body, '{"nome":"Lanche"}');
+});
+
+test("chamadas da Gestão não mandam X-Papel-Usuario", async () => {
+  await listarProgramas();
+  assert.equal("X-Papel-Usuario" in chamadas[0].headers, false);
+});
+
+test("contas da Administração e programas do Financeiro (com a situação)", async () => {
+  await listarContas();
+  await listarProjetosDoFinanceiro("direcao");
+  assert.deepEqual(
+    chamadas.map((c) => [c.method, c.url.replace(API_PADRAO, ""), c.headers["X-Papel-Usuario"]]),
+    [
+      ["GET", "/admin/usuarios", undefined],
+      ["GET", "/projetos", "direcao"],
+    ],
+  );
+});
+
+test("orçamentos vigentes, despesas e prestação de contas pelo Financeiro", async () => {
+  await listarOrcamentosVigentes("direcao", "2026-11-30");
+  await listarDespesas("coordenacao", { status: "pendente", orcamento_id: "o 1", vazio: "" });
+  responder(200, "%PDF");
+  const arquivo = await baixarPrestacaoDeContas("coordenacao", { projeto_id: "p-1", data_inicio: "2026-01-01", data_fim: "2026-06-30", formato: "pdf" });
+
+  assert.deepEqual(
+    chamadas.map((c) => [c.method, c.url.replace(API_PADRAO, ""), c.headers["X-Papel-Usuario"]]),
+    [
+      ["GET", "/orcamentos?vigentes_em=2026-11-30", "direcao"],
+      ["GET", "/lancamentos?status=pendente&orcamento_id=o+1", "coordenacao"],
+      ["GET", "/relatorios/prestacao-contas?projeto_id=p-1&data_inicio=2026-01-01&data_fim=2026-06-30&formato=pdf", "coordenacao"],
+    ],
+  );
+  assert.equal(await arquivo.text(), "%PDF");
+});
+
+test("requisitarFinanceiro sem papel falha antes de chamar a API", async () => {
+  await assert.rejects(requisitarFinanceiro("/lancamentos", {}), /papel/);
+  await assert.rejects(listarDespesas("", {}), /papel/);
+  assert.equal(chamadas.length, 0);
+});
+
+test("requisitarFinanceiro respeita o tempoLimite", async () => {
+  globalThis.fetch = (url, opcoes = {}) =>
+    new Promise((_, falhar) => opcoes.signal.addEventListener("abort", () => falhar(new DOMException("abortado", "AbortError"))));
+  const inicio = Date.now();
+  const erro = await falhaDe(requisitarFinanceiro("/lancamentos", { papel: "coordenacao", tempoLimite: 10 }));
+  assert.equal(erro.tipo, ERROS.REDE);
+  assert.ok(Date.now() - inicio < 1000, "usou o tempoLimite pedido, não o padrão de 15 s");
 });

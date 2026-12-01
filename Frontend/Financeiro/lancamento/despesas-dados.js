@@ -13,17 +13,26 @@ function maisRecentesPrimeiro(lancamentos) {
   return [...lancamentos].sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)));
 }
 
+const ORDEM = ["Precisa de ajuste", "A completar", "Em análise", "Aprovada"];
+
+function situacaoDoLancamento(status) {
+  if (status === "rejeitado") return "Precisa de ajuste";
+  if (status === "aprovado") return "Aprovada";
+  return "Em análise";
+}
+
 /**
- * Separa o que o educador precisa ver: rejeitadas (ajuste), fotos sem dados
- * (a completar) e as demais (enviadas, no máximo `limiteEnviadas`).
+ * Lista única: ajuste, a completar, em análise, aprovada; dentro de cada
+ * situação, da mais nova para a mais antiga.
  */
-export function agruparDespesas(lancamentos, rascunhos, { limiteEnviadas = 5 } = {}) {
-  const ordenados = maisRecentesPrimeiro(lancamentos || []);
-  return {
-    ajuste: ordenados.filter((l) => l.status === "rejeitado"),
-    aCompletar: [...(rascunhos || [])],
-    enviadas: ordenados.filter((l) => l.status !== "rejeitado").slice(0, limiteEnviadas),
-  };
+export function ordenarDespesas(lancamentos, rascunhos) {
+  const todos = [
+    ...(lancamentos || []).map((item) => ({ tipo: "lancamento", situacao: situacaoDoLancamento(item.status), item })),
+    ...(rascunhos || []).map((item) => ({ tipo: "rascunho", situacao: "A completar", item })),
+  ];
+  return todos.sort(
+    (a, b) => ORDEM.indexOf(a.situacao) - ORDEM.indexOf(b.situacao) || String(b.item.criado_em).localeCompare(String(a.item.criado_em)),
+  );
 }
 
 /** Orçamento da despesa mais recente — o projeto que o educador costuma usar. */

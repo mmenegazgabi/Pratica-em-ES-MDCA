@@ -122,7 +122,7 @@ def completar_rascunho(
     orcamento = _buscar_orcamento(repositorio, orcamento_id, para_alterar=True)
     exigir_programa(identidade, orcamento.projeto_id)
     descricao = _validar_dados_da_despesa(
-        orcamento, valor, descricao, categoria, data_despesa
+        repositorio, orcamento, valor, descricao, categoria, data_despesa
     )
     try:
         repositorio.retirar_rascunho(rascunho_id, autor_id)

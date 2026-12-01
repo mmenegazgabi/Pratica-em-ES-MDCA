@@ -39,7 +39,7 @@ Regras do upload:
 | `orcamento_id` | texto | orçamento existente (senão 404) |
 | `valor` | número | maior que zero |
 | `descricao` | texto | 1 a 200 caracteres |
-| `categoria` | texto | uma das `categorias_despesa` do orçamento |
+| `categoria` | texto | uma categoria da lista da instituição (`GET /categorias`), não do orçamento |
 | `data_despesa` | data (AAAA-MM-DD) | dentro da vigência do orçamento |
 | `comprovante` | arquivo | **obrigatório**; mesmas regras de tipo e tamanho acima |
 

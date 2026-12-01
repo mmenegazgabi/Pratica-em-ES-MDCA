@@ -1,15 +1,16 @@
-// Pessoas e famílias ligadas à API da T-48 (T-49 · US-03): lista, cadastro em etapas com
-// revisão e perfil da pessoa com trajetória, família, documentos e autorizações.
+// Pessoas e famílias ligadas à API da T-48 (T-49 · US-03; redesign §7.6): lista com busca
+// direta, cadastro numa página só e perfil da pessoa sem abas (trajetória à esquerda;
+// família, uso de imagem e documentos à direita).
 //
 // Quem decide o acesso é a API: lista só os programas em que a pessoa usuária atua,
 // e cadastro e alterações só para coordenação e serviço social do programa (e a
 // administração). Os botões aparecem conforme o perfil, e uma recusa da API aparece
 // na própria tela.
 //
-// O cadastro confere duas regras antes de concluir, e a API confere de novo:
-// - **possível duplicidade:** a revisão consulta a API e, se houver semelhantes, pede
-//   a confirmação explícita de que é outra pessoa;
-// - **responsável legal:** menor de 18 anos sem responsável legal não é concluído.
+// O cadastro confere duas regras ao salvar, e a API confere de novo:
+// - **possível duplicidade:** consulta a API e, se houver semelhantes, mostra a lista num
+//   aviso e só envia depois da confirmação explícita "É outra pessoa";
+// - **responsável legal:** menor de 18 anos sem responsável legal não é enviado.
 //
 // Documentos (T-88): o arquivo vai para o armazenamento privado (R2) e pode ser baixado por
 // quem vê o cadastro; cada download fica na trilha de auditoria. Registros antigos, de
@@ -17,10 +18,11 @@
 
 import * as api from "../base/api.js";
 import { ErroApi } from "../base/api.js";
-import { carregando, carregarNaTela } from "../base/estados.js";
+import { carregarNaTela } from "../base/estados.js";
 import { el, secao } from "../base/dom.js";
 import { abrirFormulario, campo, hojeIso, selecao } from "../base/formulario.js";
 import { validarArquivo } from "./atividades.js";
+import { acoes } from "../../Shared/visual.js";
 
 const API_PADRAO = {
   listarPessoas: api.listarPessoas,
@@ -77,15 +79,6 @@ const vazio = (titulo, texto) => el("div", { class: "empty" }, el("h2", {}, titu
 const aviso = (texto, tom = "") => el("div", { class: `info-box ${tom}`.trim() }, el("span", {}, texto));
 const motivoDoErro = (erro) => (erro instanceof ErroApi ? erro.detalhe || erro.message : "Não foi possível salvar. Tente de novo.");
 
-function cartao(titulo, subtitulo, corpo, acao = null) {
-  return el(
-    "section",
-    { class: "card" },
-    el("div", { class: "card-head" }, el("div", {}, el("h2", {}, titulo), subtitulo ? el("small", {}, subtitulo) : null), acao),
-    el("div", { class: "card-body" }, corpo),
-  );
-}
-
 function tabela(cabecalhos, linhas) {
   return el(
     "div",
@@ -110,89 +103,95 @@ const entrada = (nome, tipo = "text", valor = "", extras = {}) => {
 
 // --- Lista ---------------------------------------------------------------------------
 
-function linhaDaPessoa(p) {
+const ESPERA_DA_BUSCA = 300;
+
+function linhaDaPessoa(p, hoje) {
+  const anos = p.idade ?? (p.data_nascimento ? idade(String(p.data_nascimento).slice(0, 10), hoje) : null);
   return el(
     "tr",
     {},
-    el("td", {}, el("a", { class: "activity-title", href: `#/pessoas/${encodeURIComponent(p.id)}` }, p.nome), el("small", {}, `Nascimento: ${dataBr(p.data_nascimento)}`)),
-    el("td", {}, badge(p.programa, "gray")),
-    el("td", {}, nomeDaFamilia(p.nucleo_familiar.nome), el("small", {}, p.responsaveis.join(", ") || "Sem responsável informado")),
-    el("td", {}, imagem(p.autorizacao_imagem)),
+    el(
+      "td",
+      {},
+      el("a", { class: "activity-title", href: `#/pessoas/${encodeURIComponent(p.id)}` }, p.nome),
+      anos === null ? null : el("small", {}, `${anos} anos`),
+    ),
+    el("td", {}, p.programa),
+    el(
+      "td",
+      {},
+      p.responsaveis.join(", ") || "Sem responsável informado",
+      // O aviso só aparece quando falta: autorização vigente não precisa de etiqueta.
+      p.autorizacao_imagem !== "vigente" ? [" ", badge("Sem autorização de imagem", "amber")] : null,
+    ),
   );
 }
 
-export function tabelaDePessoas(pessoas, { filtrado = false } = {}) {
+export function tabelaDePessoas(pessoas, { filtrado = false, hoje = hojeIso() } = {}) {
   if (!pessoas.length) {
     return el(
       "section",
       { class: "card" },
       filtrado
-        ? vazio("Nenhuma pessoa encontrada", "Tente outro nome ou outro programa.")
+        ? vazio("Nenhuma pessoa encontrada", "Tente outro nome.")
         : vazio("Nenhuma pessoa cadastrada", "As pessoas atendidas pelos programas em que você atua aparecem aqui."),
     );
   }
-  return el("section", { class: "card" }, tabela(["Pessoa atendida", "Programa", "Família", "Uso de imagem"], pessoas.map(linhaDaPessoa)));
+  return el("section", { class: "card" }, tabela(["Pessoa", "Programa", "Responsável"], pessoas.map((p) => linhaDaPessoa(p, hoje))));
 }
 
-/** Lista com busca por nome e filtro de programa; cada busca é uma consulta à API. */
-export function mostrarPessoas(container, substitutos = {}) {
+/**
+ * Lista com busca direta: cada mudança no campo consulta a API depois de 300 ms sem
+ * digitar (sem botão "Buscar"). A API já só devolve os programas de quem consulta.
+ */
+export function mostrarPessoas(container, { hoje = hojeIso(), ...substitutos } = {}) {
   const chamadas = { ...API_PADRAO, ...substitutos };
-  const filtros = { programaId: "", busca: "" };
   const resultado = el("div", {});
   const busca = entrada("busca", "search", "", { class: "filter-control", placeholder: "Buscar pelo nome", "aria-label": "Buscar pessoa pelo nome" });
-  const programa = el("select", { name: "programa", class: "filter-control", "aria-label": "Filtrar programa" }, el("option", { value: "" }, "Todos os programas"));
+  let espera = null;
 
   function consultar() {
-    const filtrado = Boolean(filtros.programaId || filtros.busca.trim());
-    return carregarNaTela(resultado, () => chamadas.listarPessoas({ ...filtros }), (pessoas) => tabelaDePessoas(pessoas, { filtrado }));
+    clearTimeout(espera);
+    const termo = busca.value.trim();
+    // Cada consulta desenha num bloco próprio: uma resposta atrasada cai num bloco que
+    // já saiu da tela e não troca o resultado da busca mais nova.
+    const alvo = el("div", {});
+    resultado.replaceChildren(alvo);
+    return carregarNaTela(alvo, () => chamadas.listarPessoas({ busca: termo }), (pessoas) => tabelaDePessoas(pessoas, { filtrado: Boolean(termo), hoje }));
   }
 
-  function enviar(evento) {
-    evento.preventDefault();
-    evento.stopPropagation();
-    filtros.busca = busca.value;
-    filtros.programaId = programa.value;
-    return consultar();
-  }
-
+  busca.addEventListener("input", () => {
+    clearTimeout(espera);
+    espera = setTimeout(consultar, ESPERA_DA_BUSCA);
+  });
   const barra = el(
     "form",
-    { class: "toolbar pessoas-filtros", role: "search", novalidate: true, onsubmit: enviar },
-    el("div", { class: "filters" }, programa, busca, el("button", { type: "submit", class: "btn" }, "Buscar")),
+    {
+      class: "toolbar pessoas-filtros",
+      role: "search",
+      novalidate: true,
+      // Enter busca na hora; o app tem um tratador global de submit para o protótipo.
+      onsubmit: (evento) => {
+        evento.preventDefault();
+        evento.stopPropagation();
+        consultar();
+      },
+    },
+    el("div", { class: "filters" }, busca),
   );
-  programa.addEventListener("change", () => {
-    filtros.programaId = programa.value;
-    filtros.busca = busca.value;
-    consultar();
-  });
-  container.replaceChildren(barra, resultado);
-
-  // A lista de programas só enche o filtro; se falhar, a lista de pessoas segue igual.
-  chamadas
-    .listarProgramas()
-    .then((programas) => programa.append(...programas.map((p) => el("option", { value: p.id }, p.nome))))
-    .catch(() => {});
+  container.replaceChildren(el("div", { class: "stack" }, barra, resultado));
   return consultar();
 }
 
-// --- Cadastro em etapas --------------------------------------------------------------
+// --- Cadastro em uma página ----------------------------------------------------------
 
 // Mesmos tipos e limite das evidências (T-56) e dos comprovantes do Financeiro.
 const ACEITOS = "image/*,.pdf";
-
-const ETAPAS = ["Dados pessoais", "Família", "Documentos e autorizações", "Revisão"];
-
-function etapas(atual) {
-  return el(
-    "div",
-    { class: "stepper" },
-    ETAPAS.map((nome, i) => el("div", { class: i + 1 === atual ? "step active" : "step", "aria-current": i + 1 === atual ? "step" : null }, el("b", {}, i + 1 < atual ? "✓" : String(i + 1)), nome)),
-  );
-}
+const AVISO_DO_ARQUIVO = "Foto (JPG, PNG, WEBP, HEIC) ou PDF, até 5 MB. O arquivo fica guardado com acesso restrito à equipe do programa.";
+const MENOR_SEM_RESPONSAVEL = "Pessoa com menos de 18 anos precisa de ao menos um responsável legal.";
 
 export function novoRascunho(programaId = "", hoje = hojeIso()) {
   return {
-    passo: 1,
     nome: "",
     data_nascimento: "",
     programa_id: programaId,
@@ -229,39 +228,44 @@ export function corpoDoCadastro(r) {
   };
 }
 
-/** Problema que impede sair da etapa (ou vazio). */
-export function validarEtapa(r, passo, hoje = hojeIso()) {
-  if (passo === 1) {
-    if (!r.nome.trim()) return "Informe o nome completo.";
-    if (!r.data_nascimento) return "Informe a data de nascimento.";
-    if (r.data_nascimento > hoje) return "A data de nascimento não pode estar no futuro.";
-    if (!r.programa_id) return "Escolha o programa.";
-  }
-  if (passo === 2) {
-    if (!r.nucleo_id && !r.nucleo_nome.trim()) return "Informe a família.";
-    if (r.responsaveis.some((x) => !x.nome.trim())) return "Informe o nome de cada responsável (ou remova a linha vazia).";
-    if (precisaDeResponsavelLegal(r.data_nascimento, r.responsaveis, hoje)) {
-      return "Pessoa com menos de 18 anos precisa de ao menos um responsável legal.";
-    }
-  }
-  if (passo === 3 && r.autorizacao.registrar) {
+/** O que a consulta de duplicidade recebe: programa, nome, nascimento e responsáveis. */
+function consultaDeDuplicidade(r) {
+  const { programa_id, nome, data_nascimento, responsaveis } = corpoDoCadastro(r);
+  return { programa_id, nome, data_nascimento, responsaveis };
+}
+
+/** Primeiro problema que impede salvar o cadastro (ou vazio): as regras das antigas etapas, somadas. */
+export function validarCadastro(r, hoje = hojeIso()) {
+  if (!r.nome.trim()) return "Informe o nome completo.";
+  if (!r.data_nascimento) return "Informe a data de nascimento.";
+  if (r.data_nascimento > hoje) return "A data de nascimento não pode estar no futuro.";
+  if (!r.programa_id) return "Escolha o programa.";
+  if (!r.nucleo_id && !r.nucleo_nome.trim()) return "Informe a família.";
+  if (r.responsaveis.some((x) => !x.nome.trim())) return "Informe o nome de cada responsável (ou remova a linha vazia).";
+  if (precisaDeResponsavelLegal(r.data_nascimento, r.responsaveis, hoje)) return MENOR_SEM_RESPONSAVEL;
+  if (r.autorizacao.registrar) {
     if (!r.autorizacao.valida_ate) return "Informe até quando a autorização de imagem vale.";
     if (r.autorizacao.valida_de && r.autorizacao.valida_ate < r.autorizacao.valida_de) return "O fim da autorização não pode ser anterior ao início.";
   }
   return "";
 }
 
+const parte = (titulo, campos, nota = "") =>
+  el("section", { class: "pessoa-cadastro__parte" }, el("h3", {}, titulo, nota ? el("span", { class: "muted" }, ` ${nota}`) : null), el("div", { class: "form-grid" }, campos));
+
 /**
- * Cadastro em quatro etapas. `aoConcluir(pessoa, pendencias)` recebe a pessoa criada e
- * o que não pôde ser gravado depois dela (documentos, autorização), para avisar.
+ * Cadastro numa página: Dados pessoais, Família e Documentos e autorização de imagem.
+ * "Salvar cadastro" valida, confere duplicidade e só então envia. `aoConcluir(pessoa,
+ * pendencias)` recebe a pessoa criada e o que não pôde ser gravado depois dela
+ * (documentos, autorização), para avisar.
  */
 export function mostrarCadastroDePessoa(container, { programaInicial = "", aoConcluir = () => {}, hoje = hojeIso(), ...substitutos } = {}) {
   const chamadas = { ...API_PADRAO, ...substitutos };
   const r = novoRascunho(programaInicial, hoje);
-  let programas = [];
-  let nucleos = [];
-  // O assistente desenha aqui dentro, depois que programas e famílias carregam.
-  const alvo = el("div", {});
+  // Chave da consulta que gerou `r.duplicados`: se nome, nascimento, programa ou
+  // responsáveis mudarem, a conferência é refeita antes de enviar.
+  let conferida = null;
+  let salvando = false;
 
   const erro = el("div", { class: "error-message", role: "alert", hidden: true });
   function mostrarErro(texto) {
@@ -270,8 +274,40 @@ export function mostrarCadastroDePessoa(container, { programaInicial = "", aoCon
     if (texto) erro.scrollIntoView?.({ block: "nearest" });
   }
 
-  // --- Etapa 1
-  function dadosPessoais() {
+  const salvar = el("button", { type: "submit", class: "btn primary" }, "Salvar cadastro");
+  const outraPessoa = el("button", { type: "button", class: "btn btn--sec", onclick: () => { r.confirmou = true; enviar(); } }, "É outra pessoa");
+  const duplicidade = el("div", { class: "info-box amber pessoa-duplicados", role: "alert", hidden: true });
+  function desenharDuplicidade() {
+    duplicidade.hidden = !r.duplicados?.length;
+    if (duplicidade.hidden) return duplicidade.replaceChildren();
+    duplicidade.replaceChildren(
+      el(
+        "div",
+        {},
+        el("strong", {}, "Possível duplicidade"),
+        el("p", {}, "Já existe cadastro parecido. Confira antes de salvar:"),
+        el(
+          "ul",
+          {},
+          r.duplicados.map((d) =>
+            el(
+              "li",
+              {},
+              `${d.nome} · nascimento ${dataBr(d.data_nascimento)} · ${d.programa}`,
+              d.responsaveis.length ? ` · responsáveis: ${d.responsaveis.join(", ")}` : "",
+              ` (${d.motivos.map((m) => MOTIVOS[m] || m).join(" e ")})`,
+            ),
+          ),
+        ),
+        el("p", {}, "Se conferiu e trata-se de outra pessoa, confirme para salvar."),
+        outraPessoa,
+      ),
+    );
+    duplicidade.scrollIntoView?.({ block: "nearest" });
+  }
+
+  function formulario(programas, nucleos) {
+    // --- Dados pessoais
     const nome = entrada("nome", "text", r.nome, { required: true, autocomplete: "off" });
     const nascimento = entrada("data_nascimento", "date", r.data_nascimento, { required: true, max: hoje });
     const programa = selecao("programa_id", programas.map((p) => [p.id, p.nome]));
@@ -279,99 +315,71 @@ export function mostrarCadastroDePessoa(container, { programaInicial = "", aoCon
     const telefone = entrada("telefone", "tel", r.telefone);
     const observacao = el("textarea", { name: "observacao", rows: 3 });
     observacao.value = r.observacao;
-    const ler = () => Object.assign(r, { nome: nome.value, data_nascimento: nascimento.value, programa_id: programa.value, telefone: telefone.value, observacao: observacao.value });
-    return {
-      ler,
-      campos: [
-        campo("pessoa-nome", "Nome completo", nome, { largo: true }),
-        campo("pessoa-nascimento", "Data de nascimento", nascimento),
-        campo("pessoa-programa", "Programa", programa),
-        campo("pessoa-telefone", "Telefone de contato", telefone),
-        campo("pessoa-observacao", "Observação cadastral", observacao, { largo: true }),
-      ],
-    };
-  }
 
-  // --- Etapa 2
-  function familia() {
+    // --- Família
     const nucleo = el(
       "select",
       { name: "nucleo_id" },
       el("option", { value: "" }, "Nova família"),
       nucleos.map((n) => el("option", { value: n.id }, nomeDaFamilia(n.nome))),
     );
-    nucleo.value = r.nucleo_id;
-    const nomeDoNucleo = entrada("nucleo_nome", "text", r.nucleo_nome || r.nome.trim().split(/\s+/).at(-1) || "");
+    const nomeDoNucleo = entrada("nucleo_nome", "text", "");
     const campoNome = campo("pessoa-nucleo-nome", "Nome da nova família", nomeDoNucleo, { dica: "Por exemplo, o sobrenome: Oliveira." });
-    const alternar = () => (campoNome.hidden = Boolean(nucleo.value));
-    nucleo.addEventListener("change", alternar);
-    alternar();
+    const alternarNucleo = () => (campoNome.hidden = Boolean(nucleo.value));
+    nucleo.addEventListener("change", alternarNucleo);
+    alternarNucleo();
+    // Sugere o sobrenome digitado até a pessoa escrever outro nome de família.
+    let nucleoEscrito = false;
+    const escreveu = () => (nucleoEscrito = Boolean(nomeDoNucleo.value.trim()));
+    nomeDoNucleo.addEventListener("input", escreveu);
+    nomeDoNucleo.addEventListener("change", escreveu);
+    nome.addEventListener("change", () => {
+      if (!nucleoEscrito) nomeDoNucleo.value = nome.value.trim().split(/\s+/).at(-1) || "";
+    });
 
     const lista = el("div", { class: "pessoa-responsaveis wide" });
     const linhas = [];
     function linha(resp) {
-      const nome = entrada("responsavel_nome", "text", resp.nome, { "aria-label": "Nome do responsável" });
+      const nomeResp = entrada("responsavel_nome", "text", resp.nome, { "aria-label": "Nome do responsável" });
       const parentesco = entrada("responsavel_parentesco", "text", resp.parentesco, { "aria-label": "Parentesco", placeholder: "Parentesco" });
-      const telefone = entrada("responsavel_telefone", "tel", resp.telefone, { "aria-label": "Telefone do responsável", placeholder: "Telefone" });
+      const telefoneResp = entrada("responsavel_telefone", "tel", resp.telefone, { "aria-label": "Telefone do responsável", placeholder: "Telefone" });
       const legal = el("input", { type: "checkbox", name: "responsavel_legal", "aria-label": "Responsável legal" });
       legal.checked = resp.responsavel_legal;
-      const item = { ler: () => ({ nome: nome.value, parentesco: parentesco.value, telefone: telefone.value, responsavel_legal: legal.checked }) };
+      const item = { ler: () => ({ nome: nomeResp.value, parentesco: parentesco.value, telefone: telefoneResp.value, responsavel_legal: legal.checked }) };
       const no = el(
         "div",
         { class: "pessoa-responsavel" },
-        nome,
+        nomeResp,
         parentesco,
-        telefone,
+        telefoneResp,
         el("label", { class: "check-row" }, legal, " Responsável legal"),
         el("button", { type: "button", class: "btn small", onclick: () => { linhas.splice(linhas.indexOf(item), 1); no.remove(); } }, "Remover"),
       );
       linhas.push(item);
       lista.append(no);
     }
-    r.responsaveis.forEach(linha);
+    linha({ nome: "", parentesco: "", telefone: "", responsavel_legal: true });
     const adicionar = el("button", { type: "button", class: "btn small", onclick: () => linha({ nome: "", parentesco: "", telefone: "", responsavel_legal: false }) }, "+ Adicionar responsável");
-    if (!r.responsaveis.length) linha({ nome: "", parentesco: "", telefone: "", responsavel_legal: true });
+    const avisoDoMenor = aviso("Menor de 18 anos: marque ao menos um responsável legal.", "amber");
+    const conferirIdade = () => (avisoDoMenor.hidden = !(nascimento.value && nascimento.value <= hoje && idade(nascimento.value, hoje) < MAIORIDADE));
+    nascimento.addEventListener("change", conferirIdade);
+    nascimento.addEventListener("input", conferirIdade);
+    conferirIdade();
 
-    const menor = r.data_nascimento && idade(r.data_nascimento, hoje) < MAIORIDADE;
-    const ler = () => {
-      r.nucleo_id = nucleo.value;
-      r.nucleo_nome = nucleo.value ? "" : nomeDoNucleo.value;
-      // Linhas totalmente vazias são ignoradas; meio preenchidas a validação recusa.
-      r.responsaveis = linhas.map((l) => l.ler()).filter((x) => x.nome.trim() || x.parentesco.trim() || x.telefone.trim());
-    };
-    return {
-      ler,
-      campos: [
-        campo("pessoa-nucleo", "Família", nucleo, { dica: nucleos.length ? "Irmãos ficam na mesma família: escolha uma já cadastrada ou crie uma nova." : "" }),
-        campoNome,
-        el(
-          "div",
-          { class: "field wide" },
-          el("span", { class: "field-label" }, "Responsáveis"),
-          menor ? aviso("Menor de 18 anos: marque ao menos um responsável legal.", "amber") : null,
-          lista,
-          adicionar,
-        ),
-      ],
-    };
-  }
-
-  // --- Etapa 3
-  function documentosEAutorizacao() {
-    const lista = el("div", { class: "wide" });
-    function desenharLista() {
-      lista.replaceChildren(
+    // --- Documentos e autorização de imagem
+    const documentos = el("div", { class: "wide" });
+    function desenharDocumentos() {
+      documentos.replaceChildren(
         ...r.documentos.map((d, i) =>
           el(
             "div",
             { class: "file-item" },
             el("span", {}, `${d.tipo} · ${d.nome_arquivo}`),
-            el("button", { type: "button", class: "btn small", onclick: () => { r.documentos.splice(i, 1); desenharLista(); } }, "Remover"),
+            el("button", { type: "button", class: "btn small", onclick: () => { r.documentos.splice(i, 1); desenharDocumentos(); } }, "Remover"),
           ),
         ),
       );
     }
-    desenharLista();
     const tipo = selecao("documento_tipo", TIPOS_DE_DOCUMENTO.map((t) => [t, t]), { vazio: "Tipo do documento" });
     const arquivo = el("input", { type: "file", name: "documento_arquivo", accept: ACEITOS, "aria-label": "Arquivo do documento" });
     const incluir = el(
@@ -388,133 +396,107 @@ export function mostrarCadastroDePessoa(container, { programaInicial = "", aoCon
           r.documentos.push({ tipo: tipo.value, nome_arquivo: escolhido.name, tamanho: escolhido.size, arquivo: escolhido });
           arquivo.value = "";
           tipo.value = "";
-          desenharLista();
+          desenharDocumentos();
         },
       },
       "Adicionar documento",
     );
-
     const registrar = el("input", { type: "checkbox", name: "autorizacao_registrar" });
-    registrar.checked = r.autorizacao.registrar;
     const de = entrada("autorizacao_de", "date", r.autorizacao.valida_de);
     const ate = entrada("autorizacao_ate", "date", r.autorizacao.valida_ate);
     const datas = el("div", { class: "form-grid wide" }, campo("pessoa-autorizacao-de", "Válida a partir de", de), campo("pessoa-autorizacao-ate", "Válida até", ate));
-    const alternar = () => (datas.hidden = !registrar.checked);
-    registrar.addEventListener("change", alternar);
-    alternar();
+    const alternarDatas = () => (datas.hidden = !registrar.checked);
+    registrar.addEventListener("change", alternarDatas);
+    alternarDatas();
 
-    const ler = () => {
-      r.autorizacao = { registrar: registrar.checked, valida_de: de.value, valida_ate: ate.value };
-    };
-    return {
-      ler,
-      campos: [
-        el(
-          "div",
-          { class: "field wide" },
-          el("span", { class: "field-label" }, "Documentos"),
-          aviso("Foto (JPG, PNG, WEBP, HEIC) ou PDF, até 5 MB. O arquivo fica guardado com acesso restrito à equipe do programa."),
-          lista,
-          el("div", { class: "pessoa-documento" }, tipo, arquivo, incluir),
-        ),
-        el("label", { class: "check-row wide" }, registrar, " Registrar autorização de uso de imagem"),
-        datas,
-      ],
-    };
-  }
-
-  // --- Etapa 4
-  function revisao() {
-    const corpo = el("div", { class: "wide pilha-justa" }, carregando("Conferindo cadastros semelhantes…"));
-    const confirmar = el("input", { type: "checkbox", name: "confirmar_duplicidade" });
-    confirmar.checked = r.confirmou;
-
-    function desenhar() {
-      confirmar.checked = r.confirmou;
-      const blocos = [];
-      if (precisaDeResponsavelLegal(r.data_nascimento, r.responsaveis, hoje)) {
-        blocos.push(aviso("Cadastro bloqueado: pessoa com menos de 18 anos precisa de ao menos um responsável legal. Volte à etapa Família.", "amber"));
-      }
-      if (r.duplicados?.length) {
-        blocos.push(
-          el(
-            "div",
-            { class: "info-box amber pessoa-duplicados", role: "alert" },
-            el(
-              "div",
-              {},
-              el("strong", {}, "Possível duplicidade"),
-              el("p", {}, "Já existe cadastro parecido. Confira antes de concluir:"),
-              el(
-                "ul",
-                {},
-                r.duplicados.map((d) =>
-                  el(
-                    "li",
-                    {},
-                    `${d.nome} · nascimento ${dataBr(d.data_nascimento)} · ${d.programa}`,
-                    d.responsaveis.length ? ` · responsáveis: ${d.responsaveis.join(", ")}` : "",
-                    ` (${d.motivos.map((m) => MOTIVOS[m] || m).join(" e ")})`,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          el("label", { class: "check-row" }, confirmar, " Conferi os cadastros semelhantes e trata-se de outra pessoa."),
-        );
-      }
-      const programa = programas.find((p) => p.id === r.programa_id)?.nome || r.programa_id;
-      const nucleo = r.nucleo_id ? nomeDaFamilia(nucleos.find((n) => n.id === r.nucleo_id)?.nome) : `${nomeDaFamilia(r.nucleo_nome.trim())} (nova)`;
-      blocos.push(
-        aviso("Confira os dados antes de concluir o cadastro."),
-        detalhes([
-          ["Pessoa", r.nome.trim()],
-          ["Nascimento", `${dataBr(r.data_nascimento)} (${idade(r.data_nascimento, hoje)} anos)`],
-          ["Programa", programa],
-          ["Família", nucleo],
-          ["Responsáveis", r.responsaveis.map((x) => x.nome.trim() + (x.responsavel_legal ? " (responsável legal)" : "")).join(", ") || "Nenhum"],
-          ["Documentos", r.documentos.map((d) => d.tipo).join(", ") || "Nenhum"],
-          ["Uso de imagem", r.autorizacao.registrar ? `Autorizado de ${dataBr(r.autorizacao.valida_de)} a ${dataBr(r.autorizacao.valida_ate)}` : "Sem autorização"],
-        ]),
-      );
-      corpo.replaceChildren(...blocos);
+    function ler() {
+      Object.assign(r, {
+        nome: nome.value,
+        data_nascimento: nascimento.value,
+        programa_id: programa.value,
+        telefone: telefone.value,
+        observacao: observacao.value,
+        nucleo_id: nucleo.value,
+        nucleo_nome: nucleo.value ? "" : nomeDoNucleo.value,
+        // Linhas totalmente vazias são ignoradas; meio preenchidas a validação recusa.
+        responsaveis: linhas.map((l) => l.ler()).filter((x) => x.nome.trim() || x.parentesco.trim() || x.telefone.trim()),
+        autorizacao: { registrar: registrar.checked, valida_de: de.value, valida_ate: ate.value },
+      });
     }
 
-    async function conferir() {
+    const partes = [
+      parte("Dados pessoais", [
+        campo("pessoa-nome", "Nome completo", nome, { largo: true }),
+        campo("pessoa-nascimento", "Data de nascimento", nascimento),
+        campo("pessoa-programa", "Programa", programa),
+        campo("pessoa-telefone", "Telefone de contato", telefone),
+        campo("pessoa-observacao", "Observação cadastral", observacao, { largo: true }),
+      ]),
+      parte("Família", [
+        campo("pessoa-nucleo", "Família", nucleo, { dica: nucleos.length ? "Irmãos ficam na mesma família: escolha uma já cadastrada ou crie uma nova." : "" }),
+        campoNome,
+        el("div", { class: "field wide" }, el("span", { class: "field-label" }, "Responsáveis"), avisoDoMenor, lista, adicionar),
+      ]),
+      parte(
+        "Documentos e autorização de imagem",
+        [
+          el("div", { class: "field wide" }, el("span", { class: "field-label" }, "Documentos"), aviso(AVISO_DO_ARQUIVO), documentos, el("div", { class: "pessoa-documento" }, tipo, arquivo, incluir)),
+          el("label", { class: "check-row wide" }, registrar, " Registrar autorização de uso de imagem"),
+          datas,
+        ],
+        "(pode completar depois)",
+      ),
+    ];
+    return { ler, partes };
+  }
+
+  let ler = () => {};
+
+  async function enviar() {
+    if (salvando) return;
+    ler();
+    const problema = validarCadastro(r, hoje);
+    if (problema) return mostrarErro(problema);
+    salvando = true;
+    salvar.disabled = true;
+    outraPessoa.disabled = true;
+    try {
+      await conferirESalvar();
+    } finally {
+      salvando = false;
+      salvar.disabled = false;
+      outraPessoa.disabled = false;
+    }
+  }
+
+  async function conferirESalvar() {
+    const consulta = consultaDeDuplicidade(r);
+    const chave = JSON.stringify(consulta);
+    if (chave !== conferida) {
+      r.duplicados = null;
+      r.confirmou = false;
+      desenharDuplicidade();
       try {
-        const { confirmar_duplicidade, telefone, observacao, nucleo_familiar_id, nucleo_familiar_nome, ...consulta } = corpoDoCadastro(r);
         r.duplicados = await chamadas.verificarDuplicidade(consulta);
-        desenhar();
       } catch (e) {
-        corpo.replaceChildren(
-          aviso(`Não foi possível conferir os cadastros semelhantes: ${motivoDoErro(e)}`, "amber"),
-          el("button", { type: "button", class: "btn", onclick: () => { corpo.replaceChildren(carregando("Conferindo cadastros semelhantes…")); conferir(); } }, "Tentar de novo"),
-        );
+        return mostrarErro(`Não foi possível conferir os cadastros semelhantes: ${motivoDoErro(e)}`);
       }
+      conferida = chave;
+      desenharDuplicidade();
+      if (r.duplicados.length) return mostrarErro("");
     }
-    conferir();
-    return { ler: () => (r.confirmou = confirmar.checked), campos: [corpo], redesenhar: desenhar };
-  }
-
-  async function concluir(botao, etapa) {
-    etapa.ler();
-    if (precisaDeResponsavelLegal(r.data_nascimento, r.responsaveis, hoje)) {
-      return mostrarErro("Pessoa com menos de 18 anos precisa de ao menos um responsável legal.");
-    }
-    if (r.duplicados === null) return mostrarErro("Aguarde a conferência dos cadastros semelhantes.");
-    if (r.duplicados.length && !r.confirmou) return mostrarErro("Confirme que conferiu os cadastros semelhantes.");
+    if (r.duplicados.length && !r.confirmou) return mostrarErro('Confira os cadastros semelhantes. Se for outra pessoa, use "É outra pessoa".');
     mostrarErro("");
-    botao.disabled = true;
+
     let pessoa;
     try {
       pessoa = await chamadas.cadastrarPessoa(corpoDoCadastro(r));
     } catch (e) {
-      botao.disabled = false;
-      // Alguém cadastrou um semelhante entre a revisão e a conclusão: a API devolve a lista.
+      // Alguém cadastrou um semelhante entre a conferência e o envio: a API devolve a lista.
       if (e instanceof ErroApi && e.dados?.codigo === "possivel_duplicidade") {
         r.duplicados = e.dados.candidatos || [];
         r.confirmou = false;
-        etapa.redesenhar?.();
+        desenharDuplicidade();
       }
       return mostrarErro(motivoDoErro(e));
     }
@@ -536,74 +518,43 @@ export function mostrarCadastroDePessoa(container, { programaInicial = "", aoCon
     aoConcluir(pessoa, pendencias);
   }
 
-  function desenhar() {
-    mostrarErro("");
-    const etapa = [dadosPessoais, familia, documentosEAutorizacao, revisao][r.passo - 1]();
-    const voltar =
-      r.passo > 1
-        ? el("button", { type: "button", class: "btn", onclick: () => { etapa.ler(); r.passo -= 1; desenhar(); } }, "Voltar")
-        : el("a", { class: "btn", href: "#/pessoas" }, "Cancelar");
-    const avancar = el("button", { type: "submit", class: "btn primary" }, r.passo === ETAPAS.length ? "Concluir cadastro" : "Continuar");
-
-    function enviar(evento) {
-      evento.preventDefault();
-      // O app tem um tratador global de submit para os formulários do protótipo.
-      evento.stopPropagation();
-      if (r.passo === ETAPAS.length) return concluir(avancar, etapa);
-      etapa.ler();
-      const problema = validarEtapa(r, r.passo, hoje);
-      if (problema) return mostrarErro(problema);
-      if (r.passo === 2) r.duplicados = null; // nome ou responsáveis podem ter mudado
-      r.passo += 1;
-      desenhar();
-    }
-
-    alvo.replaceChildren(
+  function desenhar(programas, nucleos) {
+    const form = formulario(programas, nucleos);
+    ler = form.ler;
+    const pagina = el(
+      "section",
+      { class: "card form-card" },
       el(
-        "section",
-        { class: "card wizard" },
-        etapas(r.passo),
-        el(
-          "form",
-          { class: "pessoa-cadastro", novalidate: true, onsubmit: enviar },
-          el("div", { class: "form-body" }, erro, el("div", { class: "form-grid" }, etapa.campos)),
-          el("div", { class: "form-actions" }, voltar, avancar),
-        ),
+        "form",
+        {
+          class: "pessoa-cadastro",
+          novalidate: true,
+          onsubmit: (evento) => {
+            evento.preventDefault();
+            // O app tem um tratador global de submit para os formulários do protótipo.
+            evento.stopPropagation();
+            return enviar();
+          },
+        },
+        el("div", { class: "form-body" }, ...form.partes, duplicidade, erro),
+        el("div", { class: "form-actions" }, el("a", { class: "btn btn--sec", href: "#/pessoas" }, "Cancelar"), salvar),
       ),
     );
-    alvo.querySelector("input, select, textarea")?.focus();
+    queueMicrotask(() => pagina.querySelector("input, select, textarea")?.focus());
+    return pagina;
   }
 
   return carregarNaTela(
     container,
     () => Promise.all([chamadas.listarProgramas(), chamadas.buscarNucleos().catch(() => [])]),
-    ([listaDeProgramas, listaDeNucleos]) => {
-      programas = listaDeProgramas;
-      nucleos = listaDeNucleos;
+    ([programas, nucleos]) => {
       if (!r.programa_id && programas.length === 1) r.programa_id = programas[0].id;
-      desenhar();
-      return alvo;
+      return desenhar(programas, nucleos);
     },
   );
 }
 
 // --- Perfil da pessoa ----------------------------------------------------------------
-
-const ABAS_DA_PESSOA = [
-  ["trajetoria", "Trajetória", ""],
-  ["familia", "Família e cadastro", "/familia"],
-  ["documentos", "Documentos e autorizações", "/documentos"],
-];
-
-function abas(pessoaId, ativa) {
-  return el(
-    "nav",
-    { class: "tabs", "aria-label": "Seções" },
-    ABAS_DA_PESSOA.map(([chave, nome, caminho]) =>
-      el("a", { class: chave === ativa ? "tab active" : "tab", href: `#/pessoas/${encodeURIComponent(pessoaId)}${caminho}`, "aria-current": chave === ativa ? "page" : null }, nome),
-    ),
-  );
-}
 
 export function linhaDoTempo(eventos) {
   if (!eventos.length) return vazio("A trajetória começa aqui.", "Nenhum registro ainda.");
@@ -623,25 +574,17 @@ export function linhaDoTempo(eventos) {
   );
 }
 
-function cabecalho(p) {
-  return el(
-    "section",
-    { class: "pessoa-cabecalho resumo-linha" },
-    el(
-      "div",
-      {},
-      el("h2", {}, p.nome),
-      el("p", { class: "muted" }, `${p.idade} anos · nascimento ${dataBr(p.data_nascimento)} · ${p.programa} · ${nomeDaFamilia(p.nucleo_familiar.nome)}`),
-      el("div", { class: "badges" }, badge(p.situacao === "ativo" ? "Ativa" : p.situacao, p.situacao === "ativo" ? "green" : "gray"), " ", imagem(p.autorizacao_imagem)),
-    ),
-  );
-}
+const situacaoDaPessoa = (situacao) => (situacao === "ativo" ? "Ativa" : String(situacao || "").replace(/^./, (c) => c.toUpperCase()));
+const nada = (texto) => el("p", { class: "muted" }, texto);
 
-/** Perfil da pessoa: cabeçalho, abas e o conteúdo da aba (`trajetoria`, `familia` ou `documentos`). */
-export function mostrarPessoa(container, pessoaId, { aba = "trajetoria", podeCadastrar = false, avisar = () => {}, hoje = hojeIso(), ...substitutos } = {}) {
+/**
+ * Perfil da pessoa, sem abas: Trajetória à esquerda; Família, Uso de imagem e Documentos
+ * à direita. Quem cadastra (`podeCadastrar`) tem as edições no menu "⋯" e o "Revogar" na
+ * linha da autorização vigente. Os endereços antigos das abas abrem esta mesma página.
+ */
+export function mostrarPessoa(container, pessoaId, { podeCadastrar = false, avisar = () => {}, hoje = hojeIso(), ...substitutos } = {}) {
   const chamadas = { ...API_PADRAO, ...substitutos };
-  const ativa = ABAS_DA_PESSOA.some(([chave]) => chave === aba) ? aba : "trajetoria";
-  const recarregar = () => mostrarPessoa(container, pessoaId, { aba: ativa, podeCadastrar, avisar, hoje, ...substitutos });
+  const recarregar = () => mostrarPessoa(container, pessoaId, { podeCadastrar, avisar, hoje, ...substitutos });
   const concluir = (mensagem) => {
     avisar(mensagem);
     return recarregar();
@@ -700,7 +643,7 @@ export function mostrarPessoa(container, pessoaId, { aba = "trajetoria", podeCad
     const arquivo = el("input", { type: "file", name: "arquivo", accept: ACEITOS });
     abrirFormulario({
       titulo: "Registrar documento",
-      aviso: aviso("Foto (JPG, PNG, WEBP, HEIC) ou PDF, até 5 MB. O arquivo fica guardado com acesso restrito à equipe do programa."),
+      aviso: aviso(AVISO_DO_ARQUIVO),
       campos: [campo("doc-tipo", "Tipo", tipo), campo("doc-arquivo", "Arquivo", arquivo)],
       validar: () => (!tipo.value ? "Escolha o tipo do documento." : !arquivo.files?.[0] ? "Escolha o arquivo." : validarArquivo(arquivo.files[0])),
       enviar: () => chamadas.registrarDocumento(pessoaId, { tipo: tipo.value, arquivo: arquivo.files[0] }),
@@ -731,72 +674,105 @@ export function mostrarPessoa(container, pessoaId, { aba = "trajetoria", podeCad
     });
   }
 
-  const botao = (texto, acao) => (podeCadastrar ? el("button", { type: "button", class: "btn small", onclick: acao }, texto) : null);
-
-  function conteudo(p, eventos) {
-    if (ativa === "familia") {
-      return el(
+  function topo(p) {
+    const anos = p.idade ?? idade(String(p.data_nascimento).slice(0, 10), hoje);
+    // As edições de hoje, só para quem cadastra. Não há edição dos dados pessoais pela API.
+    const menu = podeCadastrar
+      ? acoes({
+          secundarias: [
+            { rotulo: "Incluir responsável", aoClicar: incluirResponsavel },
+            { rotulo: "Nova autorização", aoClicar: registrarAutorizacao },
+            { rotulo: "Registrar documento", aoClicar: registrarDocumento },
+          ],
+        })
+      : null;
+    return el(
+      "div",
+      { class: "pessoa__topo" },
+      el(
         "div",
-        { class: "stack" },
-        secao(nomeDaFamilia(p.nucleo_familiar.nome), "", detalhes([["Telefone de contato", p.telefone], ["Observação cadastral", p.observacao]])),
-        cartao(
-          "Responsáveis",
-          "",
-          p.responsaveis.length
-            ? tabela(
-                ["Nome", "Parentesco", "Telefone", ""],
-                p.responsaveis.map((x) => el("tr", {}, el("td", {}, el("strong", {}, x.nome)), el("td", {}, x.parentesco || "—"), el("td", {}, x.telefone || "—"), el("td", {}, x.responsavel_legal ? badge("Responsável legal", "green") : ""))),
-              )
-            : vazio("Nenhum responsável", "Inclua o responsável pela pessoa."),
-          botao("Incluir responsável", incluirResponsavel),
-        ),
-      );
-    }
-    if (ativa === "documentos") {
-      const vigente = p.autorizacao_imagem === "vigente";
-      return el(
-        "div",
-        { class: "stack" },
-        cartao(
-          "Autorizações de uso de imagem",
-          "",
-          el(
-            "div",
-            { class: "pilha-justa" },
-            aviso(vigente ? "Uso externo de imagem permitido." : "Uso externo de imagem bloqueado: não há autorização vigente. O uso interno não depende dela.", vigente ? "" : "amber"),
-            p.autorizacoes.length
-              ? tabela(
-                  ["Validade", "Situação", ""],
-                  p.autorizacoes.map((a) =>
-                    el(
-                      "tr",
-                      {},
-                      el("td", {}, `${dataBr(a.valida_de)} a ${dataBr(a.valida_ate)}`),
-                      el("td", {}, imagem(a.situacao)),
-                      el("td", {}, a.situacao === "vigente" ? botao("Revogar", () => revogar(a)) : a.revogada_em ? el("small", {}, `Revogada em ${dataBr(a.revogada_em)}`) : ""),
-                    ),
-                  ),
-                )
-              : null,
-          ),
-          botao("Nova autorização", registrarAutorizacao),
-        ),
-        secao(
-          "Documentos",
-          "Arquivos com acesso restrito; cada download fica registrado",
-          p.documentos.length
-            ? el("div", {}, p.documentos.map((d) => linhaDoDocumento(d)))
-            : vazio("Nenhum documento registrado", "Os documentos do cadastro aparecem aqui."),
-          botao("Registrar documento", registrarDocumento),
-        ),
-      );
-    }
-    return secao("Uma trajetória conectada", "Cadastro, família, documentos, autorizações, turmas, faltas e acompanhamentos.", linhaDoTempo(eventos));
+        {},
+        el("h1", {}, p.nome),
+        el("small", { class: "pessoa__resumo" }, `${anos} anos · ${p.programa} · ${nomeDaFamilia(p.nucleo_familiar.nome)} · ${situacaoDaPessoa(p.situacao)}`),
+      ),
+      menu,
+    );
   }
+
+  function familia(p) {
+    return el(
+      "div",
+      { class: "pilha-justa" },
+      p.responsaveis.length
+        ? el(
+            "ul",
+            { class: "pessoa__lista" },
+            p.responsaveis.map((x) => {
+              const sobre = [x.responsavel_legal ? "Responsável legal" : "", x.telefone || ""].filter(Boolean).join(" · ");
+              return el("li", {}, el("strong", {}, x.nome), x.parentesco ? ` · ${x.parentesco}` : "", sobre ? el("small", {}, sobre) : null);
+            }),
+          )
+        : nada("Nenhum responsável informado."),
+      detalhes([
+        ["Telefone de contato", p.telefone],
+        ["Observação cadastral", p.observacao],
+      ]),
+    );
+  }
+
+  function usoDeImagem(p) {
+    const vigente = p.autorizacao_imagem === "vigente";
+    return el(
+      "div",
+      { class: "pilha-justa" },
+      aviso(vigente ? "Uso externo de imagem permitido." : "Uso externo de imagem bloqueado: não há autorização vigente. O uso interno não depende dela.", vigente ? "" : "amber"),
+      p.autorizacoes.length
+        ? tabela(
+            ["Validade", "Situação", ""],
+            p.autorizacoes.map((a) =>
+              el(
+                "tr",
+                {},
+                el("td", {}, `${dataBr(a.valida_de)} a ${dataBr(a.valida_ate)}`),
+                el("td", {}, imagem(a.situacao)),
+                el(
+                  "td",
+                  {},
+                  a.situacao === "vigente" && podeCadastrar
+                    ? el("button", { type: "button", class: "btn small", onclick: () => revogar(a) }, "Revogar")
+                    : a.revogada_em
+                      ? el("small", {}, `Revogada em ${dataBr(a.revogada_em)}`)
+                      : "",
+                ),
+              ),
+            ),
+          )
+        : null,
+    );
+  }
+
+  const documentos = (p) => (p.documentos.length ? el("div", {}, p.documentos.map(linhaDoDocumento)) : nada("Nenhum documento registrado."));
 
   return carregarNaTela(
     container,
     () => Promise.all([chamadas.obterPessoa(pessoaId), chamadas.obterTrajetoria(pessoaId)]),
-    ([p, eventos]) => el("div", { class: "stack" }, cabecalho(p), abas(pessoaId, ativa), conteudo(p, eventos)),
+    ([p, eventos]) =>
+      el(
+        "div",
+        { class: "stack pessoa" },
+        topo(p),
+        el(
+          "div",
+          { class: "detail-grid pessoa__colunas" },
+          secao("Trajetória", "", linhaDoTempo(eventos)),
+          el(
+            "div",
+            { class: "stack" },
+            secao("Família", "", familia(p)),
+            secao("Uso de imagem", "", usoDeImagem(p)),
+            secao("Documentos", "Arquivos com acesso restrito; cada download fica registrado", documentos(p)),
+          ),
+        ),
+      ),
   );
 }

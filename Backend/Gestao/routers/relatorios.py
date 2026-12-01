@@ -103,6 +103,8 @@ class EmissaoSaida(BaseModel):
     finalidade: Optional[str]
     secoes: List[str]
     formato: Optional[str]
+    # Evidências escolhidas na emissão (null = todas as do período), para baixar de novo igual.
+    evidencias: Optional[List[str]] = None
 
 
 def _nome(conexao: Connection, usuario_id: str) -> str:
@@ -239,6 +241,7 @@ def emissoes(
                 finalidade=d.get("finalidade"),
                 secoes=d.get("secoes") or [],
                 formato=d.get("formato"),
+                evidencias=d.get("evidencias"),
             )
         )
     return resultado

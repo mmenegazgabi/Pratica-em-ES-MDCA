@@ -103,7 +103,6 @@ def projeto_financeiro(banco, nome=None, projeto_id="p-1", orcado=10000, aprovad
                 valor_total=orcado,
                 data_inicio=date(2026, 1, 1),
                 data_fim=date(2026, 12, 31),
-                categorias_despesa=["materiais"],
                 lancamentos=lancamentos,
             )
         )
@@ -187,7 +186,6 @@ def test_soma_varios_orcamentos_do_programa_e_ignora_os_de_outros(cliente, cabec
                     valor_total=valor,
                     data_inicio=date(2026, 1, 1),
                     data_fim=date(2026, 12, 31),
-                    categorias_despesa=["materiais"],
                 )
             )
         repositorio.confirmar()

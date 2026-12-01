@@ -48,7 +48,6 @@ def orcamento_com_aprovados(*valores, valor_total=1000, **overrides):
         "valor_total": valor_total,
         "data_inicio": date(2026, 1, 1),
         "data_fim": date(2026, 12, 31),
-        "categorias_despesa": ["materiais"],
         "lancamentos": [
             Lancamento(valor=v, status=StatusLancamento.APROVADO) for v in valores
         ],

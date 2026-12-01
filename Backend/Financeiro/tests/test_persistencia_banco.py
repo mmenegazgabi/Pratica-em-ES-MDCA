@@ -13,6 +13,7 @@ jobs do Financeiro e de infraestrutura, que sobem o banco.
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
@@ -75,7 +76,6 @@ def criar_orcamento(projeto_id="p-1", valor_total=1000, **extra):
         "valor_total": valor_total,
         "data_inicio": "2026-01-01",
         "data_fim": "2026-12-31",
-        "categorias": [{"nome": "materiais", "valor_orcado": 600}, {"nome": "transporte", "valor_orcado": 300}],
         **extra,
     }
     resposta = client.post("/orcamentos", json=corpo, headers=COORDENACAO)
@@ -83,7 +83,7 @@ def criar_orcamento(projeto_id="p-1", valor_total=1000, **extra):
     return resposta.json()["id"]
 
 
-def lancar(orcamento_id, valor="100.00", categoria="materiais", headers=EDUCADOR):
+def lancar(orcamento_id, valor="100.00", categoria="Material", headers=EDUCADOR):
     resposta = client.post(
         "/lancamentos",
         data={
@@ -125,7 +125,7 @@ def test_projeto_criado_no_financeiro_fica_na_tabela_projetos(banco_financeiro):
 # --- Orçamentos --------------------------------------------------------------
 
 
-def test_orcamento_e_valores_por_categoria_ficam_gravados(banco_financeiro):
+def test_orcamento_fica_gravado_sem_categorias(banco_financeiro):
     orcamento_id = criar_orcamento()
 
     [linha] = consulta(
@@ -133,18 +133,13 @@ def test_orcamento_e_valores_por_categoria_ficam_gravados(banco_financeiro):
         "SELECT projeto_id, valor_total, periodo_inicio, categorias FROM orcamentos WHERE id = :id",
         id=orcamento_id,
     )
-    assert (linha.projeto_id, float(linha.valor_total), linha.categorias) == ("p-1", 1000.0, ["materiais", "transporte"])
-    categorias = consulta(
-        banco_financeiro,
-        "SELECT nome, valor_orcado FROM orcamento_categorias WHERE orcamento_id = :id ORDER BY nome",
-        id=orcamento_id,
-    )
-    assert [(c.nome, float(c.valor_orcado)) for c in categorias] == [("materiais", 600.0), ("transporte", 300.0)]
+    assert (linha.projeto_id, float(linha.valor_total), linha.categorias) == ("p-1", 1000.0, [])
+    assert consulta(banco_financeiro, "SELECT nome FROM orcamento_categorias") == []
 
     _esvaziar_memoria()
     detalhe = client.get(f"/orcamentos/{orcamento_id}", headers=LEITURA_ORCAMENTO).json()
     assert (detalhe["projeto_nome"], detalhe["saldo"]) == ("Semear", 1000.0)
-    assert [(c["nome"], c["valor_orcado"]) for c in detalhe["categorias"]] == [("materiais", 600.0), ("transporte", 300.0)]
+    assert "categorias" not in detalhe and "categorias_despesa" not in detalhe
 
 
 def test_edicao_do_orcamento_fica_gravada(banco_financeiro):
@@ -152,30 +147,38 @@ def test_edicao_do_orcamento_fica_gravada(banco_financeiro):
 
     resposta = client.patch(
         f"/orcamentos/{orcamento_id}",
-        json={"valor_total": 1500, "categorias": [{"nome": "materiais", "valor_orcado": 900}]},
+        json={"valor_total": 1500, "data_fim": "2027-03-31"},
         headers=COORDENACAO,
     )
 
     assert resposta.status_code == 200, resposta.text
     detalhe = client.get(f"/orcamentos/{orcamento_id}", headers=LEITURA_ORCAMENTO).json()
-    assert (detalhe["valor_total"], detalhe["categorias_despesa"]) == (1500.0, ["materiais"])
-    assert consulta(banco_financeiro, "SELECT nome FROM orcamento_categorias") == [("materiais",)]
+    assert (detalhe["valor_total"], detalhe["data_fim"]) == (1500.0, "2027-03-31")
 
 
 def test_edicao_invalida_nao_grava_nada(banco_financeiro):
     orcamento_id = criar_orcamento()
 
     resposta = client.patch(
-        f"/orcamentos/{orcamento_id}",
-        json={"categorias": [{"nome": "materiais", "valor_orcado": 5000}]},
-        headers=COORDENACAO,
+        f"/orcamentos/{orcamento_id}", json={"data_fim": "2025-01-01"}, headers=COORDENACAO
     )
 
     assert resposta.status_code == 400
-    assert [float(v) for (v,) in consulta(banco_financeiro, "SELECT valor_orcado FROM orcamento_categorias ORDER BY nome")] == [
-        600.0,
-        300.0,
-    ]
+    [linha] = consulta(banco_financeiro, "SELECT periodo_fim FROM orcamentos")
+    assert str(linha.periodo_fim) == "2026-12-31"
+
+
+def test_periodo_que_cruza_o_de_outro_orcamento_do_programa_e_recusado_sem_gravar(banco_financeiro):
+    criar_orcamento()
+
+    resposta = client.post(
+        "/orcamentos",
+        json={"projeto_id": "p-1", "valor_total": 10, "data_inicio": "2026-06-01", "data_fim": "2027-05-31"},
+        headers=COORDENACAO,
+    )
+
+    assert resposta.status_code == 409
+    assert len(consulta(banco_financeiro, "SELECT id FROM orcamentos")) == 1
 
 
 def test_orcamento_para_projeto_inexistente_e_recusado_sem_gravar(banco_financeiro):
@@ -186,7 +189,6 @@ def test_orcamento_para_projeto_inexistente_e_recusado_sem_gravar(banco_financei
             "valor_total": 10,
             "data_inicio": "2026-01-01",
             "data_fim": "2026-12-31",
-            "categorias_despesa": ["x"],
         },
         headers=COORDENACAO,
     )
@@ -201,7 +203,7 @@ def test_orcamento_para_projeto_inexistente_e_recusado_sem_gravar(banco_financei
 def test_fluxo_completo_fica_no_banco_e_sobrevive_a_reinicio(banco_financeiro):
     orcamento_id = criar_orcamento()
     aprovado = lancar(orcamento_id, valor="250.40")
-    rejeitado = lancar(orcamento_id, valor="80", categoria="transporte")
+    rejeitado = lancar(orcamento_id, valor="80", categoria="Transporte")
 
     assert client.patch(f"/lancamentos/{aprovado['id']}/aprovar", headers=COORDENACAO).status_code == 200
     rejeicao = client.patch(
@@ -210,7 +212,7 @@ def test_fluxo_completo_fica_no_banco_e_sobrevive_a_reinicio(banco_financeiro):
     assert rejeicao.status_code == 200
     reenvio = client.patch(
         f"/lancamentos/{rejeitado['id']}/reenviar",
-        data={"valor": "80", "descricao": "Passagens", "categoria": "transporte", "data_despesa": "2026-05-20"},
+        data={"valor": "80", "descricao": "Passagens", "categoria": "Transporte", "data_despesa": "2026-05-20"},
         headers=EDUCADOR,
     )
     assert reenvio.status_code == 200, reenvio.text
@@ -306,7 +308,7 @@ def test_rascunho_fica_gravado_e_completar_vira_lancamento(banco_financeiro):
             "orcamento_id": orcamento_id,
             "valor": "42",
             "descricao": "Lanche",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-06-01",
         },
         headers=EDUCADOR,
@@ -414,11 +416,11 @@ def test_leitura_sem_trava_nao_espera(banco_financeiro):
         conexao_a.rollback()
 
 
-def test_lancamento_espera_a_edicao_do_orcamento_e_respeita_a_categoria_nova(banco_financeiro):
-    """A coordenação tira uma categoria enquanto o educador envia a despesa nela.
+def test_lancamento_espera_a_edicao_do_orcamento_e_respeita_a_vigencia_nova(banco_financeiro):
+    """A coordenação encurta a vigência enquanto o educador envia uma despesa de maio.
 
     O lançamento espera a edição terminar e é recusado (400), em vez de ficar gravado
-    numa categoria que o orçamento não tem mais.
+    fora da vigência nova.
     """
     import threading
 
@@ -430,10 +432,10 @@ def test_lancamento_espera_a_edicao_do_orcamento_e_respeita_a_categoria_nova(ban
     with banco_financeiro.connect() as conexao:
         coordenacao = RepositorioBanco(conexao)
         orcamento = coordenacao.buscar_orcamento(orcamento_id, para_alterar=True)
-        orcamento.editar(categorias_despesa=["transporte"])
+        orcamento.editar(data_fim=date(2026, 3, 31))
         coordenacao.salvar_orcamento(orcamento)
 
-        tarefa = threading.Thread(target=lambda: resposta.setdefault("r", lancar_sem_conferir(orcamento_id, "materiais")))
+        tarefa = threading.Thread(target=lambda: resposta.setdefault("r", lancar_sem_conferir(orcamento_id, "Material")))
         tarefa.start()
         tarefa.join(timeout=1.0)
         assert tarefa.is_alive(), "o lançamento não esperou a edição do orçamento"
@@ -441,8 +443,67 @@ def test_lancamento_espera_a_edicao_do_orcamento_e_respeita_a_categoria_nova(ban
         tarefa.join(timeout=10)
 
     assert resposta["r"].status_code == 400
-    assert "Categoria não pertence ao orçamento" in resposta["r"].json()["detail"]
+    assert "fora da vigência" in resposta["r"].json()["detail"]
     assert consulta(banco_financeiro, "SELECT id FROM lancamentos") == []
+
+
+def test_criar_orcamento_espera_a_trava_do_programa_e_depois_recusa_o_periodo_cruzado(banco_financeiro):
+    """Outra requisição está criando orçamento no mesmo programa (trava aberta).
+
+    O POST espera; quando a outra grava e confirma, ele vê o período dela e responde 409,
+    em vez de gravar dois orçamentos que se cruzam.
+    """
+    import threading
+
+    from Financeiro.persistencia import RepositorioBanco
+
+    corpo = {"projeto_id": "p-1", "valor_total": 10, "data_inicio": "2026-01-01", "data_fim": "2026-12-31"}
+    resposta = {}
+
+    with banco_financeiro.connect() as conexao:
+        outra = RepositorioBanco(conexao)
+        with outra.orcamentos_do_programa("p-1"):
+            tarefa = threading.Thread(
+                target=lambda: resposta.setdefault("r", client.post("/orcamentos", json=corpo, headers=COORDENACAO))
+            )
+            tarefa.start()
+            tarefa.join(timeout=1.0)
+            assert tarefa.is_alive(), "o POST não esperou a trava do programa"
+            conexao.execute(
+                sa.text(
+                    "INSERT INTO orcamentos (id, projeto_id, valor_total, periodo_inicio, periodo_fim, categorias) "
+                    "VALUES ('o-outra', 'p-1', 10, '2026-06-01', '2027-05-31', '{}')"
+                )
+            )
+            outra.confirmar()
+        tarefa.join(timeout=10)
+
+    assert resposta["r"].status_code == 409
+    assert [i for (i,) in consulta(banco_financeiro, "SELECT id FROM orcamentos")] == ["o-outra"]
+
+
+def test_trava_de_um_programa_nao_segura_o_orcamento_de_outro(banco_financeiro):
+    import threading
+
+    from Financeiro.persistencia import RepositorioBanco
+
+    with banco_financeiro.begin() as conexao:
+        conexao.execute(sa.text("INSERT INTO projetos (id, nome, identificador) VALUES ('p-2', 'Outro', 'OUTRO')"))
+    corpo = {"projeto_id": "p-2", "valor_total": 10, "data_inicio": "2026-01-01", "data_fim": "2026-12-31"}
+    resposta = {}
+
+    with banco_financeiro.connect() as conexao:
+        outra = RepositorioBanco(conexao)
+        with outra.orcamentos_do_programa("p-1"):
+            tarefa = threading.Thread(
+                target=lambda: resposta.setdefault("r", client.post("/orcamentos", json=corpo, headers=COORDENACAO))
+            )
+            tarefa.start()
+            tarefa.join(timeout=5)
+            assert not tarefa.is_alive()
+        outra.confirmar()
+
+    assert resposta["r"].status_code == 201
 
 
 def lancar_sem_conferir(orcamento_id, categoria):

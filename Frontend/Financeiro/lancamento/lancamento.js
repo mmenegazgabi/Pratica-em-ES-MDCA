@@ -15,6 +15,7 @@ import {
   configurarSaida,
   completarRascunho,
   criarRascunho,
+  listarCategorias,
   listarLancamentos,
   listarNotificacoes,
   listarOrcamentos,
@@ -28,9 +29,10 @@ import { formatarData, formatarMoeda, tempoRelativo } from "../base/formatar.js"
 import { icone } from "../base/icones.js";
 import { lerSessao, papeisDoFinanceiro, usarPapelFixo } from "../base/sessao.js";
 import { MENSAGENS as MENSAGENS_DA_CAMERA, abrirWebcam, podeUsarWebcam, temCameraDoAparelho } from "./camera.js";
+import { orcamentoVigente, textoDoOrcamento } from "../../Shared/visual.js";
 import { lerSessao as lerSessaoDaPlataforma, sair as sairDaPlataforma, temPapel } from "../../Shared/plataforma.js";
 import {
-  agruparDespesas,
+  ordenarDespesas,
   legendaDaDespesa,
   nomeDoProjeto,
   quandoFoiTirada,
@@ -85,9 +87,9 @@ function cabecalho(titulo, voltarPara = "#/") {
   );
 }
 
-function etiqueta(status) {
-  const { texto, classe } = rotuloDoStatus(status);
-  return el("span", { class: `etiqueta ${classe}` }, texto);
+function etiqueta(status, texto = null) {
+  const { texto: padrao, classe } = rotuloDoStatus(status);
+  return el("span", { class: `etiqueta ${classe}` }, texto || padrao);
 }
 
 function vazio(texto) {
@@ -215,43 +217,41 @@ async function telaDespesas(_id, minhaVez) {
   if (falha) return mostrarFalha(falha);
   const [{ corpo: lancamentos }, { corpo: rascunhos }, { corpo: orcamentos }] = respostas;
 
-  const { ajuste, aCompletar, enviadas } = agruparDespesas(lancamentos, rascunhos, {
-    limiteEnviadas: verTodas ? Infinity : LIMITE_ENVIADAS,
-  });
-  const totalEnviadas = lancamentos.filter((l) => l.status !== "rejeitado").length;
-  const itemDespesa = (l) => itemDeDespesa(l, orcamentos);
+  const todas = ordenarDespesas(lancamentos, rascunhos);
+  const aprovadas = todas.filter((x) => x.situacao === "Aprovada");
+  const escondidas = verTodas ? new Set() : new Set(aprovadas.slice(LIMITE_ENVIADAS));
+  const visiveis = todas.filter((x) => !escondidas.has(x));
+  const hoje = hojeISO();
+  const projetos = [...new Map(orcamentos.map((o) => [o.projeto_id, o])).values()];
+  const saldos = projetos.length ? projetos.map((o) => {
+    const linha = el("div", { class: "saldo-programa" });
+    if (projetos.length > 1) linha.append(el("strong", { class: "saldo-programa__nome" }, nomeDoProjeto(o.id, orcamentos)));
+    linha.append(textoDoOrcamento(orcamentoVigente(orcamentos, o.projeto_id, hoje)));
+    return linha;
+  }) : [el("div", { class: "saldo-programa" }, textoDoOrcamento(null))];
 
   montar(
     el("h1", { class: "titulo" }, "Minhas despesas"),
+    saldos,
     el("button", { type: "button", id: "botao-fotografar", class: "botao botao--grande", onclick: () => pedirFoto({ camera: entradaCamera, arquivo: entradaGaleria, receber: salvarFoto }) }, icone("camera"), "Fotografar comprovante"),
     el("button", { type: "button", class: "botao-link", onclick: () => entradaGaleria.click() }, icone("galeria"), "Escolher da galeria ou arquivo"),
-    ajuste.length ? secao(`Precisa de ajuste (${ajuste.length})`, lista(ajuste.map(itemDespesa), "lista--alerta"), null, "secao-ajuste") : null,
-    aCompletar.length ? secao(`A completar (${aCompletar.length})`, lista(aCompletar.map((r) => itemDeRascunho(r, minhaVez))), null, "secao-completar") : null,
-    secao(
-      "Enviadas",
-      enviadas.length ? lista(enviadas.map(itemDespesa)) : vazio("Nenhuma despesa enviada ainda."),
-      !verTodas && totalEnviadas > LIMITE_ENVIADAS
-        ? el("button", { type: "button", class: "secao__acao", onclick: () => { verTodas = true; mostrarTela(); } }, "Ver todas")
-        : null,
-      "secao-enviadas",
-    ),
+    visiveis.length ? el("div", { id: "lista-despesas" }, lista(visiveis.map((x) => (x.tipo === "rascunho" ? itemDeRascunho(x.item, minhaVez) : itemDeDespesa(x.item, orcamentos, x.situacao))))) : el("div", { id: "lista-despesas" }, vazio("Nenhuma despesa ainda.")),
+    escondidas.size
+      ? el("button", { type: "button", class: "secao__acao", onclick: () => { verTodas = true; mostrarTela(); } }, "Ver todas")
+      : null,
   );
 }
 
-function secao(titulo, conteudo, acao, id) {
-  return el("section", { class: "secao", id }, el("div", { class: "secao__topo" }, el("h2", {}, titulo), acao), conteudo);
+function lista(itens) {
+  return el("ul", { class: "lista" }, itens.map((item) => el("li", {}, item)));
 }
 
-function lista(itens, classe = "") {
-  return el("ul", { class: `lista ${classe}` }, itens.map((item) => el("li", {}, item)));
-}
-
-function itemDeDespesa(lancamento, orcamentos) {
+function itemDeDespesa(lancamento, orcamentos, situacao) {
   return el(
     "a",
     { class: "item", href: `#/despesa/${encodeURIComponent(lancamento.id)}` },
     el("span", { class: "item__texto" }, el("span", { class: "item__titulo" }, lancamento.categoria), el("small", {}, legendaDaDespesa(lancamento, orcamentos))),
-    el("span", { class: "item__lado" }, el("span", { class: "num" }, formatarMoeda(lancamento.valor)), etiqueta(lancamento.status)),
+    el("span", { class: "item__lado" }, el("span", { class: "num" }, formatarMoeda(lancamento.valor)), etiqueta(lancamento.status, situacao)),
   );
 }
 
@@ -265,7 +265,7 @@ function itemDeRascunho(rascunho, minhaVez) {
       previa(rascunho.comprovante_url, minhaVez, "miniatura"),
       el("span", { class: "item__texto" }, el("span", { class: "item__titulo" }, "Comprovante"), el("small", {}, quandoFoiTirada(rascunho.criado_em))),
     ),
-    icone("seta"),
+    el("span", { class: "item__lado" }, el("span", { class: "etiqueta etiqueta--pendente" }, "A completar"), icone("seta")),
   );
 }
 
@@ -357,7 +357,7 @@ const CAMPOS = ["valor", "projeto", "categoria", "descricao", "data", "comprovan
  * `config.enviar(dados, arquivoNovo)` faz a chamada; `config.trocarFoto` libera trocar a foto.
  */
 function formularioDespesa(config, minhaVez) {
-  const { titulo, voltarPara, comprovanteUrl, trocarFoto, orcamentos, projetoFixo, inicial, statusDeSucesso, enviar, textoDoBotao } = config;
+  const { titulo, voltarPara, comprovanteUrl, trocarFoto, orcamentos, listaDeCategorias, projetoFixo, inicial, statusDeSucesso, enviar, textoDoBotao } = config;
   let categoria = inicial.categoria || "";
   let arquivoNovo = null;
 
@@ -412,8 +412,8 @@ function formularioDespesa(config, minhaVez) {
     const o = orcamentoEscolhido();
     limpar(categorias);
     if (!o) return categorias.append(el("span", { class: "ajuda" }, "Escolha o projeto primeiro."));
-    if (!o.categorias_despesa.includes(categoria)) categoria = o.categorias_despesa.length === 1 ? o.categorias_despesa[0] : "";
-    for (const c of o.categorias_despesa) {
+    if (!listaDeCategorias.includes(categoria)) categoria = "";
+    for (const c of listaDeCategorias) {
       categorias.append(
         el("button", {
           type: "button",
@@ -451,7 +451,7 @@ function formularioDespesa(config, minhaVez) {
     evento.preventDefault();
     if (botao.disabled) return;
     const dados = { orcamento: orcamentoEscolhido(), categoria, valor: valor.value, data: data.value, descricao: descricao.value, arquivo: arquivoNovo };
-    const encontrados = validarFormulario(dados, { exigirArquivo: false });
+    const encontrados = validarFormulario(dados, { categorias: listaDeCategorias, exigirArquivo: false });
     mostrarErros(encontrados);
     aviso.hidden = true;
     if (Object.keys(encontrados).length) return;
@@ -511,11 +511,11 @@ function formularioDespesa(config, minhaVez) {
 
 async function telaCompletar(id, minhaVez) {
   carregando();
-  const respostas = await Promise.all([listarRascunhos(), listarLancamentos(), listarOrcamentos()]);
+  const respostas = await Promise.all([listarRascunhos(), listarLancamentos(), listarOrcamentos(), listarCategorias()]);
   if (minhaVez !== vez) return;
   const falha = respostaComFalha(respostas);
   if (falha) return mostrarFalha(falha);
-  const [{ corpo: rascunhos }, { corpo: lancamentos }, { corpo: orcamentos }] = respostas;
+  const [{ corpo: rascunhos }, { corpo: lancamentos }, { corpo: orcamentos }, { corpo: categoriasDaInstituicao }] = respostas;
 
   const rascunho = rascunhos.find((r) => r.id === id);
   if (!rascunho) return montar(cabecalho("Completar despesa"), vazio("Esta foto já foi completada ou não existe mais."));
@@ -530,6 +530,7 @@ async function telaCompletar(id, minhaVez) {
       comprovanteUrl: rascunho.comprovante_url,
       trocarFoto: false,
       orcamentos: vigentes,
+      listaDeCategorias: categoriasDaInstituicao,
       projetoFixo: false,
       inicial: { orcamentoId: padrao, data: hojeISO(new Date(rascunho.criado_em)) },
       statusDeSucesso: 201,
@@ -542,11 +543,11 @@ async function telaCompletar(id, minhaVez) {
 
 async function telaCorrigir(id, minhaVez) {
   carregando();
-  const respostas = await Promise.all([obterLancamento(id), listarOrcamentos()]);
+  const respostas = await Promise.all([obterLancamento(id), listarOrcamentos(), listarCategorias()]);
   if (minhaVez !== vez) return;
   const falha = respostaComFalha(respostas);
   if (falha) return mostrarFalha(falha);
-  const [{ corpo: despesa }, { corpo: orcamentos }] = respostas;
+  const [{ corpo: despesa }, { corpo: orcamentos }, { corpo: categoriasDaInstituicao }] = respostas;
   if (despesa.status !== "rejeitado") {
     window.location.hash = `#/despesa/${encodeURIComponent(id)}`;
     return;
@@ -560,6 +561,7 @@ async function telaCorrigir(id, minhaVez) {
       trocarFoto: true,
       // O reenvio não troca de projeto: só o orçamento da despesa.
       orcamentos: orcamentos.filter((o) => o.id === despesa.orcamento_id),
+      listaDeCategorias: categoriasDaInstituicao,
       projetoFixo: true,
       inicial: {
         orcamentoId: despesa.orcamento_id,

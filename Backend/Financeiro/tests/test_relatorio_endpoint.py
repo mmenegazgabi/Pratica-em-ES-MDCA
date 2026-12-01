@@ -58,7 +58,6 @@ def semear():
             valor_total=15000,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=["Alimentação"],
             lancamentos=[
                 aprovado(486.9, date(2026, 3, 12), "Lanche da oficina"),
                 aprovado(1200, date(2026, 4, 2), "Fretamento"),

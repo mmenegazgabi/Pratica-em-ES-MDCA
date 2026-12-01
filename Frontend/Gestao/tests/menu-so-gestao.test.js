@@ -1,12 +1,12 @@
-// Quem só tem papel na Gestão (psicólogo) continua com o menu da Gestão, em grupos,
-// e sem o seletor de módulo (ele não teria para onde ir).
+// Quem só tem papel na Gestão (psicólogo) recebe o menu único do papel dele, sem
+// itens do Financeiro e sem o seletor de módulo (ele não teria para onde ir).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM, VirtualConsole } from "jsdom";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8").replace(/<script[\s\S]*?<\/script>/, "");
-const dom = new JSDOM(html, { url: "http://localhost/Gestao/#/turmas", virtualConsole: new VirtualConsole() });
+const dom = new JSDOM(html, { url: "http://localhost/Gestao/#/atendimentos", virtualConsole: new VirtualConsole() });
 const { window } = dom;
 Object.assign(globalThis, {
   window,
@@ -30,9 +30,12 @@ localStorage.setItem(
 
 await import("../app.js");
 
-test("o menu continua em grupos e sem abas do Financeiro", () => {
-  assert.ok(document.querySelectorAll(".lateral__grupo").length > 0);
+test("o menu do psicólogo, sem grupos e sem itens do Financeiro", () => {
+  const rotulos = [...document.querySelectorAll(".lateral__item > span:first-of-type")].map((s) => s.textContent);
+  assert.deepEqual(rotulos, ["Início", "Programas", "Pessoas", "Atividades", "Indicadores", "Auditoria", "Atendimentos"]);
+  assert.equal(document.querySelectorAll(".lateral__grupo").length, 0);
   assert.equal(document.querySelector('.lateral__menu a[href*="Financeiro"]'), null);
+  assert.equal(document.querySelector('.lateral__item[aria-current="page"] span').textContent, "Atendimentos");
 });
 
 test("não tem o seletor Gestão | Finanças", () => {

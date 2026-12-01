@@ -1,4 +1,4 @@
-// Aplicação inteira no jsdom: menu lateral, Visão geral pela API (T-91),
+// Aplicação inteira no jsdom: menu lateral, Início por papel (§7.1),
 // Programas pela API, troca de módulo e menu por perfil.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,13 @@ import { JSDOM, VirtualConsole } from "jsdom";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8").replace(/<script[\s\S]*?<\/script>/, "");
 // Console silenciado: o jsdom não implementa window.scrollTo, que o app chama a cada navegação.
-const dom = new JSDOM(html, { url: "http://localhost/Gestao/#/inicio", virtualConsole: new VirtualConsole() });
+// Navegações para fora da página (ex.: ../Admin/) não existem no jsdom: ficam anotadas aqui.
+const console_ = new VirtualConsole();
+const navegacoes = [];
+console_.on("jsdomError", (e) => {
+  if (/navigation/.test(e.message)) navegacoes.push(e.message);
+});
+const dom = new JSDOM(html, { url: "http://localhost/Gestao/#/inicio", virtualConsole: console_ });
 const { window } = dom;
 Object.assign(globalThis, {
   window,
@@ -25,6 +31,8 @@ const RESPOSTAS = [
   [/\/espacos$/, []],
   [/\/gestao\/usuarios$/, [{ id: "ana", nome: "Ana Martins", email: null, ativo: true, papeis: [], vinculos: [] }]],
   [/\/gestao\/programas$/, [{ id: "p-1", nome: "Semear" }]],
+  [/\/gestao\/programas\/p-1$/, { id: "p-1", nome: "Semear", responsavel: "Ana Martins", vigencia_fim: "2026-12-31", status: "ativo" }],
+  [/\/gestao\/programas\/p-1\/painel$/, { programa_id: "p-1", metas: [] }],
   [/\/gestao\/programas\/p-1\/turmas$/, [{ id: "t-9", programa_id: "p-1", nome: "Oficina de arte", espaco: "Ateliê", responsavel: "Jéssica", capacidade: 2, ativas: 2, em_espera: 1, vagas_livres: 0, dias_semana: [1, 3], hora_inicio: "14:00:00", hora_fim: "16:00:00" }]],
   [/\/gestao\/alertas(\?situacao=aberto)?$/, [{ id: "al-9", descricao: "4 faltas seguidas na turma Oficina de arte.", titulo: "Lara Oliveira precisa de um contato", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", turma: "Oficina de arte", responsavel: "Patrícia Souza", situacao: "aberto", faltas_consecutivas: 3, limite: 3, primeira_falta: "2026-11-03", ultima_falta: "2026-11-05", criado_em: "2026-11-05T18:00:00Z" }]],
   [/\/gestao\/indicadores/, { periodo: { inicio: "2026-11-01", fim: "2026-11-30", fechado: false }, totais: { pessoas_acompanhadas: 3, encontros_realizados: 4, presencas: 9, ausencias: 3, frequencia: 75, horas_de_atividades: 8, metas: 1, percentual_medio_das_metas: 63.3 }, programas: [{ programa_id: "p-1", nome: "Semear", identificador: "SEMEAR", numeros: { pessoas_acompanhadas: 3, encontros_realizados: 4, presencas: 9, ausencias: 3, frequencia: 75, horas_de_atividades: 8, metas: 1, percentual_medio_das_metas: 63.3 } }] }],
@@ -54,47 +62,50 @@ async function irPara(hash) {
   await esperar();
 }
 
-test("abre na Visão geral pela API, com o menu único (Gestão e Financeiro) e sem o aviso de demonstração", async () => {
+test("abre no Início da coordenação, com o menu único da plataforma e sem o aviso de demonstração", async () => {
   await esperar();
-  assert.match($("#main h1").textContent, /^(Bom dia|Boa tarde|Boa noite), Ana\./);
-  // Coordenação também é papel do Financeiro: as abas dos dois módulos vêm numa lista só.
+  assert.match($("#main h1").textContent, /^(Bom dia|Boa tarde|Boa noite), Ana$/);
+  // Menu único (Shared/menu-plataforma.js): uma lista só, sem grupos, com os ícones do Financeiro.
   assert.equal(document.querySelectorAll(".lateral .lateral__grupo").length, 0);
-  assert.equal(menu()[0], "Visão geral");
-  assert.ok(menu().includes("Resumo financeiro"));
-  // T-91: a Visão geral deixou de ser demonstração.
+  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Alertas", "Despesas", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem", "Importação e piloto"]);
+  assert.ok($('.lateral__item[href="#/inicio"] svg.icone'));
+  assert.equal($('.lateral__item[aria-current="page"] span').textContent, "Início");
   assert.equal($(".demo-banner"), null);
   const urls = chamadas.map((c) => c.url.replace(/^https?:\/\/[^/]+/, ""));
-  assert.ok(urls.includes("/gestao/alertas?situacao=aberto"));
   assert.ok(urls.some((u) => u.startsWith("/gestao/indicadores?inicio=")));
-  assert.ok(urls.some((u) => u.startsWith("/gestao/pendencias?inicio=")));
-  assert.ok(urls.some((u) => u.startsWith("/gestao/programas/p-1/agenda?")));
-  assert.match($("#main").textContent, /Pessoas acompanhadas\s*3/);
+  const despesas = chamadas.find((c) => c.url.includes("/lancamentos?status=pendente"));
+  assert.equal(despesas.headers["X-Papel-Usuario"], "coordenacao");
+  // Uma ação principal: Revisar despesas, para o mesmo destino do item Despesas do menu.
+  const principal = [...document.querySelectorAll("#main .btn:not(.btn--sec)")];
+  assert.deepEqual(principal.map((b) => b.textContent), ["Revisar despesas"]);
+  assert.equal(principal[0].getAttribute("href"), $('.lateral__item[href^="../Financeiro/"]').getAttribute("href"));
+  assert.match($("#main").textContent, /Seus programas/);
+  assert.equal($('#main a[href="#/programas/p-1"]').textContent.includes("Semear"), true);
 });
 
-test("notificações e Visão geral mostram os alertas reais da API, sem os de infrequência fictícios (T-90)", async () => {
+test("sem sino nem listas de alertas no Início: o contador fica só no item Alertas (T-90)", async () => {
   await irPara("#/inicio");
   await esperar();
 
-  // O contador de alertas abertos fica no item Visão geral, como o contador do Início no Financeiro.
-  const contador = $('.lateral__item[href="#/inicio"] .lateral__contador');
+  assert.equal($('.lateral__item[href="#/inicio"] .lateral__contador'), null);
+  const contador = $('.lateral__item[href="#/alertas"] .lateral__contador');
   assert.equal(contador.hidden, false);
   assert.match(contador.textContent, /^\d+$/);
-  const destinos = [...document.querySelectorAll("#main .priority-item a")].map((a) => a.getAttribute("href"));
-  assert.equal(destinos[0], "#/alertas/al-9");
-  assert.match(document.querySelector("#main .priority-item").textContent, /Lara Oliveira precisa de um contato.*4 faltas seguidas/);
-  // Os alertas fictícios de infrequência do protótipo saíram (o "al1" era de infrequência).
-  assert.ok(!destinos.includes("#/alertas/al1"));
-
+  assert.equal(document.querySelector("#main .priority-item"), null);
+  assert.equal($('[data-action="notifications"]'), null);
+  assert.doesNotMatch($("#main").textContent, /Pontos de atenção|Precisam do seu olhar/);
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/alertas?situacao=aberto")));
 });
 
 test("Programas carrega pela API, sem o aviso de demonstração", async () => {
   await irPara("#/programas");
 
-  assert.equal(chamadas.at(-1).url.endsWith("/gestao/programas"), true);
-  assert.equal(chamadas.at(-1).headers.Authorization, "Bearer sessao-de-teste");
-  assert.equal($("#tela-api tbody td").textContent, "Semear");
+  await esperar();
+  const lista = chamadas.findLast((c) => c.url.endsWith("/gestao/programas"));
+  assert.equal(lista.headers.Authorization, "Bearer sessao-de-teste");
+  assert.equal($("#tela-api .inicio__programa-nome").textContent, "Semear");
   assert.equal($(".demo-banner"), null);
-  assert.equal($('.lateral__item[aria-current="page"] span').textContent, "Programas e turmas");
+  assert.equal($('.lateral__item[aria-current="page"] span').textContent, "Programas");
 });
 
 test("Equipe e espaços de um programa do cadastro carrega pela API, com a sessão do login", async () => {
@@ -136,54 +147,63 @@ test("Pessoas e famílias carrega pela API; pessoas fictícias do protótipo seg
   assert.equal($("#tela-api"), null);
 });
 
-test("Visão integrada carrega pela API, sem o aviso de demonstração", async () => {
+test("#/integracao leva a Programas (a Visão integrada virou a tela do programa)", async () => {
   await irPara("#/integracao");
+  await esperar();
+  assert.equal(window.location.hash, "#/programas");
 
-  assert.equal($(".demo-banner"), null);
-  assert.ok($("#tela-api"));
-  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/programas")));
+  await irPara("#/integracao/p-1");
+  await esperar();
+  assert.equal(window.location.hash, "#/programas/p-1");
 });
 
-test("programa do cadastro real abre pela API, com as abas Resumo, Plano e metas, Equipe, Turmas e Visão integrada", async () => {
+test("programa do cadastro real abre a tela única, sem abas, com metas e os links de destino", async () => {
+  await irPara("#/programas");
+  chamadas.length = 0;
+  await irPara("#/programas/p-1");
+  await esperar();
+
+  assert.equal($(".demo-banner"), null);
+  assert.equal($("#main .tabs"), null);
+  assert.ok($("#tela-api .programa"));
+  assert.deepEqual(
+    [...document.querySelectorAll("#main .programa__links a")].map((a) => a.getAttribute("href")),
+    ["#/programas/p-1/turmas", "#/programas/p-1/equipe", "#/programas/p-1/sobre"],
+  );
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/programas/p-1/painel")));
+  const orcamentos = chamadas.find((c) => c.url.includes("/orcamentos?vigentes_em="));
+  assert.equal(orcamentos.headers["X-Papel-Usuario"], "coordenacao");
+});
+
+test("plano e metas fica como tela de destino, com o caminho de volta ao programa", async () => {
   await irPara("#/programas/p-1/plano");
 
-  assert.equal($(".demo-banner"), null);
-  assert.ok($("#tela-api"));
   assert.equal($("#main h1").textContent, "Plano e metas");
-  assert.deepEqual(
-    [...document.querySelectorAll("#main .tabs a")].map((a) => a.getAttribute("href")),
-    ["#/programas/p-1", "#/programas/p-1/plano", "#/programas/p-1/equipe", "#/programas/p-1/turmas", "#/programas/p-1/integrada"],
-  );
+  assert.equal($("#main .tabs"), null);
+  assert.ok($('#main a[href="#/programas/p-1"]'));
+
+  await irPara("#/programas/p-1/sobre");
+  await esperar();
+  assert.equal($("#main h1").textContent, "Sobre o programa");
 });
 
-test("a aba Turmas de um programa real fica dentro do programa, com as mesmas abas e sem trocar de programa", async () => {
+test("as Turmas de um programa real ficam dentro do programa, sem trocar de programa", async () => {
   chamadas.length = 0;
   await irPara("#/programas/p-1/turmas");
   await esperar();
 
   assert.equal($(".demo-banner"), null);
   assert.equal($("#main h1").textContent, "Turmas");
-  assert.deepEqual(
-    [...document.querySelectorAll("#main .tabs a")].map((a) => a.getAttribute("href")),
-    ["#/programas/p-1", "#/programas/p-1/plano", "#/programas/p-1/equipe", "#/programas/p-1/turmas", "#/programas/p-1/integrada"],
-  );
-  assert.equal($("#main .tabs a.active").getAttribute("href"), "#/programas/p-1/turmas");
-  // O programa já está definido pela página: o seletor fica escondido.
-  assert.equal($('#tela-api select[name="programa"]').value, "p-1");
-  assert.ok($('#tela-api select[name="programa"]').closest("[hidden]"));
+  assert.equal($("#main .tabs"), null);
+  // O programa já está definido pela página: não há seletor de programa.
+  assert.equal($('#tela-api select[name="programa"]'), null);
   assert.ok(chamadas.some((c) => c.url.includes("/gestao/programas/p-1/turmas")));
 });
 
-test("a aba Visão integrada de um programa real abre a tela da API já nesse programa", async () => {
-  chamadas.length = 0;
+test("a antiga Visão integrada de um programa leva à tela do programa", async () => {
   await irPara("#/programas/p-1/integrada");
   await esperar();
-
-  assert.equal($(".demo-banner"), null);
-  assert.equal($("#main h1").textContent, "Visão integrada");
-  assert.equal($('#tela-api select[name="programa"]').value, "p-1");
-  assert.ok(chamadas.some((c) => c.url.includes("/gestao/programas/p-1/visao-integrada")));
-  assert.equal($("#main .tabs a.active").getAttribute("href"), "#/programas/p-1/integrada");
+  assert.equal(window.location.hash, "#/programas/p-1");
 });
 
 test("Novo programa abre o formulário ligado à API, com sugestões no Responsável", async () => {
@@ -194,14 +214,21 @@ test("Novo programa abre o formulário ligado à API, com sugestões no Respons�
   assert.equal($('#tela-api [name="responsavel"]').getAttribute("list"), "f-programa-responsaveis");
 });
 
+test("#/turmas sem programa leva a Programas: turmas só dentro do programa", async () => {
+  await irPara("#/turmas");
+  await esperar();
+  assert.equal(window.location.hash, "#/programas");
+  assert.equal($('#main .tabs a[href="#/turmas"]'), null);
+});
+
 test("Turmas carrega pela API por programa; turmas fictícias do protótipo seguem na demonstração", async () => {
   chamadas.length = 0;
-  await irPara("#/turmas");
+  await irPara("#/turmas/p-1");
   await esperar();
 
   assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/programas/p-1/turmas")));
-  assert.equal($("#tela-api tbody a").textContent, "Oficina de arte");
-  assert.match($("#tela-api tbody").textContent, /2 de 2.*Turma lotada.*1 na espera/);
+  assert.equal($("#tela-api .turma-linha a").textContent, "Oficina de arte");
+  assert.match($("#tela-api .turma-linha").textContent, /Lotada · 1 na espera/);
   assert.equal($(".demo-banner"), null);
 
   await irPara("#/turmas/t1");
@@ -214,9 +241,9 @@ test("Alertas e busca ativa carrega pela API; alertas fictícios do protótipo s
   await irPara("#/alertas");
   await esperar();
 
-  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/alertas")));
-  assert.equal($("#tela-api tbody a").textContent, "Lara Oliveira precisa de um contato");
-  assert.match($("#tela-api tbody").textContent, /Semear.*3 faltas seguidas \(limite 3\)/);
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/alertas?situacao=aberto")));
+  assert.match($("#tela-api .alerta-item").textContent, /Lara Oliveira.*3 faltas seguidas · Oficina de arte/);
+  assert.equal($("#tela-api .alerta-item").getAttribute("href"), "#/alertas/al-9");
   assert.equal($(".demo-banner"), null);
 
   chamadas.length = 0;
@@ -227,6 +254,17 @@ test("Alertas e busca ativa carrega pela API; alertas fictícios do protótipo s
   await irPara("#/alertas/al1");
   assert.ok($(".demo-banner"));
   assert.equal($("#tela-api"), null);
+});
+
+test("Relatórios abre a tela única pela API, sem o relatório de demonstração", async () => {
+  chamadas.length = 0;
+  await irPara("#/relatorios");
+  await esperar();
+
+  assert.equal($("#main h1").textContent, "Relatórios");
+  assert.equal($(".demo-banner"), null);
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/relatorios-tecnicos/emissoes")));
+  assert.deepEqual([...document.querySelectorAll("#main .btn.primary")].map((b) => b.textContent), ["Gerar relatório"]);
 });
 
 test("encontro registrado abre pela API, com a chamada (T-89)", async () => {
@@ -242,7 +280,7 @@ test("encontro registrado abre pela API, com a chamada (T-89)", async () => {
 test("nenhuma tela do protótipo tem caixa dentro de caixa nem blocos encostados (T-00m)", async () => {
   const { problemasDeLayout } = await import("./ajuda-layout.js");
   const rotas = [
-    "#/inicio", "#/programas/p1", "#/programas/p1/plano", "#/turmas", "#/turmas/t1", "#/pessoas/u1", "#/pessoas/u1/familia",
+    "#/inicio", "#/programas/p1", "#/programas/p1/plano", "#/turmas/t1", "#/pessoas/u1", "#/pessoas/u1/familia",
     "#/pessoas/u1/documentos", "#/atividades/a1", "#/alertas/al2", "#/atendimentos", "#/rede", "#/aprendizagem",
     "#/indicadores", "#/relatorios", "#/auditoria", "#/importacao", "#/sincronizacao", "#/guia", "#/mapa", "#/plataforma",
   ];
@@ -257,20 +295,23 @@ test("nenhuma tela do protótipo tem caixa dentro de caixa nem blocos encostados
 
 test("sem seletor de módulo: o Financeiro está no próprio menu, e o logo leva ao menu inicial", () => {
   assert.equal($(".lateral__modulos"), null);
-  assert.equal($('.lateral__item[href="../Financeiro/#/projetos"]')?.textContent, "Projetos");
+  // Até a Task 9, Despesas da coordenação abre os Lançamentos de hoje.
+  assert.equal($('.lateral__item[href="../Financeiro/#/despesas"]')?.textContent, "Despesas");
+  assert.equal(localStorage.getItem("mdca.financeiro.papel"), "coordenacao");
   assert.equal($(".lateral .lateral__marca").getAttribute("href"), "../");
 });
 
 test("trocar de perfil muda o menu e fica salvo neste aparelho", async () => {
   await irPara("#/inicio");
-  assert.equal(menu().includes("Pessoas e famílias"), true);
+  assert.equal(menu().includes("Pessoas"), true);
 
   $('[data-action="persona:director"]').click();
   await esperar();
 
   assert.equal(localStorage.getItem("mdca.gestao.papel"), "director");
-  assert.equal(menu().includes("Pessoas e famílias"), false);
-  assert.equal(menu().includes("Visão integrada"), true);
+  assert.deepEqual(menu(), ["Início", "Atividades", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem"]);
+  // O papel em uso aqui passa a valer no Financeiro.
+  assert.equal(localStorage.getItem("mdca.financeiro.papel"), "direcao");
 });
 
 test("rota fora do perfil mostra acesso restrito", async () => {
@@ -279,22 +320,20 @@ test("rota fora do perfil mostra acesso restrito", async () => {
   assert.equal($("#main h1").textContent, "Acesso restrito");
 });
 
-test("Usuários e acessos fica restrito fora da administração, sem chamar a API", async () => {
+test("#/usuarios leva à Administração (Contas), sem chamar a API da Gestão", async () => {
   chamadas.length = 0;
+  navegacoes.length = 0;
   await irPara("#/usuarios");
 
-  assert.equal($("#main h1").textContent, "Acesso restrito");
-  assert.equal(chamadas.length, 0);
+  assert.equal(navegacoes.length, 1);
+  assert.equal(chamadas.filter((c) => c.url.endsWith("/gestao/usuarios")).length, 0);
 });
 
-test("na administração, Usuários e acessos carrega pela API, sem o aviso de demonstração", async () => {
+test("na administração, o menu tem tudo da Gestão e Contas, sem Despesas", async () => {
   await irPara("#/inicio");
   $('[data-action="persona:admin"]').click();
   await esperar();
-  chamadas.length = 0;
-  await irPara("#/usuarios");
 
-  assert.equal(chamadas.at(-1).url.endsWith("/gestao/usuarios"), true);
-  assert.equal($("#tela-api tbody strong").textContent, "Ana Martins");
-  assert.equal($(".demo-banner"), null);
+  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Alertas", "Indicadores", "Relatórios", "Auditoria", "Contas", "Aprendizagem", "Importação e piloto"]);
+  assert.equal($('.lateral__item[href="../Admin/"] span').textContent, "Contas");
 });

@@ -1,12 +1,12 @@
-// Sem a tela de escolha de módulo, a administração chega à página de Administração
-// (cadastro de contas e papéis) pelo item "Usuários e acessos" do menu da Gestão.
+// A administração chega à página de Administração (cadastro de contas e papéis) pelo
+// item "Contas" do menu único da plataforma.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM, VirtualConsole } from "jsdom";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8").replace(/<script[\s\S]*?<\/script>/, "");
-const dom = new JSDOM(html, { url: "http://localhost/Gestao/#/turmas", virtualConsole: new VirtualConsole() });
+const dom = new JSDOM(html, { url: "http://localhost/Gestao/#/inicio", virtualConsole: new VirtualConsole() });
 const { window } = dom;
 Object.assign(globalThis, {
   window,
@@ -30,7 +30,11 @@ localStorage.setItem(
 
 await import("../app.js");
 
-test("Usuários e acessos leva à página de Administração", () => {
-  const item = [...document.querySelectorAll(".lateral__item")].find((a) => a.textContent === "Usuários e acessos");
+test("Contas leva à página de Administração", () => {
+  const item = [...document.querySelectorAll(".lateral__item")].find((a) => a.textContent === "Contas");
   assert.equal(item?.getAttribute("href"), "../Admin/");
+});
+
+test("sem Despesas: a API do Financeiro não aceita a Administração", () => {
+  assert.equal(document.querySelector('.lateral__item[href*="Financeiro"]'), null);
 });

@@ -1,0 +1,57 @@
+/* Regras visuais compartilhadas (Gestão, Financeiro, Administração). Só variáveis de tokens.css. */
+.meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--texto-medio); }
+.meta-vazia { font-size: 12px; color: var(--texto-suave); }
+.barra-meta { flex: 1; min-width: 60px; height: 6px; background: var(--linha); border-radius: var(--raio); overflow: hidden; }
+.barra-meta__preenchimento { height: 100%; background: var(--verde); border-radius: var(--raio); }
+
+.orcamento { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 12px; color: var(--texto-medio); }
+.orcamento--vazio { color: var(--texto-suave); }
+
+.aviso-atencao { margin: 0; padding: 3px 8px; font-size: 11px; font-weight: 500; color: var(--pendente-texto); background: var(--pendente-fundo); border: 1px solid var(--amarelo); border-radius: var(--raio); }
+
+/* Botões iguais nos três módulos: na Gestão, .btn sozinho é contorno; por isso a ação
+   principal leva .primary e a secundária .btn--sec, com a mesma cara nos dois CSS. */
+.btn.primary { background: var(--verde); color: var(--fundo); border-color: transparent; }
+.btn.btn--sec { background: var(--fundo); color: var(--texto); border-color: var(--borda-campo); }
+
+.acoes { display: inline-flex; align-items: center; gap: 8px; }
+.menu-mais { position: relative; display: inline-block; }
+.menu-mais__lista { position: absolute; right: 0; top: 100%; z-index: 10; min-width: 160px; margin-top: 4px; padding: 4px; display: flex; flex-direction: column; background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--raio-grande); }
+.menu-mais__lista[hidden] { display: none; }
+.menu-mais__item { text-align: left; background: var(--fundo); color: var(--texto); border: 0; border-radius: var(--raio); padding: 7px 10px; font: 500 12px var(--fonte); cursor: pointer; }
+.menu-mais__item:hover { background: var(--fundo-suave); }
+
+.icone-indicador { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--raio-grande); background: var(--fundo-suave); color: var(--texto-medio); }
+.icone-indicador--destaque { background: var(--ativo-fundo); color: var(--ativo-texto); }
+.icone-indicador svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Início por papel: saudação, cartão com a ação principal e "Seus programas". */
+.inicio__topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.inicio__topo h1, .inicio h1 { margin: 0; }
+.inicio__destaque { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; margin-top: 12px; }
+.inicio__destaque-texto { margin: 0; font-size: 14px; font-weight: 600; color: var(--texto); }
+.inicio__programas { display: flex; flex-direction: column; }
+.inicio__programa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 220px); align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); color: var(--texto); text-decoration: none; }
+.inicio__programa:hover .inicio__programa-nome { color: var(--ativo-texto); }
+.inicio__programa-nome { font-weight: 500; color: var(--texto); text-decoration: none; }
+.inicio__total { display: flex; flex-direction: column; gap: 4px; }
+.inicio__total-rotulo { font-size: 13px; color: var(--texto-medio); }
+.inicio__total .orcamento__texto { font-size: 22px; font-weight: 600; color: var(--texto); }
+.inicio__contas { list-style: none; margin: 0; padding: 0; }
+.inicio__conta { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.inicio__conta small { font-size: 12px; color: var(--texto-suave); }
+@media (max-width: 640px) { .inicio__programa { grid-template-columns: 1fr; gap: 6px; } }
+
+/* Tela de um programa (§7.2): cabeçalho com as ações, metas e dinheiro lado a lado, links embaixo. */
+.programa__topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.programa__topo h1 { margin: 0; }
+.programa__situacao { display: block; margin-top: 4px; font-size: 13px; color: var(--texto-suave); }
+.programa__metas, .programa__despesas { display: flex; flex-direction: column; }
+.programa__meta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.programa__meta-nome { font-weight: 500; color: var(--texto); }
+.programa__despesa { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); font-size: 13px; color: var(--texto); }
+.programa__despesa small { display: block; font-size: 12px; color: var(--texto-suave); }
+.programa__valor { white-space: nowrap; }
+.programa__colunas .orcamento__texto { font-size: 22px; font-weight: 600; color: var(--texto); }
+.programa__links { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; }
+@media (max-width: 640px) { .programa__meta { grid-template-columns: 1fr; gap: 6px; } }

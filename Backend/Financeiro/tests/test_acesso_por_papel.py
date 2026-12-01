@@ -90,7 +90,7 @@ def orcamentos(pessoas):
             "/orcamentos",
             headers=sessao_de("luana"),
             json={"projeto_id": programa, "valor_total": 1000, "data_inicio": "2026-01-01",
-                  "data_fim": "2026-12-31", "categorias_despesa": ["materiais"]},
+                  "data_fim": "2026-12-31"},
         )
         assert r.status_code == 201, r.text
         ids[programa] = r.json()["id"]
@@ -102,7 +102,7 @@ def lancar(orcamento_id, quem, valor="100.00"):
         "/lancamentos",
         headers=sessao_de(quem),
         data={"orcamento_id": orcamento_id, "valor": valor, "descricao": "Tinta",
-              "categoria": "materiais", "data_despesa": "2026-05-15"},
+              "categoria": "Material", "data_despesa": "2026-05-15"},
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},
     )
 
@@ -162,7 +162,7 @@ def test_educador_nao_completa_rascunho_em_programa_de_outra_pessoa(orcamentos, 
         f"/rascunhos/{rascunho['id']}/completar",
         headers=sessao_de("marcos"),
         data={"orcamento_id": orcamentos["p-2"], "valor": "10", "descricao": "x",
-              "categoria": "materiais", "data_despesa": "2026-05-15"},
+              "categoria": "Material", "data_despesa": "2026-05-15"},
     )
 
     assert resposta.status_code == 403
@@ -220,8 +220,7 @@ def test_cabecalho_de_papel_e_ignorado_com_o_login(orcamentos):
     assert client.patch(f"/lancamentos/{lancamento}/aprovar", headers=finge).status_code == 403
     assert client.patch(f"/orcamentos/{orcamentos['p-1']}", json={"valor_total": 9999}, headers=finge).status_code == 403
     assert client.post("/orcamentos", headers=finge, json={
-        "projeto_id": "p-1", "valor_total": 1, "data_inicio": "2026-01-01", "data_fim": "2026-12-31",
-        "categorias_despesa": ["x"]}).status_code == 403
+        "projeto_id": "p-1", "valor_total": 1, "data_inicio": "2026-01-01", "data_fim": "2026-12-31"}).status_code == 403
     assert client.get("/dashboard/projetos", headers=finge).status_code == 403
 
 

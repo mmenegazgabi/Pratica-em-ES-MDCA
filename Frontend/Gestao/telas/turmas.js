@@ -1,5 +1,6 @@
-// Turmas e matrículas ligadas à API da T-52 (T-53 · US-04): lista por programa, cadastro
-// e edição da turma, matrículas, lista de espera em ordem e desligamento.
+// Turmas e matrículas ligadas à API da T-52 (T-53 · US-04): lista de turmas do programa,
+// cadastro e edição, e a tela de uma turma com participantes e fila de espera em colunas
+// separadas, matrícula e desligamento.
 //
 // Regras que aparecem na tela (a API confere de novo):
 // - turma lotada: a inscrição entra na lista de espera, mostrada em ordem; quando abre
@@ -14,6 +15,7 @@ import * as api from "../base/api.js";
 import { ErroApi } from "../base/api.js";
 import { carregarNaTela } from "../base/estados.js";
 import { el } from "../base/dom.js";
+import { acoes } from "../../Shared/visual.js";
 import { abrirFormulario, campo, hojeIso, selecao } from "../base/formulario.js";
 
 const API_PADRAO = {
@@ -90,51 +92,48 @@ export function textoDoConflito(pessoa, conflitos) {
 
 // --- Lista ---------------------------------------------------------------------------
 
+const irPadrao = (caminho) => {
+  location.hash = `#${caminho}`;
+};
+
+/** "seg e qua, 14:00–16:00" (a mesma frase de `horario`, com vírgula antes da hora). */
+const diasEHora = (t) => horario(t).replace(" · ", ", ");
+
+/** "18 de 20 vagas" ou "Lotada · N na espera". */
+export function textoDasVagas(t) {
+  if (t.vagas_livres > 0) return `${t.ativas} de ${t.capacidade} vagas`;
+  return t.em_espera ? `Lotada · ${t.em_espera} na espera` : "Lotada";
+}
+
 function linhaDaTurma(programaId, t) {
   return el(
-    "tr",
-    {},
-    el("td", {}, el("a", { class: "activity-title", href: rotaDaTurma(programaId, t.id) }, t.nome), el("small", {}, horario(t))),
-    el("td", {}, t.espaco),
-    el("td", {}, t.responsavel),
-    el("td", {}, `${t.ativas} de ${t.capacidade}`, el("small", {}, t.vagas_livres ? `${t.vagas_livres} vaga(s) livre(s)` : "Turma lotada")),
-    el("td", {}, t.em_espera ? badge(`${t.em_espera} na espera`, "amber") : badge("Sem espera", "gray")),
+    "li",
+    { class: "turma-linha" },
+    el(
+      "div",
+      {},
+      el("a", { class: "activity-title", href: rotaDaTurma(programaId, t.id) }, t.nome),
+      el("small", {}, `${diasEHora(t)} · ${t.responsavel}`),
+    ),
+    el("span", { class: t.vagas_livres > 0 ? "turma-vagas" : "turma-vagas turma-vagas--lotada" }, textoDasVagas(t)),
   );
 }
 
-/** Turmas do programa escolhido; o filtro de programa decide qual lista carregar. */
-/** Lista de turmas por programa. Com ``programaFixo`` (aba Turmas dentro do programa), o seletor fica escondido. */
-export function mostrarTurmas(container, { programaInicial = "", programaFixo = false, podeGerenciar = false, ...substitutos } = {}) {
+/** Turmas de um programa (a lista só existe dentro do programa). */
+export function mostrarTurmas(container, { programaInicial = "", podeGerenciar = false, ir = irPadrao, ...substitutos } = {}) {
   const chamadas = { ...API_PADRAO, ...substitutos };
-  const lista = el("div", {});
-  const programa = el("select", { name: "programa", class: "filter-control", "aria-label": "Programa" });
-  const novo = el("a", { class: "btn primary", hidden: true }, "+ Criar turma");
-
-  function carregar() {
-    const id = programa.value;
-    novo.hidden = !podeGerenciar || !id;
-    novo.setAttribute("href", `#/turmas/${encodeURIComponent(id)}/nova`);
-    if (!id) return lista.replaceChildren(cartao("Turmas", "", vazio("Nenhum programa", "Cadastre um programa para organizar as turmas.")));
-    return carregarNaTela(lista, () => chamadas.listarTurmas(id), (turmas) =>
-      cartao(
-        "Turmas",
-        "Vagas, horários, local e responsável",
-        turmas.length
-          ? tabela(["Turma", "Local", "Responsável", "Matrículas", "Lista de espera"], turmas.map((t) => linhaDaTurma(id, t)))
-          : vazio("Nenhuma turma neste programa", podeGerenciar ? "Crie a primeira turma." : "As turmas do programa aparecem aqui."),
-      ),
-    );
-  }
-
-  programa.addEventListener("change", carregar);
-  return carregarNaTela(container, () => chamadas.listarProgramas(), (programas) => {
-    programa.replaceChildren(...programas.map((p) => el("option", { value: p.id }, p.nome)));
-    programa.value = programas.some((p) => p.id === programaInicial) ? programaInicial : programas[0]?.id || "";
-    queueMicrotask(carregar);
-    const filtros = el("div", { class: "filters" }, programa);
-    filtros.hidden = programaFixo && programa.value === programaInicial;
-    return el("div", { class: "stack" }, el("div", { class: "toolbar" }, filtros, novo), lista);
-  });
+  const id = programaInicial;
+  const nova = podeGerenciar && id ? acoes({ principal: { rotulo: "Nova turma", aoClicar: () => ir(`/turmas/${encodeURIComponent(id)}/nova`) } }) : null;
+  return carregarNaTela(container, () => chamadas.listarTurmas(id), (turmas) =>
+    el(
+      "div",
+      { class: "stack" },
+      nova ? el("div", { class: "acoes-direita actions" }, nova) : null,
+      turmas.length
+        ? el("section", { class: "card" }, el("ul", { class: "turma-lista" }, turmas.map((t) => linhaDaTurma(id, t))))
+        : vazio("Nenhuma turma neste programa", podeGerenciar ? "Crie a primeira turma." : "As turmas do programa aparecem aqui."),
+    ),
+  );
 }
 
 // --- Cadastro e edição ---------------------------------------------------------------
@@ -264,60 +263,15 @@ export function mostrarCadastroDeTurma(container, programaId, { turmaId = "", ir
 
 // --- Detalhe da turma ----------------------------------------------------------------
 
-const ABAS = [
-  ["participantes", "Participantes", ""],
-  ["espera", "Lista de espera", "/espera"],
-  ["historico", "Desligamentos", "/historico"],
-];
-
-function abas(programaId, turmaId, ativa, detalhe) {
-  const contagem = { participantes: detalhe.matriculas.length, espera: detalhe.lista_de_espera.length, historico: detalhe.desligadas.length };
-  return el(
-    "nav",
-    { class: "tabs", "aria-label": "Seções da turma" },
-    ABAS.map(([chave, nome, sufixo]) =>
-      el(
-        "a",
-        { class: chave === ativa ? "tab active" : "tab", href: rotaDaTurma(programaId, turmaId, sufixo), "aria-current": chave === ativa ? "page" : null },
-        `${nome} (${contagem[chave]})`,
-      ),
-    ),
-  );
-}
-
-function resumo(t) {
-  return el(
-    "section",
-    { class: "turma-resumo resumo-linha" },
-    el(
-      "div",
-      {},
-      el("h2", {}, t.nome),
-      el("p", { class: "muted" }, `${horario(t)} · ${t.espaco} · responsável ${t.responsavel}`),
-      el(
-        "div",
-        { class: "badges" },
-        badge(`${t.ativas} de ${t.capacidade} vagas ocupadas`, t.vagas_livres ? "green" : "amber"),
-        " ",
-        t.vagas_livres ? badge(`${t.vagas_livres} vaga(s) livre(s)`, "gray") : badge("Turma lotada", "amber"),
-        " ",
-        t.em_espera ? badge(`${t.em_espera} na lista de espera`, "amber") : null,
-      ),
-    ),
-  );
-}
-
-/** Detalhe da turma com as abas Participantes, Lista de espera e Desligamentos. */
+/** Uma turma: cabeçalho, participantes e fila de espera lado a lado, e os desligados sob demanda. */
 export function mostrarTurma(
   container,
   programaId,
   turmaId,
-  { aba = "participantes", podeGerenciar = false, avisar = () => {}, avisoInicial = null, hoje = hojeIso(), ...substitutos } = {},
+  { podeGerenciar = false, avisar = () => {}, ir = irPadrao, avisoInicial = null, hoje = hojeIso(), ...substitutos } = {},
 ) {
   const chamadas = { ...API_PADRAO, ...substitutos };
-  const ativa = ABAS.some(([chave]) => chave === aba) ? aba : "participantes";
-  const recarregar = (avisoNovo = null, abaNova = ativa) =>
-    mostrarTurma(container, programaId, turmaId, { aba: abaNova, podeGerenciar, avisar, avisoInicial: avisoNovo, hoje, ...substitutos });
+  const recarregar = (avisoNovo = null) => mostrarTurma(container, programaId, turmaId, { podeGerenciar, avisar, ir, avisoInicial: avisoNovo, hoje, ...substitutos });
 
   function concluirInscricao(inscricao) {
     const m = inscricao.matricula;
@@ -326,12 +280,11 @@ export function mostrarTurma(
         ? `Turma lotada: ${m.pessoa} entrou na lista de espera (posição ${m.posicao_espera}).`
         : `${m.pessoa} matriculada(o) na turma.`;
     avisar(texto);
-    const conflito = inscricao.conflitos.length ? textoDoConflito(m.pessoa, inscricao.conflitos) : null;
-    return recarregar(conflito, m.situacao === "espera" ? "espera" : "participantes");
+    return recarregar(inscricao.conflitos.length ? textoDoConflito(m.pessoa, inscricao.conflitos) : null);
   }
 
-  async function inscrever(botao, detalhe) {
-    botao.disabled = true;
+  async function inscrever(detalhe, gatilho) {
+    if (gatilho) gatilho.disabled = true;
     let pessoas;
     try {
       pessoas = await chamadas.listarPessoas({ programaId });
@@ -339,7 +292,7 @@ export function mostrarTurma(
       avisar(motivoDoErro(e));
       return;
     } finally {
-      botao.disabled = false;
+      if (gatilho) gatilho.disabled = false;
     }
     const emAberto = new Set([...detalhe.matriculas, ...detalhe.lista_de_espera].map((m) => m.pessoa_id));
     const disponiveis = pessoas.filter((p) => !emAberto.has(p.id));
@@ -381,15 +334,14 @@ export function mostrarTurma(
     });
   }
 
-  async function chamarProximo(botao) {
-    botao.disabled = true;
+  async function chamarProximo(botaoChamar) {
+    botaoChamar.disabled = true;
     try {
       const inscricao = await chamadas.chamarListaDeEspera(programaId, turmaId);
       avisar(`${inscricao.matricula.pessoa} saiu da lista de espera e entrou na turma.`);
-      const conflito = inscricao.conflitos.length ? textoDoConflito(inscricao.matricula.pessoa, inscricao.conflitos) : null;
-      return recarregar(conflito, "participantes");
+      return recarregar(inscricao.conflitos.length ? textoDoConflito(inscricao.matricula.pessoa, inscricao.conflitos) : null);
     } catch (e) {
-      botao.disabled = false;
+      botaoChamar.disabled = false;
       avisar(motivoDoErro(e));
     }
   }
@@ -398,69 +350,116 @@ export function mostrarTurma(
     podeGerenciar ? el("button", { type: "button", class: "btn small", onclick: (ev) => acao(ev.currentTarget), ...extra }, texto) : null;
 
   function participantes(d) {
-    if (!d.matriculas.length) return vazio("Nenhuma matrícula ativa", "Inscreva as pessoas do programa nesta turma.");
-    return tabela(
-      ["Pessoa", "Entrada", "Horário", ""],
-      d.matriculas.map((m) =>
-        el(
-          "tr",
-          {},
-          el("td", {}, el("strong", {}, m.pessoa)),
-          el("td", {}, dataBr(m.data_entrada)),
-          el("td", {}, m.conflitos.length ? badge(`Conflito com ${m.conflitos.map((c) => c.turma).join(", ")}`, "amber") : badge("Sem conflito", "gray")),
-          el("td", {}, botao("Desligar", () => desligar(m))),
-        ),
+    const t = d.turma;
+    const vagas = `${t.ativas} de ${t.capacidade} vagas${t.vagas_livres > 0 ? "" : " · turma lotada"}`;
+    return el(
+      "section",
+      { class: "card turma-participantes" },
+      el("div", { class: "card-head" }, el("div", {}, el("h2", {}, "Participantes"), el("small", {}, vagas))),
+      el(
+        "div",
+        { class: "card-body" },
+        d.matriculas.length
+          ? el(
+              "ul",
+              { class: "turma-pessoas" },
+              d.matriculas.map((m) =>
+                el(
+                  "li",
+                  {},
+                  el(
+                    "div",
+                    {},
+                    el("strong", {}, m.pessoa),
+                    el("small", {}, `Entrou em ${dataBr(m.data_entrada)}`),
+                    m.conflitos.length ? badge(`Conflito com ${m.conflitos.map((c) => c.turma).join(", ")}`, "amber") : null,
+                  ),
+                  botao("Desligar", () => desligar(m)),
+                ),
+              ),
+            )
+          : vazio("Nenhuma matrícula ativa", "Inscreva as pessoas do programa nesta turma."),
       ),
     );
   }
 
-  function espera(d) {
-    if (!d.lista_de_espera.length) return vazio("Ninguém na lista de espera", "Quando a turma lotar, as próximas inscrições entram aqui, em ordem.");
-    return tabela(
-      ["Posição", "Pessoa", "Inscrição", ""],
-      d.lista_de_espera.map((m) =>
-        el(
-          "tr",
-          {},
-          el("td", {}, el("strong", {}, `${m.posicao_espera}º`)),
-          el("td", {}, m.pessoa),
-          el("td", {}, dataBr(m.inscrito_em)),
-          el("td", {}, botao("Tirar da fila", () => desligar(m))),
+  function fila(d) {
+    if (!d.lista_de_espera.length) return null;
+    const n = d.lista_de_espera.length;
+    const primeiro = d.lista_de_espera[0];
+    const chamar = d.turma.vagas_livres > 0 ? botao(`Chamar ${primeiro.pessoa.split(" ")[0]}`, chamarProximo, { class: "btn btn--sec small" }) : null;
+    return el(
+      "section",
+      { class: "fila-de-espera" },
+      el("h2", {}, "Fila de espera"),
+      el("p", { class: "muted" }, `${n} ${n === 1 ? "pessoa aguardando vaga" : "pessoas aguardando vaga"}, em ordem de inscrição`),
+      el(
+        "ol",
+        { class: "fila-lista" },
+        d.lista_de_espera.map((m) =>
+          el("li", {}, el("span", { class: "posicao" }, String(m.posicao_espera)), el("span", { class: "fila-nome" }, m.pessoa), botao("Tirar da fila", () => desligar(m))),
         ),
       ),
+      chamar,
     );
   }
 
-  function historico(d) {
-    if (!d.desligadas.length) return vazio("Nenhum desligamento", "Desligamentos registrados aparecem aqui, com data e motivo.");
-    return tabela(
-      ["Pessoa", "Entrada", "Saída", "Motivo"],
-      d.desligadas.map((m) => el("tr", {}, el("td", {}, m.pessoa), el("td", {}, dataBr(m.data_entrada)), el("td", {}, dataBr(m.data_saida)), el("td", {}, m.motivo_saida))),
+  function desligados(d) {
+    return el(
+      "section",
+      { class: "card" },
+      el("div", { class: "card-head" }, el("h2", {}, "Desligados")),
+      el(
+        "div",
+        { class: "card-body" },
+        tabela(
+          ["Pessoa", "Entrada", "Saída", "Motivo"],
+          d.desligadas.map((m) => el("tr", {}, el("td", {}, m.pessoa), el("td", {}, dataBr(m.data_entrada)), el("td", {}, dataBr(m.data_saida)), el("td", {}, m.motivo_saida))),
+        ),
+      ),
     );
   }
 
   function conteudo(d) {
     const t = d.turma;
-    const acoes = podeGerenciar
+    const principal = { rotulo: "Inscrever pessoa", aoClicar: (ev) => inscrever(d, ev?.currentTarget) };
+    const editar = { rotulo: "Editar turma", aoClicar: () => ir(`/turmas/${encodeURIComponent(programaId)}/${encodeURIComponent(turmaId)}/editar`) };
+    const cabecalho = el(
+      "section",
+      { class: "turma-resumo resumo-linha" },
+      el(
+        "div",
+        {},
+        el("h2", {}, t.nome),
+        el("p", { class: "muted" }, `${diasEHora(t)} · ${t.espaco} · ${t.responsavel}`),
+      ),
+      podeGerenciar ? acoes({ principal, secundarias: [editar] }) : null,
+    );
+    const lugarDosDesligados = el("div", {});
+    const ver = d.desligadas.length
       ? el(
-          "div",
-          { class: "actions" },
-          botao("Inscrever pessoa", (b) => inscrever(b, d)),
-          ativa === "espera" && d.lista_de_espera.length
-            ? botao("Chamar próximo da fila", chamarProximo, { disabled: t.vagas_livres <= 0, title: t.vagas_livres <= 0 ? "A turma está lotada" : null })
-            : null,
-          el("a", { class: "btn small", href: rotaDaTurma(programaId, turmaId, "/editar") }, "Editar turma"),
+          "button",
+          {
+            type: "button",
+            class: "link-acao",
+            "aria-expanded": "false",
+            onclick: (ev) => {
+              const aberto = lugarDosDesligados.childElementCount > 0;
+              lugarDosDesligados.replaceChildren(...(aberto ? [] : [desligados(d)]));
+              ev.currentTarget.setAttribute("aria-expanded", String(!aberto));
+            },
+          },
+          `Ver desligados (${d.desligadas.length})`,
         )
       : null;
-    const corpo = { participantes, espera, historico }[ativa](d);
-    const titulos = { participantes: "Participantes", espera: "Lista de espera (em ordem de inscrição)", historico: "Desligamentos" };
     return el(
       "div",
       { class: "stack" },
       avisoInicial ? aviso(avisoInicial, "amber") : null,
-      resumo(t),
-      abas(programaId, turmaId, ativa, d),
-      cartao(titulos[ativa], "", corpo, acoes),
+      cabecalho,
+      el("div", { class: "turma-colunas" }, participantes(d), fila(d)),
+      ver,
+      lugarDosDesligados,
     );
   }
 

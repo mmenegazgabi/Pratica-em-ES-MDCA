@@ -175,6 +175,7 @@ async def _receber_comprovante(
 
 
 def _validar_dados_da_despesa(
+    repositorio,
     orcamento: Orcamento,
     valor: float,
     descricao: str,
@@ -185,8 +186,14 @@ def _validar_dados_da_despesa(
     descricao = descricao.strip()
     if not descricao:
         raise HTTPException(status_code=400, detail="Descrição obrigatória.")
+    categorias = repositorio.listar_categorias()
+    if categoria not in categorias:
+        raise HTTPException(
+            status_code=400,
+            detail="Categoria inválida. Categorias válidas: " + ", ".join(categorias),
+        )
     try:
-        orcamento.validar_lancamento(valor, categoria, data_despesa)
+        orcamento.validar_lancamento(valor, data_despesa)
     except LancamentoInvalido as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
     return descricao
@@ -287,7 +294,7 @@ async def criar_lancamento(
     orcamento = _buscar_orcamento(repositorio, orcamento_id)
     exigir_programa(identidade, orcamento.projeto_id)
     descricao = _validar_dados_da_despesa(
-        orcamento, valor, descricao, categoria, data_despesa
+        repositorio, orcamento, valor, descricao, categoria, data_despesa
     )
 
     # 4. Tipo e tamanho do arquivo, e salva
@@ -298,7 +305,7 @@ async def criar_lancamento(
     # 5. Relê com trava e confere de novo: a coordenação pode ter mudado as categorias
     # ou a vigência enquanto o arquivo subia. Aí registra como pendente.
     orcamento = _buscar_orcamento(repositorio, orcamento_id, para_alterar=True)
-    _validar_dados_da_despesa(orcamento, valor, descricao, categoria, data_despesa)
+    _validar_dados_da_despesa(repositorio, orcamento, valor, descricao, categoria, data_despesa)
     criado = _criar_lancamento(
         repositorio, orcamento, valor, descricao, categoria, data_despesa,
         chave, content_type, nome_original, tamanho, autor_id,
@@ -543,11 +550,49 @@ def obter_lancamento(
     é educador vê apenas os próprios lançamentos (o de outra pessoa responde como
     inexistente).
     """
+    orcamento, lancamento = _lancamento_visivel(repositorio, lancamento_id, identidade)
+    return _detalhe(orcamento, lancamento)
+
+
+def _lancamento_visivel(repositorio, lancamento_id: str, identidade: AcessoFinanceiro):
+    """O lançamento que quem pergunta pode ver; o de outra pessoa (para quem só é
+    educador) responde como inexistente. Vale para a consulta e para o histórico."""
     orcamento = _buscar_orcamento_do_lancamento(repositorio, lancamento_id)
     lancamento = next(l for l in orcamento.lancamentos if l.id == lancamento_id)
     if identidade.programas is not None and lancamento.autor_id != identidade.usuario_id:
         raise HTTPException(status_code=404, detail="Lançamento não encontrado")
-    return _detalhe(orcamento, lancamento)
+    return orcamento, lancamento
+
+
+class EventoDoLancamento(BaseModel):
+    quando: datetime
+    quem: Optional[str]
+    acao: str
+    descricao: Optional[str]
+
+
+@router.get("/{lancamento_id}/historico", response_model=List[EventoDoLancamento])
+def historico_do_lancamento(
+    lancamento_id: str,
+    repositorio=Depends(obter_repositorio),
+    identidade: AcessoFinanceiro = Depends(exigir_acesso_financeiro),
+) -> List[EventoDoLancamento]:
+    """Quem fez o quê e quando com esta despesa, do mais antigo para o mais novo.
+
+    Só os registros deste lançamento (não a trilha toda, que segue restrita), com o
+    mesmo acesso da consulta do lançamento.
+    """
+    _lancamento_visivel(repositorio, lancamento_id, identidade)
+    linhas, _ = repositorio.listar_auditoria(alvo=("lancamento", lancamento_id), pagina=1, tamanho=200)
+    return [
+        EventoDoLancamento(
+            quando=linha["ocorrido_em"],
+            quem=linha.get("usuario_nome") or linha["usuario_id"],
+            acao=linha["acao"],
+            descricao=linha.get("descricao"),
+        )
+        for linha in reversed(linhas)
+    ]
 
 
 def _detalhe(orcamento: Orcamento, lancamento: Lancamento) -> LancamentoDetalhe:
@@ -595,7 +640,7 @@ async def reenviar_lancamento(
                 status_code=409, detail="Só despesas rejeitadas podem ser reenviadas"
             )
         return _validar_dados_da_despesa(
-            orcamento, valor, descricao, categoria, data_despesa
+            repositorio, orcamento, valor, descricao, categoria, data_despesa
         )
 
     # Valida tudo antes de salvar a foto nova, para não deixar arquivo órfão; sem

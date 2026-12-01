@@ -1,23 +1,34 @@
 // Rotas do computador: o hash da página vira {tela, parametros}.
-import { itensDeMenu } from "./sessao.js";
+import { telasDoPapel } from "./sessao.js";
 
-/** "#/lancamentos?status=aprovado" → {tela: "lancamentos", parametros: {status: "aprovado"}}. */
+// Dos endereços antigos de Lançamentos e Conciliação, o que ainda vale em Despesas.
+const VALEM_EM_DESPESAS = ["status", "abrir"];
+
+/**
+ * "#/despesas?status=aprovado" → {tela: "despesas", parametros: {status: "aprovado"}}.
+ * Endereço antigo que mudou traz `endereco`, o novo hash para pôr no lugar.
+ */
 export function lerRota(hash) {
   const [caminho, consulta = ""] = String(hash || "").replace(/^#\/?/, "").split("?");
-  const [nome = "", id = ""] = caminho.split("/").filter(Boolean);
+  const [nome = ""] = caminho.split("/").filter(Boolean);
   const parametros = Object.fromEntries(new URLSearchParams(consulta));
-  if (nome === "lancamentos") return { tela: "lancamentos", parametros };
+  if (nome === "despesas") return { tela: "despesas", parametros };
+  // Lançamentos e Conciliação viraram Despesas (uma tela só).
+  if (nome === "lancamentos" || nome === "conciliacao") {
+    const novos = nome === "lancamentos" ? Object.fromEntries(VALEM_EM_DESPESAS.filter((c) => parametros[c]).map((c) => [c, parametros[c]])) : {};
+    const texto = new URLSearchParams(novos).toString();
+    return { tela: "despesas", parametros: novos, endereco: texto ? `#/despesas?${texto}` : "#/despesas" };
+  }
   if (nome === "papel") return { tela: "papel", parametros: {} };
-  if (nome === "projetos" && id) return { tela: "projeto", parametros: { id: decodeURIComponent(id) } };
-  if (nome === "projetos") return { tela: "projetos", parametros };
-  if (["painel", "conciliacao", "relatorios", "auditoria"].includes(nome)) return { tela: nome, parametros };
-  // "auditoria" continua sendo lida para levar links antigos à tela única, na Gestão.
+  // Projetos, Projeto e Painel viraram a tela de Programas, na Gestão (o app leva para lá).
+  if (nome === "projetos" || nome === "painel") return { tela: "programas", parametros: {} };
+  // Relatórios e Auditoria ficam na Gestão: são lidas só para levar os links antigos para lá.
+  if (nome === "relatorios" || nome === "auditoria") return { tela: nome, parametros: {} };
   return { tela: "inicio", parametros: {} };
 }
 
-/** A tela está no menu do papel? O detalhe do projeto segue "projetos"; "papel" (Entrar como) é sempre livre. */
+/** O papel abre esta tela no Financeiro? "papel" (Entrar como) é sempre livre. */
 export function rotaPermitida(tela, papel) {
   if (tela === "papel") return true;
-  const item = tela === "projeto" ? "projetos" : tela;
-  return itensDeMenu(papel).some((i) => i.id === item);
+  return telasDoPapel(papel).includes(tela);
 }

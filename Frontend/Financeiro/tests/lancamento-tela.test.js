@@ -25,8 +25,10 @@ const HTML = await readFile(new URL("../lancamento/index.html", import.meta.url)
 const API = "https://pratica-em-es-mdca-547285598829.southamerica-east1.run.app";
 const SESSAO_EDUCADOR = { papeis: ["educador"], nome: "Marcos Vieira", id: "u-marcos", token: "token-de-teste" };
 
-function orcamento(id, projeto_nome, categorias = ["Materiais", "Alimentação", "Transporte"]) {
-  return { id, projeto_id: `p-${id}`, projeto_nome, data_inicio: "2026-01-01", data_fim: "2026-12-31", categorias_despesa: categorias };
+const CATEGORIAS = ["Materiais", "Alimentação", "Transporte"];
+
+function orcamento(id, projeto_nome, extra = {}) {
+  return { id, projeto_id: `p-${id}`, projeto_nome, data_inicio: "2026-01-01", data_fim: "2026-12-31", valor_total: 10000, saldo: 7500, percentual_consumido: 25, ...extra };
 }
 
 function dadosIniciais() {
@@ -40,6 +42,7 @@ function dadosIniciais() {
     rascunhos: [
       { id: "r1", criado_em: "2026-10-20T13:42:00Z", comprovante_url: "/comprovantes/2026/10/r1.jpg", nome_original: "r1.jpg", content_type: "image/jpeg", tamanho: 10 },
     ],
+    categorias: CATEGORIAS,
     notificacoes: [
       { id: "n1", lancamento_id: "l2", tipo: "lancamento_rejeitado", mensagem: "Lançamento de R$ 64,00 foi rejeitado. Motivo: A nota está cortada.", motivo: "A nota está cortada.", lida: false, criada_em: "2026-10-25T12:00:00Z" },
     ],
@@ -94,6 +97,7 @@ async function abrirTela({ sessao = SESSAO_EDUCADOR, hash = "", dados = dadosIni
     const sobreposta = await responder?.(metodo, caminho);
     if (sobreposta) return json(sobreposta.corpo, sobreposta.status);
 
+    if (metodo === "GET" && caminho === "/categorias") return json(dados.categorias);
     if (metodo === "GET" && caminho === "/orcamentos") return json(dados.orcamentos);
     if (metodo === "GET" && caminho === "/lancamentos") return json(dados.lancamentos);
     if (metodo === "GET" && caminho === "/rascunhos") return json(dados.rascunhos);
@@ -198,7 +202,7 @@ async function enviarFormulario(tela, id) {
 describe("sessão da plataforma", { skip: SEM_JSDOM }, () => {
   test("com sessão de educador: requisições levam o token da sessão e o papel educador", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     const [chamada] = tela.de("GET", "/lancamentos");
     assert.equal(chamada.headers.Authorization, "Bearer token-de-teste");
     assert.equal(chamada.headers["X-Papel-Usuario"], "educador");
@@ -208,7 +212,7 @@ describe("sessão da plataforma", { skip: SEM_JSDOM }, () => {
 
   test("educador com outro papel salvo usa educador sem trocar o papel do computador", async () => {
     const tela = await abrirTela({ sessao: { papeis: ["coordenacao", "educador"], papel: "coordenacao", nome: "Marcos Vieira" } });
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     assert.equal(tela.window.localStorage.getItem("mdca.financeiro.papel"), "coordenacao");
     assert.equal(tela.de("GET", "/lancamentos")[0].headers["X-Papel-Usuario"], "educador");
   });
@@ -239,31 +243,72 @@ describe("sessão da plataforma", { skip: SEM_JSDOM }, () => {
 // --- Minhas despesas ---------------------------------------------------------
 
 describe("Minhas despesas", { skip: SEM_JSDOM }, () => {
-  test("ajuste no topo, depois a completar, depois enviadas (mais recentes primeiro)", async () => {
+  test("test_lista_unica_sem_secoes", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
-
-    const secoes = [...tela.window.document.querySelectorAll("section")].map((s) => s.id);
-    assert.deepEqual(secoes, ["secao-ajuste", "secao-completar", "secao-enviadas"]);
-    assert.match(tela.$("secao-ajuste").textContent, /Precisa de ajuste \(1\)/);
-    assert.match(tela.$("secao-ajuste").textContent, /Alimentação.*Esporte · 23\/10.*R\$\s?64,00.*Rejeitada/);
-    assert.match(tela.$("secao-completar").textContent, /A completar \(1\)/);
-    const enviadas = [...tela.$("secao-enviadas").querySelectorAll(".item")].map((a) => a.textContent);
-    assert.match(enviadas[0], /Transporte.*Leitura · 24\/10.*Em análise/);
-    assert.match(enviadas[1], /Materiais.*Leitura · 22\/10.*Aprovada/);
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
+    assert.equal(tela.$("secao-ajuste"), null);
+    assert.equal(tela.$("secao-completar"), null);
+    assert.equal(tela.$("secao-enviadas"), null);
+    assert.equal(tela.window.document.querySelectorAll("section").length, 0);
+    assert.equal(tela.window.document.querySelector("h1").textContent, "Minhas despesas");
     assert.equal(tela.$("abas").hidden, false);
     assert.equal(tela.window.document.querySelector('[data-aba="despesas"]').getAttribute("aria-current"), "page");
+    assert.match(tela.texto(), /Escolher da galeria ou arquivo/);
   });
 
-  test("'Ver todas' só aparece com mais de 5 enviadas e mostra todas", async () => {
+  test("test_ajuste_primeiro e test_situacao_escrita_em_cada_item", async () => {
+    const tela = await abrirTela();
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
+    const itens = [...tela.$("lista-despesas").querySelectorAll(".item")].map((a) => a.textContent);
+    assert.equal(itens.length, 4);
+    assert.match(itens[0], /Alimentação.*Esporte · 23\/10.*R\$\s?64,00.*Precisa de ajuste/);
+    assert.match(itens[1], /A completar/);
+    assert.match(itens[2], /Transporte.*Leitura · 24\/10.*Em análise/);
+    assert.match(itens[3], /Materiais.*Leitura · 22\/10.*Aprovada/);
+    // O motivo só aparece ao abrir a despesa.
+    assert.doesNotMatch(tela.texto(), /A nota está cortada/);
+  });
+
+  test("test_restam_do_programa_aparece", async () => {
+    const tela = await abrirTela();
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
+    assert.match(tela.texto(), /Restam R\$\s?7\.500,00 de R\$\s?10\.000,00/);
+  });
+
+  test("sem orçamento vigente, a linha diz isso", async () => {
+    const dados = dadosIniciais();
+    dados.orcamentos = [orcamento("orc-leitura", "Leitura", { data_inicio: "2020-01-01", data_fim: "2020-12-31" })];
+    const tela = await abrirTela({ dados });
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
+    assert.match(tela.texto(), /Sem orçamento vigente/);
+  });
+
+  test("sem nenhum orçamento, a linha diz 'Sem orçamento vigente'", async () => {
+    const dados = dadosIniciais();
+    dados.orcamentos = [];
+    const tela = await abrirTela({ dados });
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
+    assert.match(tela.texto(), /Sem orçamento vigente/);
+  });
+
+  test("o detalhe da despesa abre mesmo se /categorias falhar", async () => {
+    const tela = await abrirTela({
+      hash: "#/despesa/l2",
+      responder: (metodo, caminho) => (caminho === "/categorias" ? { status: 500, corpo: { detail: "erro" } } : null),
+    });
+    await esperar(() => tela.$("motivo-rejeicao"), "motivo");
+    assert.equal(tela.de("GET", "/categorias").length, 0);
+  });
+
+  test("'Ver todas' só aparece com mais de 5 aprovadas e mostra todas", async () => {
     const dados = dadosIniciais();
     dados.lancamentos = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ ...dados.lancamentos[0], id: `x${n}`, criado_em: `2026-10-0${n}T10:00:00Z` }));
     const tela = await abrirTela({ dados });
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
-    assert.equal(tela.$("secao-enviadas").querySelectorAll(".item").length, 5);
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
+    assert.equal(tela.$("lista-despesas").querySelectorAll(".item").length, 6); // 1 rascunho + 5 aprovadas
 
     botaoComTexto(tela, "Ver todas").click();
-    await esperar(() => tela.$("secao-enviadas")?.querySelectorAll(".item").length === 7, "todas as enviadas");
+    await esperar(() => tela.$("lista-despesas")?.querySelectorAll(".item").length === 8, "todas as despesas");
     assert.equal(botaoComTexto(tela, "Ver todas"), undefined);
   });
 });
@@ -273,7 +318,7 @@ describe("Minhas despesas", { skip: SEM_JSDOM }, () => {
 describe("fotografar e completar", { skip: SEM_JSDOM }, () => {
   test("a foto vira rascunho e o aviso oferece 'Completar agora'", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     assert.equal(tela.$("campo-camera").getAttribute("capture"), "environment");
     assert.equal(tela.$("campo-camera").getAttribute("accept"), "image/*");
 
@@ -288,12 +333,12 @@ describe("fotografar e completar", { skip: SEM_JSDOM }, () => {
     const acao = tela.$("aviso-flutuante").querySelector("a");
     assert.equal(acao.textContent, "Completar agora");
     assert.equal(acao.getAttribute("href"), "#/completar/r-novo");
-    await esperar(() => /A completar \(2\)/.test(tela.$("secao-completar")?.textContent || ""), "lista atualizada");
+    await esperar(() => (tela.$("lista-despesas")?.textContent.match(/A completar/g) || []).length === 2, "lista atualizada");
   });
 
   test("arquivo que não é foto nem PDF não é enviado", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     const doc = new File([new Uint8Array(10)], "nota.docx", { type: "application/msword" });
     Object.defineProperty(tela.$("campo-galeria"), "files", { value: [doc], configurable: true });
     tela.$("campo-galeria").dispatchEvent(new tela.window.Event("change"));
@@ -423,7 +468,7 @@ describe("despesa rejeitada", { skip: SEM_JSDOM }, () => {
 describe("câmera e arquivo do comprovante", { skip: SEM_JSDOM }, () => {
   test("no celular, 'Fotografar comprovante' abre a câmera do aparelho (só imagem)", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     simularAparelho(tela, { toque: true });
     const camera = contarCliques(tela.$("campo-camera"));
     const galeria = contarCliques(tela.$("campo-galeria"));
@@ -438,7 +483,7 @@ describe("câmera e arquivo do comprovante", { skip: SEM_JSDOM }, () => {
 
   test("'Escolher da galeria ou arquivo' aceita imagem e PDF, sem câmera", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     const galeria = contarCliques(tela.$("campo-galeria"));
     botaoComTexto(tela, "Escolher da galeria ou arquivo").click();
     assert.equal(galeria.cliques, 1);
@@ -454,7 +499,7 @@ describe("câmera e arquivo do comprovante", { skip: SEM_JSDOM }, () => {
 
   test("no computador, a webcam abre na página com prévia; 'Usar foto' salva em 'A completar'", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     simularAparelho(tela, { toque: false });
     const { trilha, pedidos } = simularWebcam(tela);
     const camera = contarCliques(tela.$("campo-camera"));
@@ -484,7 +529,7 @@ describe("câmera e arquivo do comprovante", { skip: SEM_JSDOM }, () => {
 
   test("'Tirar outra' volta para a imagem da câmera e 'Cancelar' fecha sem enviar", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     simularAparelho(tela, { toque: false });
     const { trilha } = simularWebcam(tela);
 
@@ -505,7 +550,7 @@ describe("câmera e arquivo do comprovante", { skip: SEM_JSDOM }, () => {
 
   test("sem permissão para a câmera: aviso e 'Escolher arquivo' abre o seletor", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     simularAparelho(tela, { toque: false });
     simularWebcam(tela, { erro: "NotAllowedError" });
     const galeria = contarCliques(tela.$("campo-galeria"));
@@ -522,7 +567,7 @@ describe("câmera e arquivo do comprovante", { skip: SEM_JSDOM }, () => {
 
   test("computador sem câmera: avisa que não há câmera", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     simularAparelho(tela, { toque: false });
     simularWebcam(tela, { erro: "NotFoundError" });
     tela.$("botao-fotografar").click();
@@ -533,7 +578,7 @@ describe("câmera e arquivo do comprovante", { skip: SEM_JSDOM }, () => {
 
   test("navegador sem acesso à webcam: aviso e seletor de arquivo direto", async () => {
     const tela = await abrirTela();
-    await esperar(() => tela.$("secao-enviadas"), "Minhas despesas");
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
     simularAparelho(tela, { toque: false });
     simularWebcam(tela, { semWebcam: true });
     const galeria = contarCliques(tela.$("campo-galeria"));

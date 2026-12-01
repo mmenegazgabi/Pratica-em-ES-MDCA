@@ -6,7 +6,7 @@
 // Rede primeiro: com conexão, sempre a versão publicada mais recente (e o cache é
 // atualizado); sem conexão, a última versão guardada.
 
-const VERSAO = "mdca-gestao-v2";
+const VERSAO = "mdca-gestao-v8";
 
 // O teste tests/pwa.test.js confere que todo arquivo .js do app está nesta lista.
 // (Script clássico, sem import/export: nem todo navegador aceita service worker módulo.)
@@ -15,8 +15,15 @@ const ARQUIVOS = [
   "../Financeiro/base/tokens.css",
   "../Financeiro/base/componentes.css",
   "../Financeiro/style.css",
-  // Menu único (abas da Gestão e do Financeiro juntas): importado pelo app.js.
-  "../Shared/menu-unificado.js",
+  "../Shared/visual.css",
+  "../Shared/visual.js",
+  "../Financeiro/base/dom.js",
+  "../Financeiro/base/formatar.js",
+  // Menu único da plataforma e os ícones dele: importados pelo app.js.
+  "../Shared/menu-plataforma.js",
+  "../Financeiro/base/icones.js",
+  // Diálogo de orçamento: importado pela tela do programa (telas/programa.js).
+  "../Financeiro/telas/orcamento-dialogo.js",
   // Auditoria única: regras da tela (telas/auditoria.js).
   "../Shared/auditoria-dados.js",
   "../Shared/plataforma.js",
@@ -42,9 +49,9 @@ const ARQUIVOS = [
   "telas/plano.js",
   "telas/programas.js",
   "telas/turmas.js",
-  "telas/usuarios.js",
-  "telas/visao-geral.js",
-  "telas/visao-integrada.js",
+  "telas/inicio.js",
+  "telas/programa.js",
+  "telas/relatorios.js",
 ];
 
 self.addEventListener("install", (evento) => {

@@ -15,6 +15,7 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
+from Financeiro.categorias import restaurar_memoria as restaurar_categorias
 from Financeiro.comprovantes import ArmazenamentoEmMemoria
 from Financeiro.extrato import caixa_do_extrato
 from Financeiro.main import app
@@ -93,6 +94,7 @@ def esvaziar_memoria() -> None:
     caixa_de_rascunhos.limpar()
     caixa_do_extrato.limpar()
     AUDITORIA_EM_MEMORIA.clear()
+    restaurar_categorias()
 
 
 @pytest.fixture

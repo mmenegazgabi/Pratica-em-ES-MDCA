@@ -373,7 +373,6 @@ def criar_orcamento():
             "valor_total": 1000,
             "data_inicio": "2026-01-01",
             "data_fim": "2026-12-31",
-            "categorias_despesa": ["materiais"],
         },
         headers=coordenacao,
     )
@@ -388,7 +387,7 @@ def lancar(orcamento_id, valor="200.00", aprovar=True):
             "orcamento_id": orcamento_id,
             "valor": valor,
             "descricao": "Tinta",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-05-15",
         },
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},

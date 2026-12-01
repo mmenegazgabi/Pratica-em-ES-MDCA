@@ -1,5 +1,5 @@
 // Programas do cadastro canônico (ARQ-02), ligados à API da T-44 (T-45 · US-02):
-// lista, cadastro, edição e detalhe.
+// lista, cadastro, edição e "Sobre o programa". A tela de um programa fica em programa.js.
 //
 // O programa é o mesmo registro que o Financeiro usa em orçamentos e lançamentos; o
 // identificador é o código compartilhado entre os dois módulos. Os botões de cadastro e
@@ -15,7 +15,8 @@ import * as api from "../base/api.js";
 import { ErroApi } from "../base/api.js";
 import { carregarNaTela } from "../base/estados.js";
 import { el, secao } from "../base/dom.js";
-import { campo } from "../base/formulario.js";
+import { campo, hojeIso } from "../base/formulario.js";
+import { barraDeMeta } from "../../Shared/visual.js";
 
 const API_PADRAO = {
   listarProgramas: api.listarProgramas,
@@ -23,68 +24,60 @@ const API_PADRAO = {
   cadastrarPrograma: api.cadastrarPrograma,
   editarPrograma: api.editarPrograma,
   listarUsuarios: api.listarUsuarios,
+  obterIndicadores: api.obterIndicadores,
 };
 
 export const dataBr = (iso) => (iso ? String(iso).split("-").reverse().join("/") : "—");
 export const vigencia = (inicio, fim) => (inicio || fim ? `${dataBr(inicio)} a ${dataBr(fim)}` : "—");
 const linkPrograma = (id, sufixo = "") => `#/programas/${encodeURIComponent(id)}${sufixo}`;
 
-function tabela(cabecalhos, linhas) {
+// --- Lista (§7.2) -----------------------------------------------------------------
+// Uma linha por programa no formato de "Seus programas" do Início (nome + barra das
+// metas do mês). `situacao` = "ativo" (padrão) ou "encerrado"; programas antigos sem
+// situação contam como ativos. A Coordenação tem o destaque "Novo programa".
+
+const situacaoDe = (p) => (p.status === "encerrado" ? "encerrado" : "ativo");
+
+function linhaDoPrograma(p, metas) {
   return el(
-    "div",
-    { class: "table-wrap" },
-    el(
-      "table",
-      {},
-      el("thead", {}, el("tr", {}, cabecalhos.map((c) => el("th", { scope: "col" }, c)))),
-      el("tbody", {}, linhas),
-    ),
+    "a",
+    { class: "inicio__programa", href: linkPrograma(p.id) },
+    el("span", { class: "inicio__programa-nome" }, p.nome),
+    // Sem os indicadores (falha na consulta), a linha fica só com o nome.
+    metas ? barraDeMeta(metas.get(p.id) ?? null, { rotulo: "das metas" }) : null,
   );
 }
 
-function cartao(titulo, subtitulo, corpo, acao = null) {
-  return el(
-    "section",
-    { class: "card" },
-    el("div", { class: "card-head" }, el("div", {}, el("h2", {}, titulo), subtitulo ? el("small", {}, subtitulo) : null), acao),
-    el("div", { class: "card-body" }, corpo),
-  );
+export function listaDeProgramas(programas, { papel = "", situacao = "ativo", indicadores = null } = {}) {
+  const encerrados = situacao === "encerrado";
+  const daqui = (programas || []).filter((p) => situacaoDe(p) === (encerrados ? "encerrado" : "ativo"));
+  const metas = indicadores ? new Map((indicadores.programas || []).map((p) => [p.programa_id, p.numeros?.percentual_medio_das_metas ?? null])) : null;
+  const novo = papel === "coordenacao" && !encerrados ? el("a", { class: "btn primary", href: "#/programas/novo" }, "Novo programa") : null;
+  const corpo = daqui.length
+    ? el("div", { class: "inicio__programas" }, daqui.map((p) => linhaDoPrograma(p, metas)))
+    : el("p", { class: "muted" }, encerrados ? "Nenhum programa encerrado." : "Nenhum programa cadastrado.");
+  // A Direção vê os ativos no Início (não tem Programas no menu).
+  const outra = encerrados
+    ? el("a", { class: "text-link", href: papel === "direcao" ? "#/inicio" : "#/programas" }, "Ver ativos")
+    : el("a", { class: "text-link", href: "#/programas?situacao=encerrado" }, "Ver encerrados");
+  return el("div", { class: "stack" }, secao(encerrados ? "Encerrados" : "Ativos", "", corpo, novo), outra);
 }
 
-const vazio = (titulo, texto) => el("div", { class: "empty" }, el("h2", {}, titulo), el("p", {}, texto));
-
-// --- Lista ----------------------------------------------------------------------
-
-export function listaDeProgramas(programas, { podeCadastrar = false } = {}) {
-  const novo = podeCadastrar ? el("a", { class: "btn primary", href: "#/programas/novo" }, "+ Novo programa") : null;
-  if (!programas?.length) {
-    return cartao(
-      "Programas",
-      null,
-      vazio("Nenhum programa cadastrado", "Os programas cadastrados na plataforma aparecem aqui."),
-      novo,
-    );
-  }
-  const linhas = programas.map((p) =>
-    el(
-      "tr",
-      {},
-      el("td", {}, el("a", { class: "activity-title", href: linkPrograma(p.id) }, p.nome)),
-      el("td", {}, p.identificador ? el("code", {}, p.identificador) : "—"),
-      el("td", {}, vigencia(p.vigencia_inicio, p.vigencia_fim)),
-      el("td", {}, el("a", { class: "text-link", href: linkPrograma(p.id, "/equipe") }, "Equipe e espaços")),
-    ),
+export function mostrarProgramas(
+  container,
+  { papel = "", situacao = "ativo", hoje = hojeIso(), buscar, listarProgramas = API_PADRAO.listarProgramas, obterIndicadores = API_PADRAO.obterIndicadores } = {},
+) {
+  const listar = buscar || listarProgramas;
+  return carregarNaTela(
+    container,
+    async () => {
+      const programas = await listar();
+      if (!programas?.length) return { programas: [], indicadores: null };
+      const indicadores = await obterIndicadores({ inicio: `${hoje.slice(0, 7)}-01` }).catch(() => null);
+      return { programas, indicadores };
+    },
+    ({ programas, indicadores }) => listaDeProgramas(programas, { papel, situacao, indicadores }),
   );
-  return cartao(
-    "Programas",
-    "Cadastro canônico compartilhado com o Financeiro",
-    tabela(["Programa", "Identificador", "Vigência", "Equipe"], linhas),
-    novo,
-  );
-}
-
-export function mostrarProgramas(container, { podeCadastrar = false, buscar = API_PADRAO.listarProgramas } = {}) {
-  return carregarNaTela(container, buscar, (programas) => listaDeProgramas(programas, { podeCadastrar }));
 }
 
 // --- Cadastro e edição ----------------------------------------------------------
