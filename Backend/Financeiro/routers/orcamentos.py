@@ -285,7 +285,8 @@ def editar_orcamento(
     inicio = payload.data_inicio or orcamento.data_inicio
     fim = payload.data_fim or orcamento.data_fim
     # Datas invertidas são 400 (editar abaixo); o cruzamento só importa com datas válidas.
-    if fim >= inicio:
+    mexe_no_periodo = payload.data_inicio is not None or payload.data_fim is not None
+    if mexe_no_periodo and fim >= inicio:
         _exigir_periodo_livre(repositorio, orcamento.projeto_id, inicio, fim, ignorar_id=orcamento.id)
     try:
         orcamento.editar(
