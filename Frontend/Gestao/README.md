@@ -84,6 +84,8 @@ Nenhum outro arquivo deve chamar `fetch`: o teste `estrutura.test.js` falha se i
 - **Sem duplicar:** cada item tem um `registro_id` gerado no aparelho. A API (T-56)
   responde 200 com o que já estava gravado se o mesmo registro chega de novo, então
   reenviar é seguro, mesmo quando a resposta do primeiro envio se perdeu.
+- **Aviso na agenda:** com chamadas no aparelho esperando envio, a agenda mostra o aviso
+  amarelo "N chamada(s) salva(s) no celular, esperando internet", com o link para a fila.
 - **Fila local** (`#/sincronizacao`, "Registros no dispositivo") mostra cada registro com a confirmação
   ("Enviado em 05/10 às 17:32") ou o erro. Falha de conexão ou do servidor é tentada de
   novo sozinha; recusa da API (por exemplo, pessoa fora da turma) fica com a mensagem e

@@ -456,6 +456,18 @@ h1[tabindex="-1"]:focus{outline:none}
 .agenda-semana{align-items:center;gap:10px;flex-wrap:nowrap}
 .agenda-periodo{font-size:13px;white-space:nowrap}
 .so-celular{display:none}
+/* Agenda por dia no celular e chamada em uma página (§7.5 da plataforma) */
+.agenda-dias{padding:0 16px 16px}
+.agenda-dia h3{margin:16px 0 4px;font-size:11px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;color:var(--color-neutral-600)}
+.agenda-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 0;border-bottom:1px solid var(--color-divider)}
+.agenda-item small{display:block;margin-top:2px;color:var(--color-neutral-600)}
+.agenda-chamada{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.agenda-chamada a,.agenda-registrada{color:var(--color-accent-700);font-weight:500}
+.chamada-cabecalho strong{display:block;font-size:16px}
+.chamada-cabecalho small{display:block;margin-top:2px;color:var(--color-neutral-600)}
+.chamada-salvar{display:flex;justify-content:flex-end}
+button.seg-opt{background:none;border:0;border-radius:0;font:inherit;font-size:12px;color:inherit;padding:6px 10px}
+.seg-opt[aria-pressed="true"],.seg-opt[aria-pressed="true"]:hover{color:var(--color-accent-800);background:var(--color-accent)}
 .attendance-escolha{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .attendance-motivo{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--color-surface);padding:9px;font-size:13px;color:var(--ink);min-width:200px}
 .fila-erro{display:block;margin-top:6px;color:var(--status-rejected);overflow-wrap:anywhere}

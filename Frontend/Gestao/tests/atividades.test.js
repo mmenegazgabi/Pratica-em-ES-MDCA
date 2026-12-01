@@ -18,7 +18,7 @@ const {
   presencasParaApi,
   situacaoDoEncontro,
   validarArquivo,
-  validarPasso,
+  validarChamada,
 } = await import("../telas/atividades.js");
 
 const HOJE = "2026-10-07"; // quarta-feira
@@ -77,7 +77,6 @@ const botao = (rotulo, raiz = container) => [...raiz.querySelectorAll("button, a
 /** Linhas da tabela do computador (os cartões do celular trazem o mesmo conteúdo). */
 const linhas = () => [...container.querySelectorAll(".so-computador tbody tr")].map((tr) => [...tr.cells].map((td) => texto(td)));
 const cartoes = () => [...container.querySelectorAll(".so-celular .phone-record")];
-const passoAtivo = () => texto(container.querySelector(".step.active"));
 
 function novaFila() {
   return criarFila({
@@ -136,20 +135,20 @@ async function abrirRegistro({ online = false, data = "2026-10-07", obterTurma =
   });
 }
 
-async function continuar() {
+async function salvar() {
   container.querySelector("form").dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true }));
   await esperar();
   await esperar();
 }
 
-function preencherAtividade(conteudo = "Pintura com guache") {
+function preencherConteudo(conteudo = "Pintura com guache") {
   container.querySelector("textarea[name=conteudo]").value = conteudo;
 }
 
-function marcar(pessoa, opcao, motivo = "") {
-  const escolha = container.querySelector(`select[name="att-pe-${pessoa}"]`);
-  escolha.value = opcao;
-  escolha.dispatchEvent(new window.Event("change"));
+/** Clica em Veio, Faltou ou Justif. na linha da pessoa (e escreve o motivo). */
+function marcar(pessoa, rotulo, motivo = "") {
+  const linha = container.querySelector(`[data-pessoa="pe-${pessoa}"]`);
+  [...linha.querySelectorAll("button")].find((b) => texto(b) === rotulo).click();
   if (motivo) {
     const campo = container.querySelector(`input[name="motivo-pe-${pessoa}"]`);
     campo.value = motivo;
@@ -157,13 +156,10 @@ function marcar(pessoa, opcao, motivo = "") {
   }
 }
 
-/** Percorre os quatro passos: atividade, chamada (todos presentes), sem evidências, revisão. */
-async function registrarTudo({ chamada = () => botao("Marcar todos presentes").click() } = {}) {
-  preencherAtividade();
-  await continuar();
-  chamada();
-  await continuar();
-  await continuar();
+/** Chamada completa: todos presentes e o conteúdo preenchido. */
+function preencherTudo() {
+  botao("Todos presentes").click();
+  preencherConteudo();
 }
 
 // --- Apoio -----------------------------------------------------------------------------
@@ -197,7 +193,7 @@ test("as três opções de presença do protótipo viram presente/ausente/justif
 
 test("falta justificada exige o motivo", () => {
   const pessoas = [{ pessoa_id: "c", pessoa: "Caio" }];
-  const problema = validarPasso(2, { presencas: new Map([["c", { opcao: "Falta justificada", motivo: " " }]]), pessoas }, HOJE);
+  const problema = validarChamada({ data: HOJE, conteudo: "x", presencas: new Map([["c", { opcao: "Falta justificada", motivo: " " }]]), pessoas }, HOJE);
 
   assert.equal(problema, "Informe o motivo da falta justificada de Caio.");
 });
@@ -211,49 +207,97 @@ test("evidência: só foto ou PDF de até 5 MB", () => {
 
 // --- Agenda ----------------------------------------------------------------------------
 
-test("agenda da semana em tabela, com a situação de cada encontro", async () => {
+/** Agenda do celular: cada dia com o título e as linhas (turma, horário · local, ação). */
+const diasDoCelular = () =>
+  [...container.querySelectorAll(".so-celular .agenda-dia")].map((dia) => ({
+    titulo: texto(dia.querySelector("h3")),
+    itens: [...dia.querySelectorAll(".agenda-item")].map((item) => texto(item)),
+  }));
+const cabecalhos = () => [...container.querySelectorAll(".so-computador thead th")].map((th) => texto(th));
+
+test("agenda da semana em tabela: Quando, Turma, Educador, Chamada", async () => {
   await fila.adicionarRegistro({ programaId: "p-1", turmaId: "t-1", turma: "Oficina de arte", data: "2026-10-06", conteudo: "x", presencas: [] });
 
-  await abrirAgenda([
-    encontro("2026-10-05", { atividades: ["a-1"] }),
-    encontro("2026-10-06", { previsto: false }),
-    encontro("2026-10-07"),
-    encontro("2026-10-09"),
-  ]);
+  await abrirAgenda(
+    [
+      encontro("2026-10-05", { atividades: ["a-1"] }),
+      encontro("2026-10-06", { previsto: false }),
+      encontro("2026-10-07"),
+      encontro("2026-10-09"),
+    ],
+    { papel: "coordenacao" },
+  );
 
   assert.deepEqual(registro[0], ["obterAgenda", "p-1", { inicio: "2026-10-05", fim: "2026-10-11" }]);
-  assert.deepEqual(
-    linhas().map((l) => [l[0], l[1], l[4], l[5]]),
-    [
-      ["seg 05/10/2026 14:00–16:00", "Oficina de arte", "Concluída", "Ver chamada"],
-      ["ter 06/10/2026 14:00–16:00", "Oficina de arte Fora da agenda da turma", "Aguardando sincronização", "—"],
-      ["qua 07/10/2026 14:00–16:00", "Oficina de arte", "Chamada pendente", "Fazer chamada"],
-      ["sex 09/10/2026 14:00–16:00", "Oficina de arte", "Agendada", "—"],
-    ],
-  );
-  assert.equal(botao("Fazer chamada").getAttribute("href"), "#/atividades/p-1/registro/t-1?data=2026-10-07");
+  assert.deepEqual(linhas(), [
+    ["seg 05/10 14:00–16:00", "Oficina de arte", "Jéssica Almeida", "Registrada ›"],
+    ["ter 06/10 14:00–16:00", "Oficina de arte Fora da agenda da turma", "Jéssica Almeida", "Aguardando sincronização"],
+    ["qua 07/10 14:00–16:00", "Oficina de arte", "Jéssica Almeida", "Hoje Fazer chamada"],
+    ["sex 09/10 14:00–16:00", "Oficina de arte", "Jéssica Almeida", "Agendada"],
+  ]);
   // O encontro já registrado abre a chamada (T-89).
-  assert.equal(botao("Ver chamada").getAttribute("href"), "#/atividades/p-1/encontro/a-1");
+  assert.equal([...container.querySelectorAll(".so-computador a")].find((a) => texto(a) === "Registrada ›").getAttribute("href"), "#/atividades/p-1/encontro/a-1");
 });
 
-test("no celular, os mesmos encontros em cartões do protótipo; o pendente abre a chamada", async () => {
-  await abrirAgenda([encontro("2026-10-05", { atividades: ["a-1"] }), encontro("2026-10-07")]);
+test("test_tabela_coordenacao_cabecalhos", async () => {
+  await abrirAgenda([encontro("2026-10-05"), encontro("2026-10-07"), encontro("2026-10-09")], { papel: "coordenacao" });
 
-  assert.equal(texto(container.querySelector(".so-celular .phone-record-count")), "2 encontro(s)");
-  const [feito, pendente] = cartoes();
-  assert.equal(feito.tagName, "A");
-  assert.equal(feito.getAttribute("href"), "#/atividades/p-1/encontro/a-1");
-  assert.match(texto(feito), /Oficina de arte Concluída.*Ver chamada →/);
-  assert.equal(pendente.tagName, "A");
-  assert.equal(pendente.getAttribute("href"), "#/atividades/p-1/registro/t-1?data=2026-10-07");
-  assert.match(texto(pendente), /Chamada pendente.*qua 07\/10\/2026 · 14:00–16:00 Fazer chamada →/);
+  assert.deepEqual(cabecalhos(), ["Quando", "Turma", "Educador", "Chamada"]);
+  // Chip "Pendente" só no atrasado.
+  const chips = [...container.querySelectorAll(".so-computador .badge")].map((b) => texto(b));
+  assert.deepEqual(chips, ["Pendente"]);
+  assert.equal(linhas()[0][3], "Pendente Fazer chamada");
+  // A Coordenação faz a chamada pela linha, sem botão em destaque.
+  const fazer = [...container.querySelectorAll(".so-computador a")].filter((a) => texto(a) === "Fazer chamada");
+  assert.equal(fazer.length, 2);
+  assert.equal(fazer[0].getAttribute("href"), "#/atividades/p-1/registro/t-1?data=2026-10-05");
+  assert.ok(fazer.every((a) => !a.classList.contains("btn")));
+  assert.equal(container.querySelector(".btn.primary"), null);
 });
 
-test("quem não registra não vê como fazer a chamada", async () => {
-  await abrirAgenda([encontro("2026-10-05")], { podeRegistrar: false });
+test("quem só consulta não vê como fazer a chamada", async () => {
+  await abrirAgenda([encontro("2026-10-05"), encontro("2026-10-07")], { podeRegistrar: false, papel: "direcao" });
 
-  assert.deepEqual(linhas()[0].slice(4), ["Chamada pendente", "—"]);
-  assert.equal(cartoes()[0].tagName, "DIV");
+  assert.deepEqual(linhas().map((l) => l[3]), ["Pendente", "Hoje"]);
+  assert.doesNotMatch(texto(), /Fazer chamada/);
+  assert.equal(container.querySelector(".btn.primary"), null);
+});
+
+test("test_agenda_educador_fazer_chamada_so_hoje_e_atrasado", async () => {
+  await abrirAgenda(
+    [encontro("2026-10-05"), encontro("2026-10-06", { atividades: ["a-1"] }), encontro("2026-10-07"), encontro("2026-10-09", { turma: "Vôlei", espaco: "Ginásio" })],
+    { papel: "educador" },
+  );
+
+  assert.deepEqual(diasDoCelular(), [
+    { titulo: "seg 05/10", itens: ["Oficina de arte 14:00–16:00 · Ateliê Fazer chamada"] },
+    { titulo: "ter 06/10", itens: ["Oficina de arte 14:00–16:00 · Ateliê Registrada ›"] },
+    { titulo: "Hoje · qua 07/10", itens: ["Oficina de arte 14:00–16:00 · Ateliê Fazer chamada"] },
+    { titulo: "sex 09/10", itens: ["Vôlei 14:00–16:00 · Ginásio Agendada"] },
+  ]);
+  const fazer = [...container.querySelectorAll(".so-celular a.btn")];
+  assert.deepEqual(fazer.map((a) => [texto(a), a.getAttribute("href")]), [
+    ["Fazer chamada", "#/atividades/p-1/registro/t-1?data=2026-10-05"],
+    ["Fazer chamada", "#/atividades/p-1/registro/t-1?data=2026-10-07"],
+  ]);
+  const registrada = [...container.querySelectorAll(".so-celular a")].find((a) => texto(a) === "Registrada ›");
+  assert.equal(registrada.getAttribute("href"), "#/atividades/p-1/encontro/a-1");
+  assert.equal(registrada.classList.contains("btn"), false);
+});
+
+test("test_aviso_de_fila_so_com_itens", async () => {
+  await abrirAgenda([encontro("2026-10-07")], { papel: "educador" });
+  assert.equal(container.querySelector(".aviso-atencao"), null);
+  assert.equal(container.querySelector('a[href="#/sincronizacao"]'), null, "sem o link fixo da fila");
+  assert.doesNotMatch(texto(), /Fila local de registros/);
+
+  container.replaceChildren();
+  await fila.adicionarRegistro({ programaId: "p-1", turmaId: "t-1", turma: "Oficina de arte", data: "2026-10-05", conteudo: "x", presencas: [] });
+  await abrirAgenda([encontro("2026-10-07")], { papel: "educador" });
+
+  const aviso = container.querySelector(".aviso-atencao");
+  assert.match(texto(aviso), /^1 chamada\(s\) salva\(s\) no celular, esperando internet/);
+  assert.ok(aviso.querySelector('a[href="#/sincronizacao"]'));
 });
 
 test("trocar de semana consulta o novo período", async () => {
@@ -281,91 +325,99 @@ test("situação: erro no envio aparece na agenda", () => {
   assert.equal(situacaoDoEncontro(encontro("2026-10-05"), naFila, HOJE).texto, "Erro no envio");
 });
 
-// --- Registro em quatro passos -----------------------------------------------------------
+// --- Fazer a chamada: uma página ---------------------------------------------------------
 
-test("o registro segue os passos do protótipo: Atividade, Chamada, Evidências, Revisão", async () => {
+test("test_registro_em_uma_pagina", async () => {
   await abrirRegistro();
-  assert.deepEqual([...container.querySelectorAll(".stepper .step")].map((s) => texto(s)), ["1 Atividade", "2 Chamada", "3 Evidências", "4 Revisão"]);
-  assert.equal(passoAtivo(), "1 Atividade");
 
-  preencherAtividade();
-  await continuar();
-  assert.equal(passoAtivo(), "2 Chamada");
-  assert.match(texto(), /Quem participou\? Marcar todos presentes Turma Oficina de arte · 07\/10\/2026/);
-  // Avatar com as iniciais, como no protótipo.
+  assert.equal(container.querySelector(".stepper"), null);
+  assert.deepEqual([...container.querySelectorAll("h2")].map((h) => texto(h)), ["Quem veio?", "O que aconteceu?", "Fotos"]);
+  // Cabeçalho com turma, data, horário e local.
+  assert.match(texto(container.querySelector(".chamada-cabecalho")), /^Oficina de arte Hoje, 14:00–16:00 · Ateliê$/);
+  // Avatar com as iniciais.
   assert.deepEqual([...container.querySelectorAll(".attendance .avatar")].map((a) => a.textContent), ["D", "L", "N"]);
-
-  botao("Marcar todos presentes").click();
-  await continuar();
-  assert.equal(passoAtivo(), "3 Evidências");
-  assert.match(texto(), /Evidências do encontro Vincule fotos e documentos à atividade\. Os anexos recebem programa, atividade, autor e data\./);
-
-  await continuar();
-  assert.equal(passoAtivo(), "4 Revisão");
-  assert.match(texto(), /Está tudo certo\? Revise o encontro antes de concluir\./);
-  assert.match(texto(), /Presentes 3 Ausências 0 Evidências 0 arquivo\(s\)/);
+  // Um só destaque: Salvar chamada.
+  assert.deepEqual([...container.querySelectorAll(".btn.primary")].map((b) => texto(b)), ["Salvar chamada"]);
 });
 
-test("cada passo confere o que precisa antes de seguir", async () => {
+test("test_tres_botoes_de_presenca_e_motivo_so_em_justificada", async () => {
   await abrirRegistro();
-  await continuar();
-  assert.match(texto(), /Informe o conteúdo e as ocorrências do encontro/);
-  assert.equal(passoAtivo(), "1 Atividade");
+  const linha = container.querySelector('[data-pessoa="pe-davi"]');
+  const motivo = container.querySelector('input[name="motivo-pe-davi"]');
 
-  preencherAtividade();
-  await continuar();
-  marcar("lara", "Presente");
-  marcar("davi", "Falta justificada");
-  await continuar();
+  assert.deepEqual([...linha.querySelectorAll("button")].map((b) => texto(b)), ["Veio", "Faltou", "Justif."]);
+  assert.equal(motivo.hidden, true);
 
+  marcar("davi", "Justif.");
+  assert.equal(motivo.hidden, false);
+  assert.equal(botao("Justif.", linha).getAttribute("aria-pressed"), "true");
+  assert.equal(botao("Veio", linha).getAttribute("aria-pressed"), "false");
+
+  marcar("davi", "Faltou");
+  assert.equal(motivo.hidden, true);
+
+  botao("Todos presentes").click();
+  assert.deepEqual(
+    [...container.querySelectorAll('[aria-pressed="true"]')].map((b) => texto(b)),
+    ["Veio", "Veio", "Veio"],
+  );
+});
+
+test("test_validar_chamada_mensagens", () => {
+  const pessoas = [{ pessoa_id: "a", pessoa: "Ana" }, { pessoa_id: "b", pessoa: "Bruno" }];
+  const todas = new Map([["a", { opcao: "Presente" }], ["b", { opcao: "Ausente" }]]);
+  const base = { data: HOJE, conteudo: "Roda de conversa", presencas: todas, pessoas };
+
+  assert.equal(validarChamada(base, HOJE), "");
+  assert.equal(validarChamada({ ...base, conteudo: "  " }, HOJE), "Informe o conteúdo e as ocorrências do encontro.");
+  assert.equal(validarChamada({ ...base, presencas: new Map([["a", { opcao: "Presente" }]]) }, HOJE), "Selecione a presença de todos: falta Bruno.");
+  assert.equal(validarChamada({ ...base, data: "2026-10-08" }, HOJE), "A data do encontro não pode estar no futuro.");
+  assert.equal(validarChamada({ ...base, data: "" }, HOJE), "Informe a data do encontro.");
+  assert.equal(validarChamada({ ...base, pessoas: [] }, HOJE), "Nenhuma pessoa estava matriculada na turma nessa data.");
+});
+
+test("salvar confere o que falta e não grava", async () => {
+  await abrirRegistro();
+  marcar("lara", "Veio");
+  marcar("davi", "Justif.");
+  await salvar();
   assert.match(texto(), /Selecione a presença de todos: falta Nina/);
-  marcar("nina", "Ausente");
-  await continuar();
+
+  marcar("nina", "Faltou");
+  await salvar();
   assert.match(texto(), /Informe o motivo da falta justificada de Davi/);
-  assert.equal(passoAtivo(), "2 Chamada");
+
+  marcar("davi", "Justif.", "Consulta médica");
+  await salvar();
+  assert.match(texto(), /Informe o conteúdo e as ocorrências do encontro/);
+  assert.equal((await fila.listar()).length, 0);
 });
 
-test("voltar a um passo mantém o que foi preenchido", async () => {
-  await abrirRegistro();
-  preencherAtividade("Roda de conversa");
-  await continuar();
-  marcar("lara", "Presente");
+test("a chamada usa quem estava matriculado na data do encontro", async () => {
+  await abrirRegistro({ data: "2026-09-28" });
 
-  botao("Voltar").click();
-  assert.equal(container.querySelector("textarea[name=conteudo]").value, "Roda de conversa");
-  await continuar();
-
-  assert.equal(container.querySelector('select[name="att-pe-lara"]').value, "Presente");
-});
-
-test("a chamada usa quem estava matriculado na data escolhida no primeiro passo", async () => {
-  await abrirRegistro();
-  const data = container.querySelector("input[name=data]");
-  data.value = "2026-09-28";
-  preencherAtividade();
-  await continuar();
-
-  assert.deepEqual([...container.querySelectorAll(".attendance label")].map((l) => l.textContent), ["Bia", "Davi", "Lara"]);
+  assert.deepEqual([...container.querySelectorAll(".attendance .person strong")].map((l) => l.textContent), ["Bia", "Davi", "Lara"]);
+  assert.match(texto(container.querySelector(".chamada-cabecalho")), /seg 28\/09\/2026, 14:00–16:00 · Ateliê/);
 });
 
 // --- Critério 1: sem conexão, o registro salvo fica na fila local ------------------------
 
-test("sem conexão, Salvar no dispositivo guarda o registro na fila", async () => {
+test("sem conexão, Salvar chamada guarda o registro na fila", async () => {
   await abrirRegistro({ online: false });
-  preencherAtividade();
-  await continuar();
-  marcar("lara", "Presente");
-  marcar("davi", "Falta justificada", "Consulta médica");
-  marcar("nina", "Ausente");
-  await continuar();
-  await continuar();
+  assert.match(texto(), /Sem conexão/);
+  marcar("lara", "Veio");
+  marcar("davi", "Justif.", "Consulta médica");
+  marcar("nina", "Faltou");
+  preencherConteudo();
 
-  assert.match(texto(), /Você está sem conexão\. O registro ficará na fila local até a sincronização\./);
-  assert.ok(botao("Salvar no dispositivo"));
-  await continuar();
+  botao("Salvar chamada").click();
+  await esperar();
+  await esperar();
 
   const [item] = await fila.listar();
   assert.equal(item.situacao, "pendente");
+  assert.equal(item.dados.conteudo, "Pintura com guache");
+  assert.equal(item.data, "2026-10-07");
   assert.deepEqual(item.dados.presencas, [
     { pessoa_id: "pe-davi", presente: false, justificativa: "Consulta médica" },
     { pessoa_id: "pe-lara", presente: true, justificativa: null },
@@ -376,24 +428,20 @@ test("sem conexão, Salvar no dispositivo guarda o registro na fila", async () =
   assert.deepEqual(idas, ["/sincronizacao"]);
 });
 
-test("com conexão, Concluir atividade grava na fila e já envia", async () => {
+test("com conexão, Salvar chamada grava na fila e já envia", async () => {
   await abrirRegistro({ online: true });
-  await registrarTudo();
-  assert.ok(botao("Concluir atividade"));
+  preencherTudo();
 
-  await continuar();
+  await salvar();
 
   assert.equal(registro[0][0], "registrarAtividade");
   assert.equal((await fila.listar())[0].situacao, "enviado");
   assert.deepEqual(avisos, ["Atividade e chamada registradas. Enviando…"]);
 });
 
-test("as evidências escolhidas vão para a fila junto com o encontro", async () => {
+test("as fotos escolhidas vão para a fila junto com o encontro", async () => {
   await abrirRegistro();
-  preencherAtividade();
-  await continuar();
-  botao("Marcar todos presentes").click();
-  await continuar();
+  preencherTudo();
   const seletor = container.querySelector("input[type=file]");
   const arquivos = [new window.File(["x"], "foto.jpg", { type: "image/jpeg" }), new window.File(["y"], "nota.txt", { type: "text/plain" })];
   Object.defineProperty(seletor, "files", { value: arquivos, configurable: true });
@@ -401,9 +449,7 @@ test("as evidências escolhidas vão para a fila junto com o encontro", async ()
 
   assert.match(texto(), /nota\.txt: envie foto/);
   assert.equal(container.querySelectorAll(".file-item").length, 1);
-  await continuar();
-  assert.match(texto(), /Evidências 1 arquivo\(s\)/);
-  await continuar();
+  await salvar();
 
   assert.deepEqual((await fila.listar()).map((i) => [i.tipo, i.nome || ""]), [["atividade", ""], ["evidencia", "foto.jpg"]]);
 });
@@ -413,8 +459,6 @@ test("sem conexão, a lista da turma vem da cópia salva", async () => {
   container.replaceChildren();
 
   await abrirRegistro({ obterTurma: async () => Promise.reject(new ErroApi(ERROS.REDE)) });
-  preencherAtividade();
-  await continuar();
 
   assert.match(texto(), /mostrando a lista da turma salva neste aparelho/);
   assert.equal(container.querySelectorAll(".attendance").length, 3);

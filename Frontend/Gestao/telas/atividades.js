@@ -1,11 +1,11 @@
 // Atividades e frequência, registro em campo e sincronização (T-57 · US-05), ligadas à
 // API da T-56 por meio da fila do aparelho (base/fila.js). Seguem o protótipo da E2
-// (Design/Gestao): agenda em tabela no computador e em cartões no celular, registro do
-// encontro em quatro passos (Atividade, Chamada, Evidências, Revisão) e fila local.
+// (Design/Gestao), redesenhadas no §7.5 da plataforma: agenda em tabela no computador e
+// em lista por dia no celular, chamada em uma página e fila local.
 //
 // - Agenda: os encontros da semana por programa, com a situação de cada chamada,
-//   inclusive as que estão no aparelho esperando envio.
-// - Registro em campo: salvar sempre grava na fila; com conexão, a fila envia em seguida.
+//   inclusive as que estão no aparelho esperando envio (aviso amarelo, só quando há).
+// - Fazer a chamada: salvar sempre grava na fila; com conexão, a fila envia em seguida.
 // - Fila local: cada registro com a confirmação de envio, ou o erro e como resolver.
 //
 // Sem conexão, a agenda e a lista da turma vêm da última cópia salva no aparelho.
@@ -16,6 +16,7 @@ import { carregarNaTela } from "../base/estados.js";
 import { el, secao } from "../base/dom.js";
 import { SITUACAO } from "../base/fila.js";
 import { hojeIso } from "../base/formulario.js";
+import { acoes, aviso as avisoAmarelo } from "../../Shared/visual.js";
 
 const API_PADRAO = {
   listarProgramas: api.listarProgramas,
@@ -138,52 +139,104 @@ export function situacaoDoEncontro(encontro, naFila, hoje) {
   return { texto: "Chamada pendente", tom: "amber", registrado: false };
 }
 
-function agendaEmDoisFormatos(programaId, encontros, naFila, { podeRegistrar, hoje }) {
-  const linhas = encontros.map((e) => {
-    const situacao = situacaoDoEncontro(e, naFila, hoje);
-    const destino = podeRegistrar && !situacao.registrado && e.data <= hoje ? rotaDoRegistro(programaId, e.turma_id, e.data) : "";
-    // Encontro já gravado na API: abre a chamada e as evidências.
-    const detalhe = e.atividades.length ? rotaDoEncontro(programaId, e.atividades[0]) : "";
-    return { e, situacao, destino, detalhe, quando: `${diaDaSemana(e.data)} ${dataBr(e.data)}`, horario: `${hora(e.hora_inicio)}–${hora(e.hora_fim)}` };
-  });
+const quandoCurto = (iso) => `${diaDaSemana(iso)} ${dataBr(iso).slice(0, 5)}`;
+
+/** O que a agenda precisa de cada encontro: situação, para onde ir e o horário. */
+function linhaDaAgenda(programaId, e, naFila, { podeRegistrar, hoje }) {
+  const situacao = situacaoDoEncontro(e, naFila, hoje);
+  const fazer = podeRegistrar && !situacao.registrado && e.data <= hoje ? rotaDoRegistro(programaId, e.turma_id, e.data) : "";
+  // Encontro já gravado na API: abre a chamada e as evidências.
+  const detalhe = e.atividades.length ? rotaDoEncontro(programaId, e.atividades[0]) : "";
+  return { e, situacao, fazer, detalhe, horario: `${hora(e.hora_inicio)}–${hora(e.hora_fim)}` };
+}
+
+/**
+ * A chamada do encontro: "Registrada ›" (abre o encontro), a situação na fila do aparelho,
+ * "Agendada" no futuro, ou "Hoje" / chip "Pendente" (atrasado) com "Fazer chamada" para
+ * quem registra. `destaque`: "Fazer chamada" como botão (o educador, no celular); nos
+ * demais casos é um link simples, sem destaque.
+ */
+function chamadaDoEncontro({ e, situacao, fazer, detalhe }, hoje, { destaque = false } = {}) {
+  if (detalhe) return el("a", { class: "agenda-registrada", href: detalhe }, "Registrada ›");
+  if (situacao.registrado) return badge(situacao.texto, situacao.tom);
+  if (e.data > hoje) return el("span", { class: "muted" }, "Agendada");
+  if (fazer && destaque) return el("a", { class: "btn primary small", href: fazer }, "Fazer chamada");
+  return el(
+    "span",
+    { class: "agenda-chamada" },
+    e.data < hoje ? badge("Pendente", "amber") : el("span", {}, "Hoje"),
+    fazer ? el("a", { href: fazer }, "Fazer chamada") : null,
+  );
+}
+
+/**
+ * Tabela no computador (Quando · Turma · Educador · Chamada) e lista por dia no celular.
+ * Os dois formatos ficam na página e o CSS mostra um ou outro (580 px).
+ */
+function agendaEmDoisFormatos(programaId, encontros, naFila, { podeRegistrar, hoje, educador }) {
+  const linhas = encontros.map((e) => linhaDaAgenda(programaId, e, naFila, { podeRegistrar, hoje }));
   const tabelaDoComputador = tabela(
-    ["Data · hora", "Turma", "Local", "Educador", "Situação", ""],
-    linhas.map(({ e, situacao, destino, detalhe, quando, horario }) =>
+    ["Quando", "Turma", "Educador", "Chamada"],
+    linhas.map((linha) =>
       el(
         "tr",
         {},
-        el("td", {}, quando, el("small", {}, horario)),
-        el("td", {}, e.turma, e.previsto ? null : el("small", {}, "Fora da agenda da turma")),
-        el("td", {}, e.espaco),
-        el("td", {}, e.responsavel),
-        el("td", {}, badge(situacao.texto, situacao.tom)),
-        el(
-          "td",
-          {},
-          destino
-            ? el("a", { class: "btn small primary", href: destino }, "Fazer chamada")
-            : detalhe
-              ? el("a", { class: "btn small", href: detalhe }, "Ver chamada")
-              : "—",
-        ),
+        el("td", {}, quandoCurto(linha.e.data), el("small", {}, linha.horario)),
+        el("td", {}, linha.e.turma, linha.e.previsto ? null : el("small", {}, "Fora da agenda da turma")),
+        el("td", {}, linha.e.responsavel),
+        el("td", {}, chamadaDoEncontro(linha, hoje)),
       ),
     ),
   );
-  const cartoes = linhas.map(({ e, situacao, destino, detalhe, quando, horario }) =>
-    cartaoDoCelular({
-      titulo: e.turma,
-      situacao: badge(situacao.texto, situacao.tom),
-      meta: `${e.espaco}${e.previsto ? "" : " · fora da agenda da turma"}`,
-      inferior: [`${quando} · ${horario}`, destino ? "Fazer chamada →" : detalhe ? "Ver chamada →" : e.responsavel.split(" ")[0]],
-      href: destino || detalhe,
-    }),
+  const dias = [...new Set(linhas.map((l) => l.e.data))];
+  const listaDoCelular = dias.map((dia) =>
+    el(
+      "section",
+      { class: "agenda-dia" },
+      el("h3", {}, dia === hoje ? `Hoje · ${quandoCurto(dia)}` : quandoCurto(dia)),
+      linhas
+        .filter((l) => l.e.data === dia)
+        .map((linha) =>
+          el(
+            "div",
+            { class: "agenda-item" },
+            el(
+              "div",
+              {},
+              el("strong", {}, linha.e.turma),
+              el("small", {}, `${linha.horario} · ${linha.e.espaco}${linha.e.previsto ? "" : " · fora da agenda da turma"}`),
+            ),
+            chamadaDoEncontro(linha, hoje, { destaque: educador }),
+          ),
+        ),
+    ),
   );
-  return emDoisFormatos(tabelaDoComputador, cartoes, `${encontros.length} encontro(s)`);
+  return el(
+    "div",
+    {},
+    el("div", { class: "so-computador" }, tabelaDoComputador),
+    el("div", { class: "so-celular agenda-dias" }, listaDoCelular),
+  );
 }
 
-/** Encontros da semana do programa escolhido, com a situação de cada chamada. */
-export function mostrarAgenda(container, { programaInicial = "", podeRegistrar = false, fila, hoje = hojeIso(), ...substitutos } = {}) {
+/** Aviso amarelo só quando há chamadas no aparelho esperando envio; leva à fila. */
+function avisoDaFila(naFila) {
+  const esperando = naFila.filter((i) => i.tipo === "atividade" && i.situacao !== SITUACAO.ENVIADO).length;
+  if (!esperando) return null;
+  const caixa = avisoAmarelo(`${esperando} chamada(s) salva(s) no celular, esperando internet`);
+  caixa.append(" · ", el("a", { href: "#/sincronizacao" }, "Ver fila"));
+  return caixa;
+}
+
+/**
+ * Encontros da semana do programa escolhido, com a situação de cada chamada.
+ * papel: id da plataforma ("educador", "coordenacao"…); o educador tem "Fazer chamada"
+ * em destaque na lista do celular. podeRegistrar: quem faz a chamada (educador e
+ * coordenação); os demais só consultam.
+ */
+export function mostrarAgenda(container, { programaInicial = "", podeRegistrar = false, papel = "", fila, hoje = hojeIso(), ...substitutos } = {}) {
   const chamadas = { ...API_PADRAO, ...substitutos };
+  const educador = papel === "educador";
   const conteudo = el("div", {});
   const programa = el("select", { name: "programa", class: "filter-control", "aria-label": "Programa" });
   const periodo = el("strong", { class: "agenda-periodo" });
@@ -208,8 +261,9 @@ export function mostrarAgenda(container, { programaInicial = "", podeRegistrar =
           "div",
           { class: "stack" },
           avisoDeCopia(copiaDe, "a agenda"),
+          avisoDaFila(naFila),
           encontros.length
-            ? el("section", { class: "card" }, agendaEmDoisFormatos(id, encontros, naFila, { podeRegistrar, hoje }))
+            ? el("section", { class: "card" }, agendaEmDoisFormatos(id, encontros, naFila, { podeRegistrar, hoje, educador }))
             : cartao("Agenda", "", vazio("Nenhum encontro nesta semana", "As turmas do programa não têm encontros previstos neste período.")),
         ),
     );
@@ -235,28 +289,21 @@ export function mostrarAgenda(container, { programaInicial = "", podeRegistrar =
       programa.replaceChildren(...programas.map((p) => el("option", { value: p.id }, p.nome)));
       programa.value = programas.some((p) => p.id === programaInicial) ? programaInicial : programas[0]?.id || "";
       queueMicrotask(carregar);
-      return el(
-        "div",
-        { class: "stack" },
-        el("div", { class: "toolbar" }, el("div", { class: "filters" }, programa), navegacao),
-        el("p", { class: "muted" }, el("a", { href: "#/sincronizacao" }, "Fila local de registros no dispositivo")),
-        conteudo,
-      );
+      return el("div", { class: "stack" }, el("div", { class: "toolbar" }, el("div", { class: "filters" }, programa), navegacao), conteudo);
     },
   );
 }
 
-// --- Registro em campo ---------------------------------------------------------------
+// --- Fazer a chamada (uma página) ------------------------------------------------------
 
-export const PASSOS = ["Atividade", "Chamada", "Evidências", "Revisão"];
-
-// Opções de presença do protótipo; a falta justificada vai para a API como ausência com
-// justificativa, e por isso o motivo é obrigatório.
+// Opções de presença: [opção, rótulo do botão, o que vai para a API]. A falta justificada
+// vai para a API como ausência com justificativa, e por isso o motivo é obrigatório.
 const PRESENCAS = [
-  ["Presente", { presente: true }],
-  ["Ausente", { presente: false }],
-  ["Falta justificada", { presente: false, justificada: true }],
+  ["Presente", "Veio", { presente: true }],
+  ["Ausente", "Faltou", { presente: false }],
+  ["Falta justificada", "Justif.", { presente: false, justificada: true }],
 ];
+const REGRA_DA_PRESENCA = Object.fromEntries(PRESENCAS.map(([opcao, , regra]) => [opcao, regra]));
 
 /** Quem estava matriculado na turma na data do encontro (mesma regra da API). */
 export function matriculadosNaData(turma, data) {
@@ -270,20 +317,20 @@ export function matriculadosNaData(turma, data) {
   return [...vistos.entries()].map(([pessoa_id, pessoa]) => ({ pessoa_id, pessoa })).sort((a, b) => a.pessoa.localeCompare(b.pessoa, "pt-BR"));
 }
 
-/** Problema que impede passar do passo (ou vazio). presencas: Map pessoa_id -> { opcao, motivo }. */
-export function validarPasso(passo, { data, conteudo, presencas, pessoas }, hoje) {
-  if (passo === 1) {
-    if (!data) return "Informe a data do encontro.";
-    if (data > hoje) return "A data do encontro não pode estar no futuro.";
-    if (!conteudo.trim()) return "Informe o conteúdo e as ocorrências do encontro.";
-  }
-  if (passo === 2) {
-    if (!pessoas.length) return "Nenhuma pessoa estava matriculada na turma nessa data.";
-    const semMarcacao = pessoas.filter((p) => !presencas.get(p.pessoa_id)?.opcao);
-    if (semMarcacao.length) return `Selecione a presença de todos: falta ${semMarcacao.map((p) => p.pessoa).join(", ")}.`;
-    const semMotivo = pessoas.filter((p) => presencas.get(p.pessoa_id).opcao === "Falta justificada" && !presencas.get(p.pessoa_id).motivo?.trim());
-    if (semMotivo.length) return `Informe o motivo da falta justificada de ${semMotivo.map((p) => p.pessoa).join(", ")}.`;
-  }
+/**
+ * O primeiro problema que impede salvar a chamada (ou ""), na ordem da página: data,
+ * quem veio (todos marcados, motivo da justificada) e o que aconteceu.
+ * presencas: Map pessoa_id -> { opcao, motivo }.
+ */
+export function validarChamada({ data, conteudo, presencas, pessoas }, hoje) {
+  if (!data) return "Informe a data do encontro.";
+  if (data > hoje) return "A data do encontro não pode estar no futuro.";
+  if (!pessoas.length) return "Nenhuma pessoa estava matriculada na turma nessa data.";
+  const semMarcacao = pessoas.filter((p) => !presencas.get(p.pessoa_id)?.opcao);
+  if (semMarcacao.length) return `Selecione a presença de todos: falta ${semMarcacao.map((p) => p.pessoa).join(", ")}.`;
+  const semMotivo = pessoas.filter((p) => presencas.get(p.pessoa_id).opcao === "Falta justificada" && !presencas.get(p.pessoa_id).motivo?.trim());
+  if (semMotivo.length) return `Informe o motivo da falta justificada de ${semMotivo.map((p) => p.pessoa).join(", ")}.`;
+  if (!String(conteudo || "").trim()) return "Informe o conteúdo e as ocorrências do encontro.";
   return "";
 }
 
@@ -299,27 +346,16 @@ export function validarArquivo(arquivo) {
 export function presencasParaApi(pessoas, presencas) {
   return pessoas.map((p) => {
     const { opcao, motivo = "" } = presencas.get(p.pessoa_id);
-    const regra = Object.fromEntries(PRESENCAS)[opcao];
+    const regra = REGRA_DA_PRESENCA[opcao];
     return { pessoa_id: p.pessoa_id, presente: regra.presente, justificativa: regra.justificada ? motivo.trim() : null };
   });
 }
 
-function stepper(passoAtual) {
-  return el(
-    "div",
-    { class: "stepper" },
-    PASSOS.map((rotulo, i) =>
-      el(
-        "div",
-        { class: i + 1 === passoAtual ? "step active" : "step", "aria-current": i + 1 === passoAtual ? "step" : null },
-        el("b", {}, i + 1 < passoAtual ? "✓" : String(i + 1)),
-        rotulo,
-      ),
-    ),
-  );
-}
-
-/** Registro do encontro em quatro passos, salvo na fila do aparelho. */
+/**
+ * A chamada do encontro numa página: cabeçalho (turma, data, horário, local), Quem veio?,
+ * O que aconteceu?, Fotos (opcional) e o destaque "Salvar chamada". Salvar grava na fila
+ * do aparelho; com conexão, a fila envia em seguida.
+ */
 export function mostrarRegistro(
   container,
   programaId,
@@ -328,53 +364,25 @@ export function mostrarRegistro(
   { fila, ir = () => {}, avisar = () => {}, online = estaOnline, hoje = hojeIso(), ...substitutos } = {},
 ) {
   const chamadas = { ...API_PADRAO, ...substitutos };
-  const voltarAgenda = `#/atividades/${encodeURIComponent(programaId)}`;
 
-  function assistente({ dados: turma, copiaDe }) {
+  function pagina({ dados: turma, copiaDe }) {
     const t = turma.turma;
-    // Os campos são criados uma vez: voltar a um passo mantém o que já foi preenchido.
-    // Ids próprios: o app.js do protótipo tem tratadores globais para os ids da demonstração
-    // (evidence-files, activity-form…), que quebrariam esta tela.
-    const data = el("input", { id: "f-data", name: "data", type: "date", max: hoje, required: true });
-    data.value = dataInicial && dataInicial <= hoje ? dataInicial : hoje;
+    // A data vem da agenda (ou é hoje); uma data no futuro é recusada ao salvar.
+    const data = dataInicial || hoje;
+    const pessoas = matriculadosNaData(turma, data);
+    // Ids próprios: o app.js do protótipo tem tratadores globais para os ids da demonstração.
     const conteudo = el("textarea", { id: "f-conteudo", name: "conteudo", maxlength: 5000, required: true });
     const presencas = new Map();
     const arquivos = [];
     const erro = el("div", { id: "registro-erro", role: "alert" });
-    const corpo = el("div", {});
-    const acoes = el("div", { class: "form-actions" });
-    const marcador = el("div", {});
-    let passo = 1;
-    let pessoas = [];
+    const redesenhos = [];
 
     const mostrarErro = (texto) => {
       erro.replaceChildren(texto ? el("div", { class: "info-box red" }, el("span", {}, texto)) : "");
     };
 
-    // Passo 1 · Atividade
-    function passoAtividade() {
-      return el(
-        "div",
-        { class: "form-grid" },
-        el("div", { class: "field" }, el("label", {}, "Turma"), el("input", { type: "text", value: t.nome, disabled: true, "aria-label": "Turma" })),
-        el("div", { class: "field" }, el("label", { for: "f-data" }, "Data"), data),
-        el("div", { class: "field" }, el("label", {}, "Horário"), el("input", { type: "text", value: `${hora(t.hora_inicio)}–${hora(t.hora_fim)}`, disabled: true, "aria-label": "Horário" })),
-        el("div", { class: "field" }, el("label", {}, "Local"), el("input", { type: "text", value: t.espaco, disabled: true, "aria-label": "Local" })),
-        el("div", { class: "field wide" }, el("label", { for: "f-conteudo" }, "Conteúdo e ocorrências"), conteudo),
-      );
-    }
-
-    // Passo 2 · Chamada
+    // Quem veio? · três botões por pessoa; com Justif., o campo do motivo.
     function linhaDaPessoa({ pessoa_id, pessoa }) {
-      const idCampo = `att-${pessoa_id}`;
-      const atual = presencas.get(pessoa_id) || {};
-      const escolha = el(
-        "select",
-        { id: idCampo, name: idCampo, required: true },
-        el("option", { value: "" }, "Selecionar"),
-        PRESENCAS.map(([rotulo]) => el("option", { value: rotulo }, rotulo)),
-      );
-      escolha.value = atual.opcao || "";
       const motivo = el("input", {
         type: "text",
         name: `motivo-${pessoa_id}`,
@@ -382,114 +390,64 @@ export function mostrarRegistro(
         placeholder: "Motivo da falta",
         maxlength: 1000,
         "aria-label": `Motivo da falta de ${pessoa}`,
-        hidden: atual.opcao !== "Falta justificada",
+        hidden: true,
       });
-      motivo.value = atual.motivo || "";
-      const registrar = () => {
-        presencas.set(pessoa_id, { opcao: escolha.value, motivo: motivo.value });
-        motivo.hidden = escolha.value !== "Falta justificada";
-      };
-      escolha.addEventListener("change", registrar);
-      motivo.addEventListener("input", registrar);
-      return el(
-        "div",
-        { class: "attendance" },
-        el("div", { class: "person" }, avatar(pessoa, "green"), el("label", { for: idCampo }, pessoa)),
-        el("div", { class: "attendance-escolha" }, escolha, motivo),
-      );
-    }
-
-    function passoChamada() {
-      pessoas = matriculadosNaData(turma, data.value);
-      const todosPresentes = () => {
-        for (const p of pessoas) presencas.set(p.pessoa_id, { opcao: "Presente", motivo: "" });
-        desenhar();
-      };
-      return el(
-        "div",
-        {},
+      const botoes = PRESENCAS.map(([opcao, rotulo]) =>
         el(
-          "div",
-          { class: "row-top" },
-          el("h2", {}, "Quem participou?"),
-          el("button", { type: "button", class: "btn small", onclick: todosPresentes }, "Marcar todos presentes"),
+          "button",
+          {
+            type: "button",
+            class: "seg-opt",
+            "aria-pressed": "false",
+            onclick: () => {
+              presencas.set(pessoa_id, { opcao, motivo: motivo.value });
+              redesenhar();
+            },
+          },
+          rotulo,
         ),
-        el("p", { class: "muted" }, `Turma ${t.nome} · ${dataBr(data.value)}`),
-        pessoas.length ? pessoas.map(linhaDaPessoa) : vazio("Ninguém matriculado nessa data", "Volte e confira a data do encontro."),
+      );
+      function redesenhar() {
+        const atual = presencas.get(pessoa_id)?.opcao || "";
+        botoes.forEach((b, i) => b.setAttribute("aria-pressed", String(PRESENCAS[i][0] === atual)));
+        motivo.hidden = atual !== "Falta justificada";
+      }
+      redesenhos.push(redesenhar);
+      motivo.addEventListener("input", () => presencas.set(pessoa_id, { ...presencas.get(pessoa_id), motivo: motivo.value }));
+      return el(
+        "div",
+        { class: "attendance", "data-pessoa": pessoa_id },
+        el("div", { class: "person" }, avatar(pessoa, "green"), el("strong", {}, pessoa)),
+        el("div", { class: "attendance-escolha" }, el("div", { class: "seg", role: "group", "aria-label": `Presença de ${pessoa}` }, botoes), motivo),
       );
     }
 
-    // Passo 3 · Evidências
-    function passoEvidencias() {
-      const lista = el("div", { id: "registro-evidencias-lista" });
-      const montar = () =>
-        lista.replaceChildren(
-          ...arquivos.map((arquivo, indice) =>
-            el(
-              "div",
-              { class: "file-item" },
-              el("span", {}, arquivo.name, el("small", {}, tamanhoLegivel(arquivo.size))),
-              el("button", { type: "button", class: "btn small", onclick: () => (arquivos.splice(indice, 1), montar()) }, "Remover"),
-            ),
+    const todosPresentes = () => {
+      for (const p of pessoas) presencas.set(p.pessoa_id, { opcao: "Presente", motivo: "" });
+      redesenhos.forEach((r) => r());
+    };
+
+    // Fotos (opcional)
+    const listaDeArquivos = el("div", { id: "registro-evidencias-lista" });
+    const montarArquivos = () =>
+      listaDeArquivos.replaceChildren(
+        ...arquivos.map((arquivo, indice) =>
+          el(
+            "div",
+            { class: "file-item" },
+            el("span", {}, arquivo.name, el("small", {}, tamanhoLegivel(arquivo.size))),
+            el("button", { type: "button", class: "btn small", onclick: () => (arquivos.splice(indice, 1), montarArquivos()) }, "Remover"),
           ),
-        );
-      const seletor = el("input", { id: "registro-evidencias", name: "evidencias", type: "file", multiple: true, accept: "image/*,.pdf", "aria-label": "Adicionar evidências" });
-      seletor.addEventListener("change", () => {
-        const escolhidos = [...seletor.files];
-        arquivos.push(...escolhidos.filter((a) => !validarArquivo(a)));
-        seletor.value = "";
-        mostrarErro(escolhidos.map(validarArquivo).filter(Boolean).join(" "));
-        montar();
-      });
-      montar();
-      return el(
-        "div",
-        {},
-        el("h2", {}, "Evidências do encontro"),
-        el("p", { class: "muted" }, "Vincule fotos e documentos à atividade."),
-        aviso("Os anexos recebem programa, atividade, autor e data."),
-        el("div", { class: "dropzone" }, el("p", {}, "Adicionar fotos ou documentos"), seletor, el("p", {}, el("small", {}, "Até 5 MB por arquivo · fotos ou PDF"))),
-        lista,
+        ),
       );
-    }
-
-    // Passo 4 · Revisão
-    function passoRevisao() {
-      const marcadas = presencasParaApi(pessoas, presencas);
-      const presentes = marcadas.filter((p) => p.presente).length;
-      const detalhes = [
-        ["Turma", t.nome],
-        ["Data", `${dataBr(data.value)} · ${hora(t.hora_inicio)}`],
-        ["Presentes", String(presentes)],
-        ["Ausências", String(marcadas.length - presentes)],
-        ["Evidências", `${arquivos.length} arquivo(s)`],
-        ["Local", t.espaco],
-      ];
-      return el(
-        "div",
-        {},
-        el("h2", {}, "Está tudo certo?"),
-        el("p", { class: "muted" }, "Revise o encontro antes de concluir."),
-        el("dl", { class: "details" }, detalhes.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
-        el("p", {}, conteudo.value.trim()),
-        online()
-          ? aviso("Ao concluir, o registro é guardado no dispositivo e enviado em seguida.")
-          : aviso("Você está sem conexão. O registro ficará na fila local até a sincronização.", "amber"),
-      );
-    }
-
-    const PASSO = { 1: passoAtividade, 2: passoChamada, 3: passoEvidencias, 4: passoRevisao };
-
-    function desenhar() {
-      marcador.replaceChildren(stepper(passo));
-      corpo.replaceChildren(PASSO[passo]());
-      const voltar =
-        passo > 1
-          ? el("button", { type: "button", class: "btn", onclick: () => (mostrarErro(""), (passo -= 1), desenhar()) }, "Voltar")
-          : el("a", { class: "btn", href: voltarAgenda }, "Cancelar");
-      const rotulo = passo < 4 ? "Continuar" : online() ? "Concluir atividade" : "Salvar no dispositivo";
-      acoes.replaceChildren(voltar, el("button", { type: "submit", class: "btn primary" }, rotulo));
-    }
+    const seletor = el("input", { id: "registro-evidencias", name: "evidencias", type: "file", multiple: true, accept: "image/*,.pdf", "aria-label": "Adicionar foto ou documento" });
+    seletor.addEventListener("change", () => {
+      const escolhidos = [...seletor.files];
+      arquivos.push(...escolhidos.filter((a) => !validarArquivo(a)));
+      seletor.value = "";
+      mostrarErro(escolhidos.map(validarArquivo).filter(Boolean).join(" "));
+      montarArquivos();
+    });
 
     async function concluir(botao) {
       botao.disabled = true;
@@ -498,7 +456,7 @@ export function mostrarRegistro(
           programaId,
           turmaId,
           turma: t.nome,
-          data: data.value,
+          data,
           conteudo: conteudo.value.trim(),
           presencas: presencasParaApi(pessoas, presencas),
           evidencias: arquivos.map((arquivo) => ({ arquivo, nome: arquivo.name })),
@@ -516,22 +474,26 @@ export function mostrarRegistro(
       ir("/sincronizacao");
     }
 
+    const barra = acoes({ principal: { rotulo: "Salvar chamada", aoClicar: () => salvar() } });
+    const botaoSalvar = barra.querySelector(".btn.primary");
+
+    function salvar() {
+      if (botaoSalvar.disabled) return undefined;
+      const problema = validarChamada({ data, conteudo: conteudo.value, presencas, pessoas }, hoje);
+      if (problema) return mostrarErro(problema);
+      mostrarErro("");
+      return concluir(botaoSalvar);
+    }
+
     function enviar(evento) {
       evento.preventDefault();
       // O app tem um tratador global de submit para os formulários do protótipo.
       evento.stopPropagation();
-      if (passo === 1) pessoas = matriculadosNaData(turma, data.value);
-      const problema = validarPasso(passo, { data: data.value, conteudo: conteudo.value, presencas, pessoas }, hoje);
-      if (problema) return mostrarErro(problema);
-      mostrarErro("");
-      if (passo < 4) {
-        passo += 1;
-        return desenhar();
-      }
-      return concluir(evento.submitter || acoes.querySelector("button[type=submit]"));
+      return salvar();
     }
 
-    desenhar();
+    montarArquivos();
+    const quando = data === hoje ? "Hoje" : `${diaDaSemana(data)} ${dataBr(data)}`;
     return el(
       "div",
       { class: "stack" },
@@ -539,13 +501,38 @@ export function mostrarRegistro(
       el(
         "section",
         { class: "card wizard" },
-        marcador,
-        el("form", { id: "registro-encontro", novalidate: true, onsubmit: enviar }, el("div", { class: "form-body" }, erro, corpo), acoes),
+        el(
+          "form",
+          { id: "registro-encontro", novalidate: true, onsubmit: enviar },
+          el(
+            "div",
+            { class: "form-body" },
+            el("div", { class: "chamada-cabecalho" }, el("strong", {}, t.nome), el("small", {}, `${quando}, ${hora(t.hora_inicio)}–${hora(t.hora_fim)} · ${t.espaco}`)),
+            erro,
+            el(
+              "div",
+              {},
+              el("div", { class: "row-top" }, el("h2", {}, "Quem veio?"), el("button", { type: "button", class: "btn btn--sec small", onclick: todosPresentes }, "Todos presentes")),
+              pessoas.length ? pessoas.map(linhaDaPessoa) : vazio("Ninguém matriculado nessa data", "Confira a data do encontro na agenda."),
+            ),
+            el("div", {}, el("h2", {}, "O que aconteceu?"), el("div", { class: "field" }, el("label", { for: "f-conteudo" }, "Conteúdo e ocorrências"), conteudo)),
+            el(
+              "div",
+              {},
+              el("h2", {}, "Fotos"),
+              el("p", { class: "muted" }, "Opcional. Até 5 MB por arquivo, fotos ou PDF."),
+              el("div", { class: "dropzone" }, el("p", {}, "Adicionar foto ou documento"), seletor),
+              listaDeArquivos,
+            ),
+            online() ? null : aviso("Sem conexão: a chamada fica salva no celular e é enviada quando a internet voltar.", "amber"),
+            el("div", { class: "acoes-direita chamada-salvar" }, barra),
+          ),
+        ),
       ),
     );
   }
 
-  return carregarNaTela(container, () => consultarComCopia(`turma:${programaId}:${turmaId}`, () => chamadas.obterTurma(programaId, turmaId)), assistente);
+  return carregarNaTela(container, () => consultarComCopia(`turma:${programaId}:${turmaId}`, () => chamadas.obterTurma(programaId, turmaId)), pagina);
 }
 
 // --- Fila local ----------------------------------------------------------------------
