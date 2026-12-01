@@ -1,11 +1,13 @@
 import os
-import uuid
 
 import boto3
 import psycopg
 from botocore.client import Config
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from .storage import build_public_file_url, get_r2_config, sanitize_file_name
+from fastapi import APIRouter, HTTPException
+from .storage import get_r2_config
+
+# Sem rota de upload aqui: o antigo POST /files aceitava arquivo sem login no mesmo
+# bucket dos comprovantes. Comprovantes entram só pelas rotas do Financeiro, com sessão.
 
 APP_NAME = os.getenv("APP_NAME", "Pratica-em-ES-MDCA")
 
@@ -83,36 +85,3 @@ def storage_health():
         raise HTTPException(status_code=503, detail="R2 indisponível") from erro
 
     return {"status": "ok", "storage": "connected", "bucket": config.bucket_name}
-
-
-@router.post("/files")
-async def upload_file(
-    arquivo: UploadFile = File(...),
-    pasta: str = Form("uploads"),
-):
-    conteudo = await arquivo.read()
-    if not conteudo:
-        raise HTTPException(status_code=400, detail="Arquivo vazio.")
-
-    nome_original = sanitize_file_name(arquivo.filename or "arquivo")
-    pasta_limpa = sanitize_file_name(pasta.strip().strip("/") or "uploads")
-    chave = f"{pasta_limpa}/{uuid.uuid4()}-{nome_original}"
-
-    try:
-        client, config = get_r2_client()
-        client.put_object(
-            Bucket=config.bucket_name,
-            Key=chave,
-            Body=conteudo,
-            ContentType=arquivo.content_type or "application/octet-stream",
-        )
-    except Exception as erro:
-        raise HTTPException(status_code=503, detail="Falha ao enviar arquivo para o R2") from erro
-
-    return {
-        "filename": nome_original,
-        "key": chave,
-        "url": build_public_file_url(config.public_url, chave) if config.public_url else None,
-        "content_type": arquivo.content_type,
-        "size": len(conteudo),
-    }

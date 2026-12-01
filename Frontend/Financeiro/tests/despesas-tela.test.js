@@ -36,7 +36,7 @@ let respostas;
 function preparar() {
   lancamentos = [
     base("l1"),
-    base("l2", { orcamento_id: "o2", projeto_id: "p2", valor: 86, descricao: "Lanche da oficina", categoria: "Alimentação", autor_id: "jessica-lima", criado_em: "2026-11-10T12:00:00Z" }),
+    base("l2", { orcamento_id: "o2", projeto_id: "p2", valor: 86, descricao: "Lanche da oficina", categoria: "Alimentação", autor_id: "jessica-lima", autor_nome: "Jéssica Lima Prado", criado_em: "2026-11-10T12:00:00Z" }),
     base("l3", { status: "aprovado", valor: 48, descricao: "Passagens", categoria: "Transporte", aprovado_em: haDias(9) }),
     base("l4", { status: "aprovado", valor: 86, descricao: "Lanche aprovado", aprovado_em: haDias(2) }),
     base("l5", { status: "aprovado", valor: 12, descricao: "Já conciliada", conciliado: true, aprovado_em: haDias(20) }),
@@ -130,8 +130,9 @@ test("test_coordenacao_abre_em_aguardando (pede status=pendente)", async () => {
   assert.equal(seletor.selectedOptions[0].textContent, "Aguardando aprovação");
   assert.deepEqual([...seletor.options].map((o) => o.textContent), ["Aguardando aprovação", "Aprovadas", "Rejeitadas", "Todas"]);
   assert.equal(linhas().length, 2);
-  // Quem espera há mais tempo primeiro.
-  assert.match(linhas()[0].textContent, /Lanche da oficina.*Jessica Lima · Arte e Cultura · Alimentação.*R\$\s86,00/);
+  // Quem espera há mais tempo primeiro. Quem lançou: o nome da conta (autor_nome) ou, sem
+  // conta, o montado do id.
+  assert.match(linhas()[0].textContent, /Lanche da oficina.*Jéssica Lima Prado · Arte e Cultura · Alimentação.*R\$\s86,00/);
   assert.match(linhas()[1].textContent, /Bolas e coletes.*Marcos Vieira · Esporte na Praça · Material.*R\$\s340,00/);
   assert.equal(document.querySelector("[data-contador]").textContent, "2");
 });

@@ -159,6 +159,10 @@ test("test_frase_aprovacao e demais frases", () => {
   assert.equal(fraseDoEvento({ quem: "Paula", codigo: "download_documento", acao: "x", alvo: "Doc" }).frase, "Paula baixou um documento de pessoa atendida");
   assert.deepEqual(fraseDoEvento({ quem: "Ana Souza", codigo: "inventado", acao: "Fez algo", alvo: "Detalhe" }), { frase: "Ana Souza · Fez algo", detalhe: "Detalhe" });
   assert.equal(fraseDoEvento({ quem: null, codigo: "inventado", acao: "Fez algo", alvo: null }).frase, "— · Fez algo");
+  assert.deepEqual(
+    fraseDoEvento({ quem: null, codigo: "login_bloqueado", acao: "Login bloqueado por muitas tentativas", alvo: "ana@mdca.org.br" }),
+    { frase: "Alguém teve o login bloqueado por muitas tentativas", detalhe: "ana@mdca.org.br" },
+  );
 });
 
 test("páginas: Próxima pede a página seguinte", async () => {

@@ -269,15 +269,15 @@ def test_lancamento_inexistente_retorna_404():
 # --- Papéis e autenticação (mesmo padrão da T-15) ---------------------------
 
 
-@pytest.mark.parametrize("papel", ["coordenacao", "direcao", "COORDENACAO", " direcao "])
-def test_coordenacao_e_direcao_podem_rejeitar(papel):
+@pytest.mark.parametrize("papel", ["coordenacao", "COORDENACAO", " coordenacao "])
+def test_coordenacao_pode_rejeitar(papel):
     lancamento = pendente()
     criar_orcamento(lancamento)
 
     assert rejeitar(lancamento.id, {"motivo": "Ok."}, papel=papel).status_code == 200
 
 
-@pytest.mark.parametrize("papel", ["educador", "voluntario_financeiro", "admin", "", None])
+@pytest.mark.parametrize("papel", ["direcao", "educador", "voluntario_financeiro", "admin", "", None])
 def test_outros_papeis_recebem_403_e_nada_muda(papel):
     lancamento = pendente()
     criar_orcamento(lancamento)

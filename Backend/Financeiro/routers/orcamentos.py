@@ -312,4 +312,4 @@ def editar_orcamento(
 
 # As rotas antigas POST /orcamentos/{id}/lancamentos/{id}/aprovar e
 # .../reverter-aprovacao (T-07) foram removidas: não pediam login. A aprovação é
-# PATCH /lancamentos/{id}/aprovar, que exige o papel de Coordenação ou Direção.
+# PATCH /lancamentos/{id}/aprovar, que exige o papel de Coordenação.

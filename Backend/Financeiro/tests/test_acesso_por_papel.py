@@ -187,12 +187,26 @@ def test_coordenacao_ve_todos_os_programas(orcamentos, quem):
         assert client.get(f"/orcamentos/{orcamento_id}", headers=sessao_de(quem)).status_code == 200
 
 
-def test_coordenacao_e_direcao_aprovam(orcamentos):
+def test_so_a_coordenacao_aprova_e_rejeita(orcamentos):
+    """Como na tela: a Coordenação decide; a Direção acompanha, sem aprovar nem rejeitar."""
     primeiro = lancar(orcamentos["p-1"], "marcos").json()["id"]
     segundo = lancar(orcamentos["p-2"], "ana").json()["id"]
 
+    assert client.patch(f"/lancamentos/{primeiro}/aprovar", headers=sessao_de("jane")).status_code == 403
+    assert client.patch(f"/lancamentos/{primeiro}/rejeitar", json={"motivo": "x"}, headers=sessao_de("jane")).status_code == 403
     assert client.patch(f"/lancamentos/{primeiro}/aprovar", headers=sessao_de("luana")).status_code == 200
-    assert client.patch(f"/lancamentos/{segundo}/aprovar", headers=sessao_de("jane")).status_code == 200
+    assert client.patch(f"/lancamentos/{segundo}/rejeitar", json={"motivo": "Sem nota"}, headers=sessao_de("luana")).status_code == 200
+
+
+def test_coordenacao_e_voluntario_importam_extrato(orcamentos):
+    """Como na tela de Despesas: a Coordenação (pelo ⋯) e o voluntário importam."""
+    def csv(dia):
+        return {"arquivo": ("extrato.csv", f"data;descricao;valor\n2026-10-{dia};PIX;10,00\n".encode(), "text/csv")}
+
+    for quem in ("jane", "marcos"):
+        assert client.post("/extrato", files=csv("05"), headers=sessao_de(quem)).status_code == 403, quem
+    assert client.post("/extrato", files=csv("06"), headers=sessao_de("luana")).status_code == 201
+    assert client.post("/extrato", files=csv("07"), headers=sessao_de("vera")).status_code == 201
 
 
 # --- Voluntário financeiro não aprova ------------------------------------------------

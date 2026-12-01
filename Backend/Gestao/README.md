@@ -34,8 +34,9 @@ Gestao/
   [`Backend/Shared/migrations`](../Shared/migrations) (head único, compartilhado com
   o Financeiro). O código de Gestão só lê e grava.
 - Sem `DATABASE_URL` configurada ou com o banco fora do ar, as rotas respondem 503.
-- Autenticação provisória: o mesmo token de serviço do Financeiro
-  (`FINANCEIRO_API_TOKEN`), até o login único (T-35) e o RBAC (T-33).
+- Autenticação: a sessão do login único (T-35), a mesma do Financeiro. O token de
+  serviço (`FINANCEIRO_API_TOKEN`) só vale em testes e scripts locais; no Cloud Run a API
+  o ignora (ver [`docs/login.md`](../../docs/login.md)).
 
 ## Rotas
 

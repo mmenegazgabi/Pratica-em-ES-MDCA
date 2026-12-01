@@ -8,7 +8,7 @@ import { el, limpar } from "../base/dom.js";
 import { icone } from "../base/icones.js";
 import { definirContador } from "../base/contador.js";
 import { formatarData, formatarDataCurta, formatarMoeda, tempoRelativo } from "../base/formatar.js";
-import { nomeDoAutor } from "../base/sessao.js";
+import { nomeDeQuemLancou } from "../base/sessao.js";
 import {
   aprovarLancamento,
   baixarArquivo,
@@ -445,7 +445,7 @@ export async function mostrar(container, { parametros = {}, sessao, navegar }) {
     const dados = [linhaDeDados("Programa", nomeDoPrograma(meta)), linhaDeDados("Categoria", detalhe?.categoria || meta.categoria)];
     const data = detalhe?.data_despesa || meta.data_despesa;
     if (data) dados.push(linhaDeDados("Data", formatarData(data), "num"));
-    const autor = nomeDoAutor(meta.autor_id);
+    const autor = nomeDeQuemLancou(meta);
     if (autor) dados.push(linhaDeDados("Lançada por", autor));
     return el(
       "aside",
@@ -516,7 +516,7 @@ export async function mostrar(container, { parametros = {}, sessao, navegar }) {
   }
 
   function detalheDaLinha(l, agora) {
-    if (ehCoordenacao) return [nomeDoAutor(l.autor_id), nomeDoPrograma(l), l.categoria].filter(Boolean).join(" · ");
+    if (ehCoordenacao) return [nomeDeQuemLancou(l), nomeDoPrograma(l), l.categoria].filter(Boolean).join(" · ");
     if (l.conciliado) return "conciliada";
     return l.aprovado_em ? `aprovada ${tempoRelativo(l.aprovado_em, agora)}` : "";
   }

@@ -14,11 +14,18 @@ O que ele cria (tudo com id começando em ``demo-``, para não se misturar aos d
   identificador, ele é usado; não cria outro);
 - um orçamento de 2026 em cada programa que ainda não tem orçamento;
 - no Divertidamente, lançamentos do Marcos em todos os estados: aprovados (um deles
-  conciliado), pendentes e um rejeitado com motivo, com as notificações.
+  conciliado), pendentes e um rejeitado com motivo, com as notificações;
+- no Divertidamente, um plano de ação com metas e o realizado de cada uma, para a
+  Visão integrada mostrar a execução física ao lado da financeira.
+
+Os arquivos usados na demonstração ao vivo ficam em ``scripts/demonstracao/``: o cupom
+que o educador fotografa e o extrato que o voluntário importa.
 
 Pode rodar mais de uma vez: o que já existe fica como está. ``--remover`` apaga o que o
-script criou (os ids ``demo-``). Os registros de auditoria ficam, porque a trilha não
-aceita exclusão.
+script criou (os ids ``demo-``) e os itens do extrato de demonstração importados durante a
+apresentação (as linhas de ``scripts/demonstracao/extrato-demonstracao.csv`` e as que foram
+conciliadas com despesas de demonstração). Os registros de auditoria ficam, porque a
+trilha não aceita exclusão.
 
 Uso (na raiz do repositório, com a DATABASE_URL no ambiente ou no Backend/.env):
 
@@ -36,6 +43,7 @@ from datetime import date
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1] / "Backend"
+EXTRATO_DA_DEMONSTRACAO = Path(__file__).resolve().parent / "demonstracao" / "extrato-demonstracao.csv"
 sys.path.insert(0, str(BACKEND))
 
 SENHA_MINIMA = 8
@@ -79,6 +87,20 @@ LANCAMENTOS = [
     (230.50, "Oficinas e eventos", "Material da festa junina", date(2026, 6, 20), "pendente"),
     (412.80, "Materiais", "Jogos pedagógicos", date(2026, 9, 2), "pendente"),
 ]
+
+
+# Plano de ação do Divertidamente: (objetivo, ação, [(meta, planejado, unidade, [realizados])]).
+PLANO = (
+    "demo-objetivo-1",
+    "Fortalecer o vínculo das famílias com o programa",
+    "demo-acao-1",
+    "Encontros mensais com as famílias e oficinas com as crianças",
+    "Famílias presentes nos encontros e crianças nas oficinas",
+    [
+        ("demo-meta-1", "Famílias participando dos encontros", 40, "famílias", [(date(2026, 3, 28), 12), (date(2026, 6, 20), 10), (date(2026, 9, 26), 8)]),
+        ("demo-meta-2", "Oficinas de arte realizadas", 24, "oficinas", [(date(2026, 4, 30), 6), (date(2026, 8, 31), 8)]),
+    ],
+)
 
 
 def _banco():
@@ -231,6 +253,46 @@ def _orcamento_e_lancamentos(conexao, programa_id: str, dados, com_lancamentos: 
     )
 
 
+def _plano_de_acao(conexao, programa_id: str) -> None:
+    """Objetivo, ação, metas e o realizado no Divertidamente (só se o plano ainda não existe)."""
+    import sqlalchemy as sa
+
+    objetivo_id, objetivo, acao_id, acao, resultado, metas = PLANO
+    if conexao.execute(sa.text("SELECT 1 FROM objetivos WHERE id = :id"), {"id": objetivo_id}).first():
+        print("  plano de ação do Divertidamente: já existia (nada mudou)")
+        return
+    conexao.execute(
+        sa.text("INSERT INTO objetivos (id, programa_id, descricao) VALUES (:id, :p, :d)"),
+        {"id": objetivo_id, "p": programa_id, "d": objetivo},
+    )
+    conexao.execute(
+        sa.text(
+            "INSERT INTO acoes (id, objetivo_id, descricao, periodo_inicio, periodo_fim, resultado_esperado, periodicidade) "
+            "VALUES (:id, :o, :d, '2026-01-01', '2026-12-31', :r, 'mensal')"
+        ),
+        {"id": acao_id, "o": objetivo_id, "d": acao, "r": resultado},
+    )
+    for meta_id, descricao, planejado, unidade, realizados in metas:
+        conexao.execute(
+            sa.text("INSERT INTO metas (id, acao_id, descricao, valor_planejado, unidade) VALUES (:id, :a, :d, :v, :u)"),
+            {"id": meta_id, "a": acao_id, "d": descricao, "v": planejado, "u": unidade},
+        )
+        for numero, (dia, valor) in enumerate(realizados, start=1):
+            conexao.execute(
+                sa.text("INSERT INTO registros_meta (id, meta_id, data, valor_realizado) VALUES (:id, :m, :d, :v)"),
+                {"id": f"{meta_id}-registro-{numero}", "m": meta_id, "d": dia, "v": valor},
+            )
+    print(f"  plano de ação do Divertidamente: {len(metas)} metas com o realizado")
+
+
+def _linhas_do_extrato_da_demonstracao():
+    """(data, descrição, valor em centavos) de cada linha do CSV usado na apresentação."""
+    from Financeiro.extrato import ler_csv
+
+    itens = ler_csv(EXTRATO_DA_DEMONSTRACAO.read_bytes())
+    return [(i.data, i.descricao, round(i.valor * 100)) for i in itens]
+
+
 def carregar(sim: bool, redefinir: bool) -> None:
     import sqlalchemy as sa
 
@@ -256,6 +318,8 @@ def carregar(sim: bool, redefinir: bool) -> None:
                     {"p": programa_id},
                 )
             _orcamento_e_lancamentos(conexao, programa_id, dados, com_lancamentos=dados["nome"] == "Divertidamente")
+            if dados["nome"] == "Divertidamente":
+                _plano_de_acao(conexao, programa_id)
     print("Pronto. Entre com os e-mails acima e a senha que você definiu.")
 
 
@@ -266,7 +330,26 @@ def remover(sim: bool) -> None:
     _confirmar("Vou APAGAR os dados de demonstração (ids demo-) deste banco.", sim)
     with motor.begin() as conexao:
         apagados = {}
+        # Extrato da apresentação: as linhas do CSV de demonstração e o que foi conciliado
+        # com despesas de demonstração (antes de apagar as despesas, que soltam o vínculo).
+        extrato = 0
+        for dia, descricao, centavos in _linhas_do_extrato_da_demonstracao():
+            extrato += conexao.execute(
+                sa.text("DELETE FROM extrato_itens WHERE data = :d AND descricao = :t AND round(valor * 100) = :c"),
+                {"d": dia, "t": descricao, "c": centavos},
+            ).rowcount
+        extrato += conexao.execute(
+            sa.text(
+                "DELETE FROM extrato_itens WHERE conciliado_com IN "
+                "(SELECT id FROM lancamentos WHERE id LIKE 'demo-%' OR orcamento_id LIKE 'demo-%')"
+            )
+        ).rowcount
+        apagados["extrato_itens"] = extrato
         for tabela, filtro in (
+            ("registros_meta", "meta_id LIKE 'demo-%'"),
+            ("metas", "id LIKE 'demo-%'"),
+            ("acoes", "id LIKE 'demo-%'"),
+            ("objetivos", "id LIKE 'demo-%'"),
             ("lancamentos", "id LIKE 'demo-%' OR orcamento_id LIKE 'demo-%'"),
             ("orcamentos", "id LIKE 'demo-%'"),
             ("vinculos_equipe", "id LIKE 'demo-%' OR usuario_id LIKE 'demo-%'"),

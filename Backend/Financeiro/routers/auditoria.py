@@ -119,12 +119,13 @@ class AuditoriaPaginada(BaseModel):
 
 def _alvo(linha: Dict[str, Any]) -> Optional[str]:
     """O que a tela mostra em "Detalhe": a descrição gravada ou, nos eventos de contas,
-    o nome da conta (ou o e-mail digitado, numa tentativa de entrar sem sucesso)."""
+    o nome da conta (ou o e-mail digitado, numa tentativa de entrar sem sucesso ou num
+    login bloqueado)."""
     if linha.get("descricao"):
         return linha["descricao"]
     if linha.get("alvo_nome"):
         return linha["alvo_nome"]
-    if linha.get("acao") == "login_falhou":
+    if linha.get("acao") in ("login_falhou", "login_bloqueado"):
         return linha.get("alvo_id")
     return None
 

@@ -54,7 +54,7 @@ Exemplo:
 
 ```bash
 curl -X POST https://<api>/lancamentos \
-  -H "Authorization: Bearer $FINANCEIRO_API_TOKEN" \
+  -H "Authorization: Bearer $MDCA_TOKEN" \
   -F orcamento_id=<id> -F valor=150.75 -F descricao="Lanche da oficina" \
   -F categoria=materiais -F data_despesa=2026-10-10 \
   -F comprovante=@nota.jpg
@@ -65,7 +65,7 @@ curl -X POST https://<api>/lancamentos \
 | Rota | Quem pode | O que faz |
 |---|---|---|
 | `GET /lancamentos/{id}` | qualquer usuário autenticado | Devolve `status`, `status_descricao`, `motivo_rejeicao` e `comprovante_url`. É onde quem lançou vê o motivo. |
-| `PATCH /lancamentos/{id}/rejeitar` | `coordenacao` ou `direcao` (cabeçalho `X-Papel-Usuario`, como na T-15) | Corpo JSON `{"motivo": "..."}`. Só lançamento **pendente** pode ser rejeitado. |
+| `PATCH /lancamentos/{id}/rejeitar` | `coordenacao` (a Direção acompanha, não decide; ver `permissoes-financeiro.md`) | Corpo JSON `{"motivo": "..."}`. Só lançamento **pendente** pode ser rejeitado. |
 
 - Sem motivo (sem corpo, `{}`, `null`, vazio ou só espaços): HTTP 400
   `"Motivo da rejeição é obrigatório."`. Máximo de 500 caracteres.
@@ -76,17 +76,17 @@ curl -X POST https://<api>/lancamentos \
 
 ## Autenticação
 
-As rotas aceitam a sessão do login único (`docs/login.md`) ou, no modo serviço, o token de serviço:
+As rotas aceitam a sessão do login único (`docs/login.md`):
 
 ```
-Authorization: Bearer <FINANCEIRO_API_TOKEN>
+Authorization: Bearer <token da sessão>
 ```
 
-- O valor fica na variável de ambiente `FINANCEIRO_API_TOKEN` do Cloud Run e no
-  `Backend/.env` local. **Nunca no repositório nem no frontend publicado.**
-- Sem a variável configurada, as rotas respondem 503: a API falha fechada.
-- A sessão do login único é validada em `Backend/Financeiro/autenticacao.py`; o token de
-  serviço continua valendo para testes e scripts.
+- Localmente e nos testes, o token de serviço (`FINANCEIRO_API_TOKEN`, no `Backend/.env`)
+  também vale. **Em produção não**: no Cloud Run a API ignora o token de serviço (ver
+  `docs/login.md`, "Modo serviço"). Nunca no repositório nem no frontend publicado.
+- Sem sessões nem token configurados, as rotas respondem 503: a API falha fechada.
+- A sessão do login único é validada em `Backend/Financeiro/autenticacao.py`.
 
 Gerar um token:
 
@@ -94,13 +94,9 @@ Gerar um token:
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Configurar no Cloud Run (uma vez): Console do Google Cloud → Cloud Run →
-`pratica-em-es-mdca` → **Editar e implantar nova revisão** → **Variáveis e
-secrets** → adicionar `FINANCEIRO_API_TOKEN` → **Implantar**. O deploy
-automático da `main` preserva as variáveis existentes. O deploy manual
-(`scripts/deploy-backend.sh`) lê a variável do `Backend/.env`.
-
-Na documentação interativa (`/docs`), use o botão **Authorize** e cole o token.
+O token de serviço não vai mais para o Cloud Run (o `scripts/export-cloudrun-env.py`
+não o envia, e a API o ignora lá). Na documentação interativa (`/docs`), use o botão
+**Authorize** e cole o token de uma sessão (`POST /auth/entrar`).
 
 ## Verificação dos critérios de aceitação
 
@@ -114,7 +110,7 @@ Rodar a verificação contra o ambiente publicado (não precisa das chaves
 secretas do R2):
 
 ```bash
-FINANCEIRO_API_TOKEN=... R2_ACCOUNT_ID=... R2_BUCKET_NAME=mdca-arquivos \
+MDCA_TOKEN=<token de uma sessão> R2_ACCOUNT_ID=... R2_BUCKET_NAME=mdca-arquivos \
   python scripts/verify-comprovantes.py https://<url-do-cloud-run>
 ```
 
@@ -148,9 +144,7 @@ Para manter isso:
 
 ## Pendências fora desta task
 
-- **`POST /files` (em `Backend/Shared/infra_api.py`) continua sem autenticação**
-  e grava no mesmo bucket. Ele não permite ler arquivos, mas qualquer pessoa
-  pode encher o bucket, o que ameaça a camada gratuita. Como `Shared/` é dos dois
-  grupos, proteger ou remover essa rota precisa ser combinado com o Grupo 2.
-- A troca do token de serviço pelo login de usuários fica com a US-08.
+- ~~`POST /files` sem autenticação~~: removido. A rota gravava no mesmo bucket sem
+  login e só era usada pela página de teste da infra (`Frontend/Shared/infra-smoke.html`),
+  que perdeu o envio de arquivo. Comprovantes entram só pelas rotas do Financeiro.
 - Apagar o comprovante de um lançamento excluído fica com as tasks de lançamentos.

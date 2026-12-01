@@ -148,11 +148,11 @@ def test_aprovacoes_simultaneas_do_mesmo_lancamento_debitam_uma_unica_vez():
     assert orcamento.saldo == 800
 
 
-# --- Critério 3: apenas Coordenação ou Direção -------------------------------
+# --- Critério 3: apenas a Coordenação (a Direção acompanha pelo Painel) ------
 
 
-@pytest.mark.parametrize("papel", ["coordenacao", "direcao", " Direcao "])
-def test_coordenacao_e_direcao_podem_aprovar(papel):
+@pytest.mark.parametrize("papel", ["coordenacao", " Coordenacao "])
+def test_coordenacao_pode_aprovar(papel):
     lancamento = pendente()
     criar_orcamento(lancamento)
 
@@ -160,7 +160,7 @@ def test_coordenacao_e_direcao_podem_aprovar(papel):
 
 
 @pytest.mark.parametrize(
-    "papel", ["educador", "voluntario_financeiro", "admin", "", None]
+    "papel", ["direcao", "educador", "voluntario_financeiro", "admin", "", None]
 )
 def test_outros_papeis_recebem_403_e_nada_muda(papel):
     lancamento = pendente()

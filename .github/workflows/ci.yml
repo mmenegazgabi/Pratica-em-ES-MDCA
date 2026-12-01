@@ -93,9 +93,43 @@ jobs:
       - run: pip install -r Backend/Gestao/requirements.txt
       - run: pytest Backend/Gestao
 
+  # Testes das telas (Node + jsdom): o mesmo `npm test` que roda na máquina de cada um.
+  frontend-financeiro:
+    name: Frontend · Financeiro
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend/Financeiro
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/Financeiro/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  frontend-gestao:
+    name: Frontend · Gestão
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend/Gestao
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/Gestao/package-lock.json
+      - run: npm ci
+      - run: npm test
+
   deploy-backend:
     name: Backend · Deploy no Cloud Run
-    needs: [backend-infra, backend-financeiro, backend-gestao]
+    # As telas também precisam passar: o backend novo não sobe com uma tela quebrada.
+    needs: [backend-infra, backend-financeiro, backend-gestao, frontend-financeiro, frontend-gestao]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'mmenegazgabi/Pratica-em-ES-MDCA'
     runs-on: ubuntu-latest
     timeout-minutes: 20

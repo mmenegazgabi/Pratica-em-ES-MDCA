@@ -55,14 +55,19 @@ def _resposta(conexao: Connection, usuario_id: str, token: str, expira_em: datet
     }
 
 
-def _falhas_recentes(conexao: Connection, email: str, agora: datetime) -> int:
+def _recentes(conexao: Connection, acao: str, email: str, agora: datetime) -> int:
+    """Quantos eventos ``acao`` deste e-mail na janela de bloqueio."""
     return conexao.execute(
         sa.text(
-            "SELECT count(*) FROM log_auditoria WHERE modulo = :modulo AND acao = 'login_falhou' "
+            "SELECT count(*) FROM log_auditoria WHERE modulo = :modulo AND acao = :acao "
             "AND alvo_id = :email AND ocorrido_em > :desde"
         ),
-        {"modulo": auditoria.MODULO, "email": email, "desde": agora - JANELA_DE_FALHAS},
+        {"modulo": auditoria.MODULO, "acao": acao, "email": email, "desde": agora - JANELA_DE_FALHAS},
     ).scalar()
+
+
+def _falhas_recentes(conexao: Connection, email: str, agora: datetime) -> int:
+    return _recentes(conexao, "login_falhou", email, agora)
 
 
 @router.post("/entrar")
@@ -70,6 +75,13 @@ def entrar(corpo: EntrarEntrada, conexao: Connection = Depends(obter_conexao)) -
     agora = _agora()
     email = usuarios.normalizar_email(corpo.email)
     if _falhas_recentes(conexao, email, agora) >= FALHAS_PERMITIDAS:
+        # O bloqueio entra na trilha uma vez por janela: quem insiste não enche o log, e as
+        # tentativas bloqueadas não contam como falha (o bloqueio não se estende sozinho).
+        if not _recentes(conexao, "login_bloqueado", email, agora):
+            auditoria.registrar(
+                conexao, usuario_id=None, acao="login_bloqueado", alvo_tipo="usuario", alvo_id=email
+            )
+            conexao.commit()
         raise HTTPException(status_code=429, detail=MUITAS_TENTATIVAS)
 
     usuario = usuarios.por_email(conexao, email)

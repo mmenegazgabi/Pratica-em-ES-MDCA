@@ -259,3 +259,27 @@ def test_trilha_e_so_de_leitura(banco_financeiro):
     with banco_financeiro.connect() as c:
         with pytest.raises(sa.exc.DBAPIError):
             c.execute(sa.text("DELETE FROM log_auditoria"))
+
+
+# --- Nome de quem lançou (lista de lançamentos) ------------------------------------------
+
+
+def test_lista_de_lancamentos_traz_o_nome_da_conta_de_quem_lancou(banco_financeiro):
+    with banco_financeiro.begin() as c:
+        c.execute(sa.text("INSERT INTO usuarios (id, nome) VALUES ('marcos', 'Marcos Vieira')"))
+    orcamento = criar_orcamento()
+    lancar(orcamento)
+    lancar(orcamento, headers=tela("educador", "sem-conta"))
+
+    itens = client.get("/lancamentos", headers=COORD).json()
+
+    assert [(i["autor_id"], i["autor_nome"]) for i in itens] == [("marcos", "Marcos Vieira"), ("sem-conta", None)]
+
+
+def test_em_producao_o_token_de_servico_nao_vale_e_sem_sessao_e_401(banco_financeiro, monkeypatch):
+    """No Cloud Run, com sessões no banco: o token antigo recebe 401, como qualquer token inválido."""
+    monkeypatch.setenv("K_SERVICE", "pratica-em-es-mdca")
+    monkeypatch.delenv("MDCA_PERMITIR_TOKEN_DE_SERVICO", raising=False)
+
+    assert client.get("/orcamentos", headers=COORD).status_code == 401
+    assert client.get("/orcamentos").status_code == 401

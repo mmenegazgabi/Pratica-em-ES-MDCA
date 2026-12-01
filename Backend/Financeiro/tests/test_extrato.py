@@ -487,6 +487,7 @@ def test_referencia_livre_continua_aceita_e_nao_mexe_no_extrato():
     assert all(i["conciliado_com"] is None for i in listar().json())
     [evento] = trilha(acao="conciliar_lancamento")
     assert "item_extrato_id" not in evento["detalhes"]
+    assert evento["alvo"].endswith(" · EXT-2026-10-001")  # referência livre: como foi digitada
 
 
 def test_lancamento_nao_aprovado_nao_prende_o_item():
@@ -543,6 +544,9 @@ def test_conciliacao_com_item_registra_o_item_na_trilha():
     assert evento["alvo_id"] == lancamento_id
     assert evento["detalhes"]["item_extrato_id"] == item["id"]
     assert evento["detalhes"]["referencia_extrato"] == item["id"]
+    # O detalhe da tela é a linha do extrato (descrição · dia/mês), sem o id interno.
+    assert evento["alvo"].endswith(f"{item['descricao']} · {item['data'][8:10]}/{item['data'][5:7]}")
+    assert item["id"] not in evento["alvo"]
 
 
 # --- Só no banco ----------------------------------------------------------------

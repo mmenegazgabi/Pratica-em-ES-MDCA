@@ -68,6 +68,11 @@ export function nomeDoAutor(autorId) {
     .join(" ");
 }
 
+/** Nome de quem lançou: o da conta (`autor_nome`, da API) ou, sem conta, montado do id. */
+export function nomeDeQuemLancou(lancamento) {
+  return lancamento?.autor_nome || nomeDoAutor(lancamento?.autor_id);
+}
+
 // Telas que cada papel abre no Financeiro: só para a permissão de rota (base/rotas.js).
 // O menu é o único da plataforma (Shared/menu-plataforma.js). A Direção não tem Despesas:
 // quem aprova é a Coordenação (spec §6).

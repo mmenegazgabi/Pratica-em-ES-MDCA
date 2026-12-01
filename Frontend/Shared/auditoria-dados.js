@@ -130,6 +130,7 @@ const FRASES = {
   // Acesso e contas
   login: { verbo: "entrou no sistema" },
   login_falhou: { verbo: "tentou entrar sem sucesso" },
+  login_bloqueado: { verbo: "teve o login bloqueado por muitas tentativas" },
   logout: { verbo: "saiu do sistema" },
   primeiro_acesso: { verbo: "fez o primeiro acesso" },
   usuario_criado: { verbo: "cadastrou uma conta" },
