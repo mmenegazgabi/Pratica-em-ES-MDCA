@@ -159,11 +159,13 @@ def _exigir_periodo_livre(
     repositorio, projeto_id: str, inicio: date, fim: date, ignorar_id: Optional[str] = None
 ) -> None:
     """409 se a vigência cruza a de outro orçamento do mesmo programa (datas inclusivas)."""
-    for outro in repositorio.listar_orcamentos():
-        if outro.projeto_id != projeto_id or outro.id == ignorar_id:
-            continue
-        if vigencias_se_cruzam(inicio, fim, outro.data_inicio, outro.data_fim):
-            raise HTTPException(status_code=409, detail=MENSAGEM_PERIODO_CRUZADO)
+    # A trava do programa vale até o fim da transação (inclui a gravação que vem depois).
+    with repositorio.orcamentos_do_programa(projeto_id):
+        for outro in repositorio.orcamentos_do_projeto(projeto_id):
+            if outro.id == ignorar_id:
+                continue
+            if vigencias_se_cruzam(inicio, fim, outro.data_inicio, outro.data_fim):
+                raise HTTPException(status_code=409, detail=MENSAGEM_PERIODO_CRUZADO)
 
 
 def _nomes_dos_projetos(repositorio) -> dict:

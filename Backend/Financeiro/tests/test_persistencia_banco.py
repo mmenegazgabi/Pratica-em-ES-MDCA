@@ -447,6 +447,65 @@ def test_lancamento_espera_a_edicao_do_orcamento_e_respeita_a_vigencia_nova(banc
     assert consulta(banco_financeiro, "SELECT id FROM lancamentos") == []
 
 
+def test_criar_orcamento_espera_a_trava_do_programa_e_depois_recusa_o_periodo_cruzado(banco_financeiro):
+    """Outra requisição está criando orçamento no mesmo programa (trava aberta).
+
+    O POST espera; quando a outra grava e confirma, ele vê o período dela e responde 409,
+    em vez de gravar dois orçamentos que se cruzam.
+    """
+    import threading
+
+    from Financeiro.persistencia import RepositorioBanco
+
+    corpo = {"projeto_id": "p-1", "valor_total": 10, "data_inicio": "2026-01-01", "data_fim": "2026-12-31"}
+    resposta = {}
+
+    with banco_financeiro.connect() as conexao:
+        outra = RepositorioBanco(conexao)
+        with outra.orcamentos_do_programa("p-1"):
+            tarefa = threading.Thread(
+                target=lambda: resposta.setdefault("r", client.post("/orcamentos", json=corpo, headers=COORDENACAO))
+            )
+            tarefa.start()
+            tarefa.join(timeout=1.0)
+            assert tarefa.is_alive(), "o POST não esperou a trava do programa"
+            conexao.execute(
+                sa.text(
+                    "INSERT INTO orcamentos (id, projeto_id, valor_total, periodo_inicio, periodo_fim, categorias) "
+                    "VALUES ('o-outra', 'p-1', 10, '2026-06-01', '2027-05-31', '{}')"
+                )
+            )
+            outra.confirmar()
+        tarefa.join(timeout=10)
+
+    assert resposta["r"].status_code == 409
+    assert [i for (i,) in consulta(banco_financeiro, "SELECT id FROM orcamentos")] == ["o-outra"]
+
+
+def test_trava_de_um_programa_nao_segura_o_orcamento_de_outro(banco_financeiro):
+    import threading
+
+    from Financeiro.persistencia import RepositorioBanco
+
+    with banco_financeiro.begin() as conexao:
+        conexao.execute(sa.text("INSERT INTO projetos (id, nome, identificador) VALUES ('p-2', 'Outro', 'OUTRO')"))
+    corpo = {"projeto_id": "p-2", "valor_total": 10, "data_inicio": "2026-01-01", "data_fim": "2026-12-31"}
+    resposta = {}
+
+    with banco_financeiro.connect() as conexao:
+        outra = RepositorioBanco(conexao)
+        with outra.orcamentos_do_programa("p-1"):
+            tarefa = threading.Thread(
+                target=lambda: resposta.setdefault("r", client.post("/orcamentos", json=corpo, headers=COORDENACAO))
+            )
+            tarefa.start()
+            tarefa.join(timeout=5)
+            assert not tarefa.is_alive()
+        outra.confirmar()
+
+    assert resposta["r"].status_code == 201
+
+
 def lancar_sem_conferir(orcamento_id, categoria):
     return client.post(
         "/lancamentos",

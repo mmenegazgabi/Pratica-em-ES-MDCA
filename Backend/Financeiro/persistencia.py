@@ -151,6 +151,11 @@ class RepositorioMemoria:
         with _trava:
             yield
 
+    @contextmanager
+    def orcamentos_do_programa(self, projeto_id: str) -> Iterator[None]:
+        # Sem banco não há requisições em paralelo de verdade: nada a travar.
+        yield
+
     def listar_projetos(self) -> List[Projeto]:
         with _trava:
             return ordenar(list(self._projetos))
@@ -319,6 +324,17 @@ class RepositorioBanco:
         # Trava só até o fim da transação: impede dois cadastros com o mesmo nome
         # em requisições simultâneas, sem bloquear o resto do banco.
         self._executar("SELECT pg_advisory_xact_lock(hashtext('financeiro.cadastro_de_projetos'))")
+        yield
+
+    @contextmanager
+    def orcamentos_do_programa(self, projeto_id: str) -> Iterator[None]:
+        # Serializa criar/editar vigência de orçamentos do mesmo programa até o fim da
+        # transação: sem isso, duas requisições simultâneas leem "sem cruzamento" e as
+        # duas gravam períodos que se cruzam.
+        self._executar(
+            "SELECT pg_advisory_xact_lock(hashtext('financeiro.orcamento:' || :projeto))",
+            {"projeto": projeto_id},
+        )
         yield
 
     @staticmethod
