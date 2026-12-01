@@ -1,9 +1,10 @@
-// Avisos da equipe com os alertas reais (T-90 · US-06): o que entra nas notificações e na
-// Visão geral, quem vê, e quando a lista é buscada de novo.
+// Avisos da equipe com os alertas reais (T-90 · US-06) e os retornos vencidos da rede de
+// proteção (T-67 · US-08): o que entra nas notificações e na Visão geral, quem vê, e quando
+// a lista é buscada de novo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { comoAviso, criarAvisos } = await import("../base/avisos.js");
+const { DA_REDE, comoAviso, comoAvisoDaRede, criarAvisos } = await import("../base/avisos.js");
 
 const alerta = (id, extra = {}) => ({
   id,
@@ -114,4 +115,59 @@ test("trocar de perfil busca de novo, mesmo dentro da validade", async () => {
   await avisos.atualizar({ perfil: "social" });
   await avisos.atualizar({ perfil: "coord" });
   assert.equal(estado.buscas, 2);
+});
+
+// --- Rede de proteção (T-67) ---------------------------------------------------------
+
+const registroDaRede = (id, extra = {}) => ({
+  id,
+  programa_id: "p-1",
+  pessoa_id: "pe-lara",
+  pessoa: "Lara Oliveira",
+  tipo_nome: "Encaminhamento",
+  destino: "CRAS de referência",
+  prazo_retorno: "2026-11-27",
+  situacao: "retorno_vencido",
+  retorno_vencido: true,
+  ...extra,
+});
+
+test("o retorno vencido da rede vira aviso com o prazo e o destino no registro", () => {
+  assert.deepEqual(comoAvisoDaRede(registroDaRede("r-1")), {
+    id: "r-1",
+    title: "Retorno da rede em atraso",
+    description: "Encaminhamento de Lara (CRAS de referência) aguarda retorno desde 27/11/2026.",
+    type: "Rede de proteção",
+    status: "Em aberto",
+    person: "pe-lara",
+    programa: "p-1",
+    date: "2026-11-27",
+    link: "/rede/r-1",
+    origem: "api",
+  });
+  assert.equal(
+    comoAvisoDaRede(registroDaRede("r-2", { tipo_nome: "Visita domiciliar", destino: null })).description,
+    "Visita domiciliar de Lara aguarda retorno desde 27/11/2026.",
+  );
+});
+
+test("os avisos da rede ficam só com os retornos vencidos e somem quando o retorno chega", async () => {
+  const fila = [
+    [registroDaRede("r-1"), registroDaRede("r-2", { situacao: "aguardando_retorno", retorno_vencido: false })],
+    [],
+  ];
+  let redesenhos = 0;
+  const avisos = criarAvisos({
+    ...DA_REDE,
+    listar: async () => fila.shift(),
+    podeAcompanhar: () => true,
+    aoMudar: () => (redesenhos += 1),
+  });
+
+  await avisos.atualizar({ perfil: "social" });
+  assert.deepEqual(avisos.abertos().map((a) => a.link), ["/rede/r-1"]);
+
+  await avisos.atualizar({ perfil: "social", forcar: true });
+  assert.deepEqual(avisos.abertos(), []);
+  assert.equal(redesenhos, 2);
 });
