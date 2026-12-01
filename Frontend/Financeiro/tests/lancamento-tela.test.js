@@ -283,6 +283,23 @@ describe("Minhas despesas", { skip: SEM_JSDOM }, () => {
     assert.match(tela.texto(), /Sem orçamento vigente/);
   });
 
+  test("sem nenhum orçamento, a linha diz 'Sem orçamento vigente'", async () => {
+    const dados = dadosIniciais();
+    dados.orcamentos = [];
+    const tela = await abrirTela({ dados });
+    await esperar(() => tela.$("lista-despesas"), "Minhas despesas");
+    assert.match(tela.texto(), /Sem orçamento vigente/);
+  });
+
+  test("o detalhe da despesa abre mesmo se /categorias falhar", async () => {
+    const tela = await abrirTela({
+      hash: "#/despesa/l2",
+      responder: (metodo, caminho) => (caminho === "/categorias" ? { status: 500, corpo: { detail: "erro" } } : null),
+    });
+    await esperar(() => tela.$("motivo-rejeicao"), "motivo");
+    assert.equal(tela.de("GET", "/categorias").length, 0);
+  });
+
   test("'Ver todas' só aparece com mais de 5 aprovadas e mostra todas", async () => {
     const dados = dadosIniciais();
     dados.lancamentos = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ ...dados.lancamentos[0], id: `x${n}`, criado_em: `2026-10-0${n}T10:00:00Z` }));

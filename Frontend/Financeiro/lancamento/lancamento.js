@@ -223,12 +223,12 @@ async function telaDespesas(_id, minhaVez) {
   const visiveis = todas.filter((x) => !escondidas.has(x));
   const hoje = hojeISO();
   const projetos = [...new Map(orcamentos.map((o) => [o.projeto_id, o])).values()];
-  const saldos = projetos.map((o) => {
+  const saldos = projetos.length ? projetos.map((o) => {
     const linha = el("div", { class: "saldo-programa" });
-    if (projetos.length > 1) linha.append(el("strong", {}, `${nomeDoProjeto(o.id, orcamentos)}: `));
+    if (projetos.length > 1) linha.append(el("strong", { class: "saldo-programa__nome" }, nomeDoProjeto(o.id, orcamentos)));
     linha.append(textoDoOrcamento(orcamentoVigente(orcamentos, o.projeto_id, hoje)));
     return linha;
-  });
+  }) : [el("div", { class: "saldo-programa" }, textoDoOrcamento(null))];
 
   montar(
     el("h1", { class: "titulo" }, "Minhas despesas"),
@@ -242,8 +242,8 @@ async function telaDespesas(_id, minhaVez) {
   );
 }
 
-function lista(itens, classe = "") {
-  return el("ul", { class: `lista ${classe}` }, itens.map((item) => el("li", {}, item)));
+function lista(itens) {
+  return el("ul", { class: "lista" }, itens.map((item) => el("li", {}, item)));
 }
 
 function itemDeDespesa(lancamento, orcamentos, situacao) {
@@ -586,7 +586,7 @@ async function telaCorrigir(id, minhaVez) {
 
 async function telaDespesa(id, minhaVez) {
   carregando();
-  const respostas = await Promise.all([obterLancamento(id), listarOrcamentos(), listarCategorias()]);
+  const respostas = await Promise.all([obterLancamento(id), listarOrcamentos()]);
   if (minhaVez !== vez) return;
   const [resposta, { corpo: orcamentos }] = respostas;
   if (resposta.status === 404) return montar(cabecalho("Despesa"), vazio("Despesa não encontrada."));
