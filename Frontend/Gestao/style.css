@@ -864,3 +864,20 @@ h5, h6 { font-size: 11px; font-weight: 600; }
 .alerta-item__seta { color: var(--texto-suave); }
 .alerta-faltas { list-style: none; margin: 0; padding: 0; }
 .alerta-faltas li { padding: 9px 0; border-bottom: 1px solid var(--linha); }
+
+/* Indicadores: mês com setas, quatro totais em verde e um cartão cinza por programa. */
+.indicadores-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.indicadores-topo h1 { margin: 0; }
+.indicadores-mes { display: inline-flex; align-items: center; gap: 8px; color: var(--texto-medio); }
+.indicadores-seta { border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; padding: 4px 8px; cursor: pointer; border-radius: var(--raio-grande); }
+.indicadores-seta:hover { background: var(--fundo-suave); }
+.indicadores-totais, .indicador-programa__numeros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.indicador-total, .indicador-programa { border: 1px solid var(--borda); border-radius: var(--raio-grande); padding: 14px 16px; background: var(--fundo); }
+.indicador-total { display: flex; flex-direction: column; gap: 2px; }
+.indicador-total .icone-indicador { margin-bottom: 8px; }
+.indicador-total strong { font-size: 19px; }
+.indicador-total span:last-child, .indicador-programa small { color: var(--texto-medio); font-size: 12px; }
+.indicador-programa__nome { display: block; margin-bottom: 12px; }
+.indicador-programa__numeros > div { display: flex; align-items: center; gap: 10px; }
+.indicador-programa small { display: block; }
+@media (max-width: 760px) { .indicadores-totais, .indicador-programa__numeros { grid-template-columns: 1fr 1fr; } }

@@ -46,6 +46,12 @@ function texto() {
   while (andar.nextNode()) partes.push(andar.currentNode.textContent);
   return partes.join(" ").replace(/\s+/g, " ").trim();
 }
+const textoDe = (no) => {
+  const andar = document.createTreeWalker(no, window.NodeFilter.SHOW_TEXT);
+  const partes = [];
+  while (andar.nextNode()) partes.push(andar.currentNode.textContent);
+  return partes.join(" ").replace(/\s+/g, " ").trim();
+};
 const esperar = () => new Promise((r) => setTimeout(r, 0));
 const campo = (nome) => container.querySelector(`[name="${nome}"]`);
 const HOJE = new Date(2026, 8, 15);
@@ -100,50 +106,68 @@ test("mês atual e descrição do mês", () => {
   assert.equal(mesDescrito("2026-09-01"), "setembro de 2026");
 });
 
-test("abre no mês atual com os totais, o gráfico, a tabela e as metas", async () => {
+test("abre no mês atual, com título e o mês escrito", async () => {
   await abrir();
 
   assert.deepEqual(consultas, [{ programaId: "", inicio: "2026-09-01" }]);
-  assert.match(texto(), /Pessoas acompanhadas 3 em 2 programas/);
-  assert.match(texto(), /Encontros realizados 4/);
-  assert.match(texto(), /Frequência 66,7% 4 presenças e 2 ausências/);
-  assert.match(texto(), /Horas de atividades 6,5 h/);
-  assert.match(texto(), /Presenças e ausências por programa/);
-  assert.match(texto(), /Semear 2 3 60% 5,5 h/);
-  assert.match(texto(), /Oficina Sem metas/);
-  assert.match(texto(), /Semear 25%/);
-  // Os programas visíveis vêm da própria resposta.
-  assert.deepEqual([...campo("programa").options].map((o) => o.value), ["", "p-2", "p-1"]);
+  assert.equal(container.querySelector("h1").textContent, "Indicadores");
+  assert.match(texto(), /Setembro de 2026/);
+  assert.equal(container.querySelector("button.btn:not(.btn--sec)"), null);
 });
 
-test("filtro de programa muda cartões, gráfico, tabela e metas numa consulta só", async () => {
+test("test_quatro_totais_com_rotulos", async () => {
   await abrir();
 
-  await mudar("programa", "p-2");
-
-  assert.equal(consultas.length, 2);
-  assert.deepEqual(consultas.at(-1), { programaId: "p-2", inicio: "2026-09-01" });
-  assert.match(texto(), /Pessoas acompanhadas 1 em 1 programa/);
-  assert.doesNotMatch(container.querySelector(".indicadores-resultado").textContent, /Semear/);
-  // A lista de programas do filtro continua completa.
-  assert.equal(campo("programa").options.length, 3);
+  const totais = [...container.querySelectorAll(".indicador-total")];
+  assert.equal(totais.length, 4);
+  const lidos = totais.map((t) => textoDe(t));
+  assert.deepEqual(lidos, ["3 pessoas acompanhadas", "4 encontros realizados", "66,7% de frequência", "6,5 h de atividades"]);
+  for (const t of totais) assert.ok(t.querySelector(".icone-indicador--destaque svg"));
 });
 
-test("filtro de mês também vale para tudo", async () => {
+test("test_um_cartao_por_programa", async () => {
   await abrir();
 
-  await mudar("mes", "2026-08");
+  const cartoes = [...container.querySelectorAll(".indicador-programa")];
+  assert.equal(cartoes.length, 2);
+  assert.equal(container.querySelector("h2").textContent, "Por programa");
+  const oficina = textoDe(cartoes[0]);
+  assert.equal(oficina, "Oficina 1 pessoas 1 encontros 100% frequência 1 h atividades");
+  assert.match(cartoes[1].textContent, /Semear/);
+  assert.equal(cartoes[1].querySelectorAll(".icone-indicador:not(.icone-indicador--destaque) svg").length, 4);
+});
 
+test("test_sem_grafico_sem_metas_sem_filtro", async () => {
+  await abrir();
+
+  assert.equal(container.querySelector(".chart, table, .progress, select, input"), null);
+  assert.doesNotMatch(texto(), /Metas|Presenças e ausências|Todos os programas/);
+});
+
+test("test_setas_mudam_o_mes", async () => {
+  await abrir();
+  const clicar = async (rotulo) => {
+    container.querySelector(`[aria-label="${rotulo}"]`).click();
+    for (let i = 0; i < 4; i++) await esperar();
+  };
+
+  await clicar("Mês anterior");
   assert.deepEqual(consultas.at(-1), { programaId: "", inicio: "2026-08-01" });
+  assert.match(texto(), /Agosto de 2026/);
   assert.match(texto(), /Período fechado: 01\/08\/2026 a 30\/08\/2026/);
+
+  await clicar("Próximo mês");
+  await clicar("Próximo mês");
+  assert.deepEqual(consultas.at(-1), { programaId: "", inicio: "2026-10-01" });
+  // Virada de ano.
+  for (let i = 0; i < 9; i++) await clicar("Próximo mês");
+  assert.deepEqual(consultas.at(-1), { programaId: "", inicio: "2027-07-01" });
 });
 
-test("abre direto no programa pedido", async () => {
-  await abrir({ programaInicial: "p-1" });
+test("test_sem_emoji", async () => {
+  await abrir();
 
-  assert.equal(campo("programa").value, "p-1");
-  assert.deepEqual(consultas.at(-1), { programaId: "p-1", inicio: "2026-09-01" });
-  assert.doesNotMatch(texto(), /Oficina \d/);
+  assert.doesNotMatch(container.textContent, /\p{Extended_Pictographic}/u);
 });
 
 test("período em aberto avisa que os números ainda podem mudar", async () => {
