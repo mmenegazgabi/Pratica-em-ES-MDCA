@@ -198,7 +198,6 @@ Atendimentos sociais e psicológicos com sigilo por padrão e versões (tabelas
 | `POST /gestao/atendimentos` | Registra (versão 1): `pessoa_id`, `tipo` (`social` ou `psicologico`, o do papel de quem registra), `data`, `relato`, e opcionais `modalidade` (`individual`, `familiar`, `em_grupo`), `participantes`, `providencias` e `nivel_sigilo` (só o social escolhe) |
 | `GET /gestao/atendimentos/{id}` | Registro com a versão atual (`atual`), o histórico (`versoes`, da mais recente para a mais antiga, com autor e horário) e `pode_editar`. A consulta vai para a auditoria |
 | `POST /gestao/atendimentos/{id}/versoes` | Edição confirmada: uma versão nova e completa (`data`, `relato`, `modalidade`, `participantes`, `providencias`) |
-| `GET /gestao/atendimentos/{id}/acessos` | Quem consultou, registrou, editou ou tentou abrir o registro (da trilha), para quem pode abri-lo |
 
 Regras:
 

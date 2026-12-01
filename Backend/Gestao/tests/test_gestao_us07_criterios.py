@@ -116,17 +116,17 @@ def test_quem_ve_a_lista_ve_so_que_o_registro_psicologico_existe(cliente, cabeca
     assert RELATO not in str(item)
 
 
-def test_nem_a_lista_de_acessos_nem_a_edicao_abrem_o_registro_a_outro_psicologo(cliente, cabecalhos, programa):
+def test_outro_psicologo_tambem_nao_edita_o_registro(cliente, cabecalhos, programa):
     registro = registrar(cliente, cabecalhos)
 
-    acessos = cliente.get(f"{ATENDIMENTOS}/{registro['id']}/acessos", headers=como(cabecalhos, "paula"))
     edicao = cliente.post(
         f"{ATENDIMENTOS}/{registro['id']}/versoes",
         json={"data": HOJE.isoformat(), "relato": "Tentativa de sobrescrever."},
         headers=como(cabecalhos, "paula"),
     )
 
-    assert (acessos.status_code, edicao.status_code) == (403, 403)
+    assert edicao.status_code == 403
+    assert RELATO not in edicao.text
 
 
 # --- 2. Profissional autorizado lendo o próprio registro (permitido) --------------------------
