@@ -859,3 +859,8 @@ h5, h6 { font-size: 11px; font-weight: 600; }
 .relatorio-previa .relatorio-secao h3 { margin: 0 0 6px; }
 .relatorio-prestacao { display: grid; gap: 8px; }
 .relatorio-prestacao p { margin: 0; }
+.alerta-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--linha); color: inherit; text-decoration: none; }
+.alerta-item small { display: block; color: var(--texto-suave); margin-top: 2px; }
+.alerta-item__seta { color: var(--texto-suave); }
+.alerta-faltas { list-style: none; margin: 0; padding: 0; }
+.alerta-faltas li { padding: 9px 0; border-bottom: 1px solid var(--linha); }

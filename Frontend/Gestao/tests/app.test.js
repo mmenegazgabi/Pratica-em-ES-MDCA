@@ -241,9 +241,9 @@ test("Alertas e busca ativa carrega pela API; alertas fictícios do protótipo s
   await irPara("#/alertas");
   await esperar();
 
-  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/alertas")));
-  assert.equal($("#tela-api tbody a").textContent, "Lara Oliveira precisa de um contato");
-  assert.match($("#tela-api tbody").textContent, /Semear.*3 faltas seguidas \(limite 3\)/);
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/alertas?situacao=aberto")));
+  assert.match($("#tela-api .alerta-item").textContent, /Lara Oliveira.*3 faltas seguidas · Oficina de arte/);
+  assert.equal($("#tela-api .alerta-item").getAttribute("href"), "#/alertas/al-9");
   assert.equal($(".demo-banner"), null);
 
   chamadas.length = 0;

@@ -123,28 +123,32 @@ test("valida a ação e o encerramento", () => {
 
 // --- Lista ---------------------------------------------------------------------
 
-test("o alerta aberto mostra pessoa, programa e quantidade de faltas", async () => {
+test("test_lista_so_abertos_por_padrao: pede só os abertos e o seletor troca para encerrados", async () => {
   await mostrarAlertas(container, api());
   await esperar();
-
-  const [aberto, encerrado] = container.querySelectorAll("tbody tr");
-  assert.equal(
-    linha(aberto),
-    "Lara Oliveira precisa de um contato desde 05/11/2026 | Lara Oliveira | Semear Oficina de arte | 3 faltas seguidas (limite 3) 03/11/2026 a 05/11/2026 | Patrícia Souza | Em aberto",
-  );
-  assert.match(linha(encerrado), /Davi Oliveira.*Oficina.*Encerrado/);
-  assert.equal(aberto.querySelector("a").getAttribute("href"), "#/alertas/al-1");
-  assert.equal(aberto.querySelectorAll("a")[1].getAttribute("href"), "#/pessoas/pe-lara");
+  assert.deepEqual(chamadas("listarAlertas").at(-1), [{ programaId: "", situacao: "aberto" }]);
+  const situacao = container.querySelector('[name="situacao"]');
+  assert.deepEqual([...situacao.options].map((o) => o.textContent), ["Abertos", "Encerrados"]);
+  assert.equal(situacao.value, "aberto");
+  situacao.value = "encerrado";
+  situacao.dispatchEvent(new window.Event("change"));
+  await esperar();
+  assert.deepEqual(chamadas("listarAlertas").at(-1), [{ programaId: "", situacao: "encerrado" }]);
 });
 
-test("filtra por programa e situação", async () => {
-  await mostrarAlertas(container, { programaInicial: "p-1", ...api() });
+test("test_linha_resumida: pessoa e 'N faltas seguidas · turma', a linha toda leva ao detalhe", async () => {
+  await mostrarAlertas(container, api());
   await esperar();
-  assert.deepEqual(chamadas("listarAlertas").at(-1), [{ programaId: "p-1", situacao: "" }]);
+  const itens = [...container.querySelectorAll(".alerta-item")];
+  assert.equal(itens.length, 2);
+  assert.equal(texto(itens[0]), "Lara Oliveira 3 faltas seguidas · Oficina de arte ›");
+  assert.equal(itens[0].getAttribute("href"), "#/alertas/al-1");
+  assert.equal(container.querySelector("table"), null);
+  assert.doesNotMatch(texto(container.querySelector(".alerta-lista")), /Em aberto|Semear|desde/);
+});
 
-  const situacao = container.querySelector('[name="situacao"]');
-  situacao.value = "aberto";
-  situacao.dispatchEvent(new window.Event("change"));
+test("filtra por programa", async () => {
+  await mostrarAlertas(container, { programaInicial: "p-1", ...api() });
   await esperar();
   assert.deepEqual(chamadas("listarAlertas").at(-1), [{ programaId: "p-1", situacao: "aberto" }]);
 });
@@ -161,8 +165,8 @@ test("a busca filtra por pessoa ou turma, sem acento e sem diferenciar maiúscul
   busca.value = "lara";
   busca.dispatchEvent(new window.Event("input"));
 
-  assert.equal(container.querySelectorAll("tbody tr").length, 1);
-  assert.match(texto(container.querySelector("tbody")), /Lara Oliveira/);
+  assert.equal(container.querySelectorAll(".alerta-item").length, 1);
+  assert.match(texto(container.querySelector(".alerta-item")), /Lara Oliveira/);
   // A busca não consulta a API de novo.
   assert.equal(chamadas("listarAlertas").length, 1);
 
@@ -184,7 +188,7 @@ test("perfil que não acompanha alertas vê acesso restrito", async () => {
   await mostrarAlertas(container, api({ listarAlertas: negar }));
   await esperar();
   assert.match(texto(), /Acesso restrito/);
-  assert.equal(container.querySelector("tbody"), null);
+  assert.equal(container.querySelector(".alerta-item"), null);
 });
 
 // --- Detalhe -------------------------------------------------------------------
@@ -193,7 +197,8 @@ test("o detalhe mostra a linha do tempo do acompanhamento, da mais recente para 
   await mostrarAlerta(container, "al-1", api());
   await esperar();
 
-  assert.match(texto(), /3 faltas seguidas na turma Oficina de arte/);
+  assert.match(texto(), /3 faltas seguidas em Oficina de arte · Semear · aberto em 05\/11/);
+  assert.equal(container.querySelector("h1").textContent, "Lara Oliveira");
   const itens = [...container.querySelectorAll(".timeline-item")].map((i) => texto(i));
   assert.deepEqual(itens, [
     "08/11/2026 · Patrícia Souza Busca ativa Visita: família localizada.",
@@ -279,17 +284,47 @@ test("erro da API aparece no formulário e não fecha o diálogo", async () => {
 });
 
 
-test("o detalhe do alerta lista os encontros com falta, cada um levando à chamada (T-89)", async () => {
+test("o detalhe do alerta lista as faltas, cada uma com 'ver chamada' (T-89)", async () => {
   await mostrarAlerta(container, "al-1", api());
   await esperar();
 
   const encontros = [...container.querySelectorAll(".alerta-faltas a")];
   assert.deepEqual(
     encontros.map((a) => [texto(a), a.getAttribute("href")]),
-    [
-      ["03/11/2026 · Oficina de arte", "#/atividades/p-1/encontro/a-3"],
-      ["04/11/2026 · Oficina de arte", "#/atividades/p-1/encontro/a-4"],
-      ["05/11/2026 · Oficina de arte", "#/atividades/p-1/encontro/a-5"],
-    ],
+    ["a-3", "a-4", "a-5"].map((id) => ["ver chamada", `#/atividades/p-1/encontro/${id}`]),
   );
+  assert.deepEqual([...container.querySelectorAll(".alerta-faltas li")].map((li) => texto(li).split(" · ")[0].split(" ").pop()), ["03/11", "04/11", "05/11"]);
+  assert.deepEqual([...container.querySelectorAll("h2")].map((h) => h.textContent), ["O que já foi feito", "Faltas", "Responsável"]);
+  assert.match(texto(), /Responsável Patrícia Souza/);
+});
+
+test("test_detalhe_um_destaque_um_contorno", async () => {
+  await mostrarAlerta(container, "al-1", api());
+  await esperar();
+  const principais = container.querySelectorAll(".btn.primary");
+  const contornos = container.querySelectorAll(".btn--sec");
+  assert.equal(principais.length, 1);
+  assert.equal(texto(principais[0]), "Registrar ação");
+  assert.equal(contornos.length, 1);
+  assert.equal(texto(contornos[0]), "Encerrar alerta");
+  assert.equal(contornos[0].querySelector("svg"), null);
+});
+
+test("test_encerrado_sem_botoes", async () => {
+  await mostrarAlerta(container, "al-2", api({ obterAlerta: async () => ENCERRADO }));
+  await esperar();
+  assert.equal(container.querySelectorAll("button").length, 0);
+  assert.match(texto(), /Justificativa Voltou a frequentar\./);
+});
+
+test("test_sem_menu_mais", async () => {
+  await mostrarAlerta(container, "al-1", api());
+  await esperar();
+  await mostrarAlertas(container, api());
+  await esperar();
+  assert.ok(!texto().includes("⋯"));
+  await mostrarAlerta(container, "al-1", api());
+  await esperar();
+  assert.ok(!texto().includes("⋯"));
+  assert.equal(container.querySelector(".menu-mais"), null);
 });

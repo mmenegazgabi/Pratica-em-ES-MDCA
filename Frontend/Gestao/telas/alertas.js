@@ -12,6 +12,7 @@ import * as api from "../base/api.js";
 import { ErroApi } from "../base/api.js";
 import { carregarNaTela } from "../base/estados.js";
 import { el, secao } from "../base/dom.js";
+import { acoes } from "../../Shared/visual.js";
 import { abrirFormulario, campo, hojeIso, selecao } from "../base/formulario.js";
 
 const API_PADRAO = {
@@ -33,31 +34,11 @@ export const TIPOS_DE_ACAO = [
 
 export const dataBr = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "—");
 const rotaDoAlerta = (id) => `#/alertas/${encodeURIComponent(id)}`;
-const badge = (texto, tom = "") => el("span", { class: `badge ${tom}`.trim() }, texto);
 const vazio = (titulo, texto) => el("div", { class: "empty" }, el("h2", {}, titulo), el("p", {}, texto));
 const aviso = (texto, tom = "") => el("div", { class: `info-box ${tom}`.trim(), role: tom === "amber" ? "alert" : null }, el("span", {}, texto));
 
-function cartao(titulo, subtitulo, corpo) {
-  return el(
-    "section",
-    { class: "card" },
-    el("div", { class: "card-head" }, el("div", {}, el("h2", {}, titulo), subtitulo ? el("small", {}, subtitulo) : null)),
-    el("div", { class: "card-body" }, corpo),
-  );
-}
-
-function tabela(cabecalhos, linhas) {
-  return el(
-    "div",
-    { class: "table-wrap" },
-    el("table", {}, el("thead", {}, el("tr", {}, cabecalhos.map((c) => el("th", { scope: "col" }, c)))), el("tbody", {}, linhas)),
-  );
-}
-
 /** "3 faltas seguidas (limite 3)" */
 export const textoDasFaltas = (a) => `${a.faltas_consecutivas} ${a.faltas_consecutivas === 1 ? "falta seguida" : "faltas seguidas"} (limite ${a.limite})`;
-
-const situacao = (a) => (a.situacao === "aberto" ? badge("Em aberto", "amber") : badge("Encerrado", "green"));
 
 /** Problema que impede encerrar (ou vazio): a justificativa é obrigatória. */
 export const validarEncerramento = (justificativa) =>
@@ -75,16 +56,15 @@ const motivoDoErro = (erro) => (erro instanceof ErroApi ? erro.detalhe || erro.m
 
 // --- Lista ---------------------------------------------------------------------------
 
-function linhaDoAlerta(a, nomeDoPrograma) {
+const textoDaSequencia = (a) => `${a.faltas_consecutivas} ${a.faltas_consecutivas === 1 ? "falta seguida" : "faltas seguidas"}`;
+
+/** Uma linha por alerta: a pessoa e "N faltas seguidas · turma"; a linha toda abre o detalhe. */
+function linhaDoAlerta(a) {
   return el(
-    "tr",
-    {},
-    el("td", {}, el("a", { class: "activity-title", href: rotaDoAlerta(a.id) }, a.titulo), el("small", {}, `desde ${dataBr(a.criado_em)}`)),
-    el("td", {}, el("a", { href: `#/pessoas/${encodeURIComponent(a.pessoa_id)}` }, a.pessoa)),
-    el("td", {}, nomeDoPrograma(a.programa_id), el("small", {}, a.turma)),
-    el("td", {}, textoDasFaltas(a), el("small", {}, `${dataBr(a.primeira_falta)} a ${dataBr(a.ultima_falta)}`)),
-    el("td", {}, a.responsavel || "—"),
-    el("td", {}, situacao(a)),
+    "a",
+    { class: "alerta-item", href: rotaDoAlerta(a.id) },
+    el("span", {}, el("strong", {}, a.pessoa), el("small", {}, `${textoDaSequencia(a)} · ${a.turma}`)),
+    el("span", { class: "alerta-item__seta", "aria-hidden": "true" }, "›"),
   );
 }
 
@@ -118,24 +98,21 @@ export function mostrarAlertas(container, { programaInicial = "", ...substitutos
   const filtroSituacao = el(
     "select",
     { name: "situacao", class: "filter-control", "aria-label": "Situação do acompanhamento" },
-    el("option", { value: "" }, "Todas as situações"),
-    el("option", { value: "aberto" }, "Em aberto"),
+    el("option", { value: "aberto" }, "Abertos"),
     el("option", { value: "encerrado" }, "Encerrados"),
   );
-  let nomes = new Map();
-  const nomeDoPrograma = (id) => nomes.get(id) || id;
 
   function mostrarLista() {
     const visiveis = filtrarAlertas(carregados, busca.value);
     let corpo;
     if (visiveis.length) {
-      corpo = tabela(["Acompanhamento", "Pessoa", "Programa", "Faltas", "Responsável", "Situação"], visiveis.map((a) => linhaDoAlerta(a, nomeDoPrograma)));
+      corpo = el("div", { class: "alerta-lista" }, visiveis.map(linhaDoAlerta));
     } else if (carregados.length) {
       corpo = vazio("Nenhum alerta encontrado", "Nenhuma pessoa ou turma com esse nome nos alertas filtrados.");
     } else {
       corpo = vazio("Nenhum alerta", "Quando alguém atingir o limite de faltas do programa, o alerta aparece aqui.");
     }
-    return cartao("Alertas de infrequência", "Abertos primeiro; cada um leva ao acompanhamento", corpo);
+    return corpo;
   }
 
   function carregar() {
@@ -153,7 +130,6 @@ export function mostrarAlertas(container, { programaInicial = "", ...substitutos
   filtroSituacao.addEventListener("change", carregar);
   busca.addEventListener("input", () => lista.replaceChildren(mostrarLista()));
   return carregarNaTela(container, () => chamadas.listarProgramas(), (programas) => {
-    nomes = new Map(programas.map((p) => [p.id, p.nome]));
     programa.replaceChildren(el("option", { value: "" }, "Todos os programas"), ...programas.map((p) => el("option", { value: p.id }, p.nome)));
     programa.value = programas.some((p) => p.id === programaInicial) ? programaInicial : "";
     queueMicrotask(carregar);
@@ -185,23 +161,11 @@ function encontrosComFalta(a) {
       el(
         "li",
         {},
-        el("a", { href: `#/atividades/${encodeURIComponent(a.programa_id)}/encontro/${encodeURIComponent(f.atividade_id)}` }, `${dataBr(f.data)} · ${a.turma}`),
-        " — ausente",
+        `${dataBr(f.data).slice(0, 5)} · `,
+        el("a", { href: `#/atividades/${encodeURIComponent(a.programa_id)}/encontro/${encodeURIComponent(f.atividade_id)}` }, "ver chamada"),
       ),
     ),
   );
-}
-
-function detalhes(a) {
-  const itens = [
-    ["Pessoa", a.pessoa],
-    ["Turma", a.turma],
-    ["Faltas", textoDasFaltas(a)],
-    ["Período", `${dataBr(a.primeira_falta)} a ${dataBr(a.ultima_falta)}`],
-    ["Responsável", a.responsavel || "—"],
-    ["Aberto em", dataBr(a.criado_em)],
-  ];
-  return el("dl", { class: "details" }, itens.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))));
 }
 
 /** Detalhe do alerta: linha do tempo, registro de ação e encerramento com justificativa. */
@@ -246,47 +210,52 @@ export function mostrarAlerta(container, alertaId, { avisar = () => {}, hoje = h
     });
   }
 
-  function proximoPasso(a) {
-    if (a.situacao !== "aberto") {
-      return cartao(
-        "Acompanhamento encerrado",
-        `Em ${dataBr(a.encerrado_em)}`,
-        el("div", {}, el("h3", {}, "Justificativa"), el("p", { class: "alerta-justificativa" }, a.justificativa_encerramento || "—")),
-      );
-    }
-    return cartao(
-      "Próximo passo",
-      "Situação: em aberto",
-      el(
-        "div",
-        {},
-        el("p", { class: "muted" }, "Registre a ação e o resultado obtido. O histórico permanece disponível."),
-        el(
-          "div",
-          { class: "quick-actions" },
-          el("button", { type: "button", class: "btn primary", onclick: () => registrarAcao(a) }, "Registrar ação"),
-          el("button", { type: "button", class: "btn", onclick: () => encerrar(a) }, "Encerrar alerta"),
-        ),
-      ),
+  function cabecalho(a, nomePrograma) {
+    const aberto = a.situacao === "aberto";
+    const resumo = [`${textoDaSequencia(a)} em ${a.turma}`, nomePrograma, `aberto em ${dataBr(a.criado_em).slice(0, 5)}`].filter(Boolean).join(" · ");
+    return el(
+      "div",
+      { class: "pessoa__topo" },
+      el("div", {}, el("h1", {}, a.pessoa), el("small", { class: "pessoa__resumo" }, resumo)),
+      aberto
+        ? acoes({
+            principal: { rotulo: "Registrar ação", aoClicar: () => registrarAcao(a) },
+            secundarias: [{ rotulo: "Encerrar alerta", aoClicar: () => encerrar(a) }],
+          })
+        : null,
     );
   }
 
-  return carregarNaTela(container, () => chamadas.obterAlerta(alertaId), (a) =>
+  function encerramento(a) {
+    if (a.situacao === "aberto") return null;
+    return secao(
+      "Acompanhamento encerrado",
+      `Em ${dataBr(a.encerrado_em)}`,
+      el("div", {}, el("h3", {}, "Justificativa"), el("p", { class: "alerta-justificativa" }, a.justificativa_encerramento || "—")),
+    );
+  }
+
+  // O nome do programa vem da lista de programas; se ela falhar, o cabeçalho segue sem ele.
+  const carregarAlerta = async () => {
+    const [a, programas] = await Promise.all([chamadas.obterAlerta(alertaId), Promise.resolve(chamadas.listarProgramas()).catch(() => [])]);
+    return { a, nomePrograma: (programas || []).find((p) => p.id === a.programa_id)?.nome || "" };
+  };
+
+  return carregarNaTela(container, carregarAlerta, ({ a, nomePrograma }) =>
     el(
       "div",
       { class: "stack" },
-      aviso(a.descricao, a.situacao === "aberto" ? "amber" : ""),
+      cabecalho(a, nomePrograma),
       el(
         "div",
         { class: "detail-grid" },
+        el("div", { class: "stack" }, encerramento(a), secao("O que já foi feito", "", linhaDoTempo(a.acoes))),
         el(
           "div",
           { class: "stack" },
-          secao("Alerta", a.titulo, detalhes(a)),
-          secao("Encontros com falta", "A sequência que gerou o alerta; cada um abre a chamada", encontrosComFalta(a)),
-          secao("Histórico do acompanhamento", "Da ação mais recente para a mais antiga", linhaDoTempo(a.acoes)),
+          secao("Faltas", "", encontrosComFalta(a)),
+          secao("Responsável", "", el("p", {}, a.responsavel || "—")),
         ),
-        proximoPasso(a),
       ),
     ),
   );
