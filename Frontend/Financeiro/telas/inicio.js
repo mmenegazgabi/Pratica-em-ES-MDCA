@@ -32,7 +32,7 @@ function cartao(texto, rotulo, href) {
     "section",
     { class: "caixa inicio__destaque" },
     el("p", { class: "inicio__destaque-texto" }, texto),
-    el("a", { class: "btn", href }, rotulo),
+    el("a", { class: "btn primary", href }, rotulo),
   );
 }
 

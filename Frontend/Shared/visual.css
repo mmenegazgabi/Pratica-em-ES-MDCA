@@ -9,6 +9,11 @@
 
 .aviso-atencao { margin: 0; padding: 3px 8px; font-size: 11px; font-weight: 500; color: var(--pendente-texto); background: var(--pendente-fundo); border: 1px solid var(--amarelo); border-radius: var(--raio); }
 
+/* Botões iguais nos três módulos: na Gestão, .btn sozinho é contorno; por isso a ação
+   principal leva .primary e a secundária .btn--sec, com a mesma cara nos dois CSS. */
+.btn.primary { background: var(--verde); color: var(--fundo); border-color: transparent; }
+.btn.btn--sec { background: var(--fundo); color: var(--texto); border-color: var(--borda-campo); }
+
 .acoes { display: inline-flex; align-items: center; gap: 8px; }
 .menu-mais { position: relative; display: inline-block; }
 .menu-mais__lista { position: absolute; right: 0; top: 100%; z-index: 10; min-width: 160px; margin-top: 4px; padding: 4px; display: flex; flex-direction: column; background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--raio-grande); }
@@ -32,4 +37,7 @@
 .inicio__total { display: flex; flex-direction: column; gap: 4px; }
 .inicio__total-rotulo { font-size: 13px; color: var(--texto-medio); }
 .inicio__total .orcamento__texto { font-size: 22px; font-weight: 600; color: var(--texto); }
+.inicio__contas { list-style: none; margin: 0; padding: 0; }
+.inicio__conta { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.inicio__conta small { font-size: 12px; color: var(--texto-suave); }
 @media (max-width: 640px) { .inicio__programa { grid-template-columns: 1fr; gap: 6px; } }

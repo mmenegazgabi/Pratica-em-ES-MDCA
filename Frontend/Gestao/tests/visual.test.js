@@ -170,12 +170,12 @@ test("orcamentoVigente: com mais de um vigente (dados legados), o de data_inicio
   assert.equal(orcamentoVigente(lista, "p1", "2026-06-01").id, "novo");
 });
 
-test("acoes: só a principal é um botão .btn verde cheio", () => {
+test("acoes: só a principal é um botão .btn.primary verde cheio", () => {
   let n = 0;
   const no = acoes({ principal: { rotulo: "Salvar", aoClicar: () => n++ } });
   const botoes = no.querySelectorAll("button");
   assert.equal(botoes.length, 1);
-  assert.equal(botoes[0].className, "btn");
+  assert.equal(botoes[0].className, "btn primary");
   botoes[0].click();
   assert.equal(n, 1);
 });
@@ -184,6 +184,8 @@ test("test_acoes_uma_secundaria_sem_menu", () => {
   const no = acoes({ principal: { rotulo: "Salvar", aoClicar() {} }, secundarias: [{ rotulo: "Cancelar", aoClicar() {} }] });
   const sec = no.querySelector(".btn--sec");
   assert.equal(sec.textContent, "Cancelar");
+  assert.equal(sec.className, "btn btn--sec");
+  assert.equal(no.querySelectorAll(".btn.primary").length, 1);
   assert.equal(no.querySelector("[aria-haspopup]"), null);
   assert.ok(!no.textContent.includes("⋯"));
 });
@@ -286,4 +288,20 @@ test("visual.css: só variáveis de tokens.css, sem cor escrita à mão", () => 
 
 test("saudação por hora", () => {
   assert.deepEqual([saudacao(0), saudacao(8), saudacao(11), saudacao(12), saudacao(17), saudacao(18), saudacao(20)], ["Bom dia", "Bom dia", "Bom dia", "Boa tarde", "Boa tarde", "Boa noite", "Boa noite"]);
+});
+
+test("textoDoOrcamento com semAviso: o texto do dinheiro sem o aviso amarelo", () => {
+  const usado = { valor_total: 22000, saldo: 3100, percentual_consumido: 85.9 };
+  assert.ok(textoDoOrcamento(usado).querySelector(".aviso-atencao"));
+  const sem = textoDoOrcamento(usado, { semAviso: true });
+  assert.equal(sem.querySelector(".aviso-atencao"), null);
+  assert.equal(sem.textContent, `Restam ${R("3.100,00")} de ${R("22.000,00")}`);
+});
+
+test("botões iguais na Gestão e no Financeiro: .btn.primary cheio e .btn.btn--sec contorno no CSS compartilhado", () => {
+  const visual = readFileSync(new URL("../../Shared/visual.css", import.meta.url), "utf8");
+  assert.match(visual, /\.btn\.primary \{[^}]*background: var\(--verde\)/);
+  assert.match(visual, /\.btn\.btn--sec \{[^}]*background: var\(--fundo\)[^}]*border-color: var\(--borda-campo\)/);
+  // Na Gestão, o style.css (carregado depois) mantém o .btn.primary verde.
+  assert.match(css, /\.btn\.primary, \.btn\.gold \{[^}]*background: var\(--verde\)/);
 });

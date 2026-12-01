@@ -46,7 +46,8 @@ const texto = () => container.textContent.replace(/\s+/g, " ").trim();
 const esperar = async () => {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
 };
-const principais = () => [...container.querySelectorAll(".btn:not(.btn--sec)")];
+// Ação principal: .btn.primary (verde cheio); contorno: .btn.btn--sec.
+const principais = () => [...container.querySelectorAll(".btn.primary")];
 const linhasDosProgramas = () => [...container.querySelectorAll(".inicio__programa")];
 
 function api(extra = {}) {
@@ -60,9 +61,9 @@ function api(extra = {}) {
     obterAgenda: registrar("agenda", (id) => (id === "p-1" ? [encontro(HOJE)] : [])),
     listarAlertas: registrar("alertas", () => [{ id: "a-1" }, { id: "a-2" }, { id: "a-3" }]),
     listarContas: registrar("contas", () => [
-      { id: "u-1", situacao: "aguardando_primeiro_acesso" },
-      { id: "u-2", situacao: "ativo" },
-      { id: "u-3", situacao: "aguardando_primeiro_acesso" },
+      { id: "u-1", nome: "Bruna Lima", email: "bruna@mdca.test", situacao: "aguardando_primeiro_acesso" },
+      { id: "u-2", nome: "Carlos Dias", email: "carlos@mdca.test", situacao: "ativo" },
+      { id: "u-3", nome: "Dora Reis", email: "dora@mdca.test", situacao: "aguardando_primeiro_acesso" },
     ]),
     listarDespesas: registrar("despesas", () => [{ id: "l-1" }, { id: "l-2" }, { id: "l-3" }, { id: "l-4" }]),
     listarOrcamentosVigentes: registrar("orcamentos", () => [orcamento("p-1", 30000, 11400), orcamento("p-2", 22000, 3100), orcamento("p-3", 5000, 0)]),
@@ -89,6 +90,8 @@ beforeEach(() => {
 
 afterEach(() => {
   assert.deepEqual(problemasDeLayout(container), []);
+  // Todo botão é principal (.btn.primary) ou contorno (.btn.btn--sec): nenhum sem papel visual.
+  assert.equal(container.querySelectorAll(".btn:not(.primary):not(.btn--sec)").length, 0);
 });
 
 function seusProgramas() {
@@ -175,12 +178,24 @@ test("test_psicologo_sem_botao", async () => {
   seusProgramas();
 });
 
-test("administração: contas aguardando primeiro acesso e Nova conta", async () => {
+test("administração: Nova conta e, abaixo, as contas aguardando primeiro acesso (sem Seus programas)", async () => {
   await abrir("administracao");
   assert.match(texto(), /2 contas aguardando primeiro acesso/);
   assert.deepEqual(principais().map((b) => b.textContent), ["Nova conta"]);
   assert.equal(principais()[0].getAttribute("href"), "../Admin/");
-  seusProgramas();
+  const contas = [...container.querySelectorAll(".inicio__conta")].map((li) => li.textContent);
+  assert.deepEqual(contas, ["Bruna Limabruna@mdca.test", "Dora Reisdora@mdca.test"]);
+  // Uma chamada só para o cartão e a lista.
+  assert.equal(consultas.filter((c) => c[0] === "contas").length, 1);
+  assert.doesNotMatch(texto(), /Seus programas/);
+  assert.equal(consultas.some((c) => c[0] === "indicadores"), false);
+});
+
+test("administração sem contas aguardando: o cartão continua", async () => {
+  await abrir("administracao", { listarContas: async () => [{ id: "u-2", nome: "Carlos Dias", situacao: "ativo" }] });
+  assert.match(texto(), /Nenhuma conta aguardando primeiro acesso/);
+  assert.deepEqual(principais().map((b) => b.textContent), ["Nova conta"]);
+  assert.equal(container.querySelectorAll(".inicio__conta").length, 0);
 });
 
 test("direção: Exportar relatório, total da MDCA e a tabela por programa, sem avisos", async () => {
@@ -188,7 +203,9 @@ test("direção: Exportar relatório, total da MDCA e a tabela por programa, sem
   assert.deepEqual(principais().map((b) => b.textContent), ["Exportar relatório"]);
   assert.equal(principais()[0].getAttribute("href"), "#/relatorios");
   // Só os programas ativos somam: 11.400 + 3.100 de 30.000 + 22.000.
-  assert.match(texto(), /Restam no orçamento da MDCA\s*Restam R\$\s14\.500,00 de R\$\s52\.000,00/);
+  const total = container.querySelector(".inicio__total").textContent;
+  assert.match(total, /^Orçamento da MDCARestam R\$\s14\.500,00 de R\$\s52\.000,00$/);
+  assert.equal(total.match(/Restam/g).length, 1);
   const cabecalhos = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
   assert.deepEqual(cabecalhos, ["Programa", "Metas", "Restam do orçamento"]);
   const linhas = [...container.querySelectorAll("tbody tr")];
@@ -209,6 +226,7 @@ test("direção: programa ativo sem orçamento vigente", async () => {
   const linhas = [...container.querySelectorAll("tbody tr")];
   assert.match(linhas[0].textContent, /Oficina.*Sem orçamento vigente/);
   assert.equal(container.querySelectorAll(".btn").length, 1);
+  assert.equal(principais().length, 1);
 });
 
 test("somarVigentes: soma só os vigentes dos programas ativos, um orçamento por programa", () => {

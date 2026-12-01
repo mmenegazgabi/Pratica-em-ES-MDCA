@@ -10,7 +10,8 @@ const { mostrar } = await import("../telas/inicio.js");
 
 const resposta = (status, corpo) => ({ ok: status < 400, status, headers: { get: () => "application/json" }, json: async () => corpo, text: async () => JSON.stringify(corpo) });
 const container = () => document.getElementById("c");
-const principais = () => [...container().querySelectorAll(".btn:not(.btn--sec)")];
+// Ação principal com as classes de Shared/visual.js: .btn.primary.
+const principais = () => [...container().querySelectorAll(".btn.primary")];
 
 const LANCAMENTOS = [
   { id: "l1", valor: 1800, categoria: "Materiais", status: "aprovado", conciliado: false, aprovado_em: "2026-11-20T10:00:00Z" },

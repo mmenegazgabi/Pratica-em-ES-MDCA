@@ -33,8 +33,11 @@ export function aviso(texto) {
   return el("p", { class: "aviso-atencao", role: "status" }, texto);
 }
 
-/** Dinheiro do orçamento escrito: Restam X de Y / Passou X do orçamento de Y / Sem orçamento vigente. */
-export function textoDoOrcamento(orcamento, { podeCriar = false, aoCriar } = {}) {
+/**
+ * Dinheiro do orçamento escrito: Restam X de Y / Passou X do orçamento de Y / Sem orçamento vigente.
+ * semAviso: sem o aviso amarelo de 80% (Início da Direção, que vê os números sem alertas).
+ */
+export function textoDoOrcamento(orcamento, { podeCriar = false, aoCriar, semAviso = false } = {}) {
   if (!orcamento) {
     return el(
       "div",
@@ -53,7 +56,7 @@ export function textoDoOrcamento(orcamento, { podeCriar = false, aoCriar } = {})
     "div",
     { class: "orcamento" },
     el("span", { class: "orcamento__texto" }, frase),
-    usado >= LIMITE_AVISO ? aviso(`${Math.floor(usado)}% do orçamento já foi usado`) : null,
+    !semAviso && usado >= LIMITE_AVISO ? aviso(`${Math.floor(usado)}% do orçamento já foi usado`) : null,
   );
 }
 
@@ -66,7 +69,10 @@ export function orcamentoVigente(orcamentos, projetoId, hoje) {
   return vigentes.reduce((a, b) => (dia(b.data_inicio) > dia(a.data_inicio) ? b : a));
 }
 
-/** Uma principal (.btn); uma secundária (.btn--sec); duas ou mais, o menu "⋯". */
+/**
+ * Uma principal (.btn.primary, verde cheio); uma secundária (.btn.btn--sec, contorno);
+ * duas ou mais, o menu "⋯". As mesmas classes valem na Gestão e no Financeiro.
+ */
 export function acoes({ principal, secundarias = [] } = {}) {
   const filhos = [];
   if (secundarias.length === 1) {
@@ -76,7 +82,7 @@ export function acoes({ principal, secundarias = [] } = {}) {
     filhos.push(menuMais(secundarias));
   }
   if (principal) {
-    filhos.push(el("button", { type: "button", class: "btn", onclick: principal.aoClicar }, principal.rotulo));
+    filhos.push(el("button", { type: "button", class: "btn primary", onclick: principal.aoClicar }, principal.rotulo));
   }
   return el("div", { class: "acoes" }, ...filhos);
 }

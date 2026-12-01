@@ -1,9 +1,10 @@
 // Início por papel (#/inicio · spec §7.1).
 //
 // Todos: a saudação com o primeiro nome. Depois, por papel:
-// - Coordenação, Educador, Assistente social, Psicólogo e Administração: um cartão com a
-//   ação principal do papel (sempre presente, mesmo sem pendência) e "Seus programas",
-//   uma linha por programa com a barra de metas (GET /gestao/indicadores, mês atual).
+// - Coordenação, Educador, Assistente social e Psicólogo: um cartão com a ação principal
+//   do papel (sempre presente, mesmo sem pendência) e "Seus programas", uma linha por
+//   programa com a barra de metas (GET /gestao/indicadores, mês atual).
+// - Administração: o cartão "Nova conta" e, abaixo, as contas aguardando primeiro acesso.
 // - Direção: "Exportar relatório", o que resta no orçamento da MDCA (soma dos orçamentos
 //   vigentes dos programas ativos) e a tabela Programa · Metas · Restam do orçamento.
 //   Sem avisos. Os encerrados ficam em "Ver encerrados".
@@ -112,9 +113,8 @@ const DESTAQUES = {
   },
   administracao: {
     reserva: (papel) => ({ texto: "Contas aguardando primeiro acesso", botao: novaConta(papel) }),
-    async montar({ papel, chamadas }) {
-      const contas = await chamadas.listarContas();
-      const n = contas.filter((c) => c.situacao === "aguardando_primeiro_acesso").length;
+    async montar({ papel, contasAguardando }) {
+      const n = (await contasAguardando()).length;
       const texto = n === 0 ? "Nenhuma conta aguardando primeiro acesso" : `${n} ${plural(n, "conta", "contas")} aguardando primeiro acesso`;
       return { texto, botao: novaConta(papel) };
     },
@@ -134,7 +134,7 @@ function novaConta(papel) {
   return { rotulo: "Nova conta", href: destinoDoMenu(papel, "contas", "../Admin/") };
 }
 
-// Na Gestão, .btn sozinho é o botão de contorno: a ação principal leva também .primary.
+// As classes de Shared/visual.js: principal .btn.primary (verde cheio), secundária .btn.btn--sec.
 const botao = ({ rotulo, href, contorno }) => el("a", { class: contorno ? "btn btn--sec" : "btn primary", href }, rotulo);
 
 function conteudoDoDestaque({ texto, botao: acao }) {
@@ -175,13 +175,36 @@ function seusProgramas(chamadas, inicioDoMes) {
   return secao("Seus programas", "", corpo);
 }
 
-// --- Direção ---------------------------------------------------------------------------
+// --- Administração: contas aguardando primeiro acesso -----------------------------------
 
-/** Dinheiro escrito, sem o aviso amarelo: a Direção vê os números, sem alertas (§7.1). */
-function semAviso(no) {
-  for (const aviso of no.querySelectorAll(".aviso-atencao")) aviso.remove();
-  return no;
+const AGUARDANDO = "aguardando_primeiro_acesso";
+
+/** Uma busca só para o cartão e a lista; repetida só depois de falhar. */
+function umaVez(buscar) {
+  let promessa = null;
+  return () =>
+    (promessa ||= buscar().catch((erro) => {
+      promessa = null;
+      throw erro;
+    }));
 }
+
+function listaDeContas(contas) {
+  if (!contas.length) return el("p", { class: "muted" }, "Nenhuma conta aguardando primeiro acesso.");
+  return el(
+    "ul",
+    { class: "inicio__contas" },
+    contas.map((c) => el("li", { class: "inicio__conta" }, el("span", { class: "inicio__programa-nome" }, c.nome), c.email ? el("small", {}, c.email) : null)),
+  );
+}
+
+function contasAguardandoPrimeiroAcesso(contasAguardando) {
+  const corpo = el("div", {});
+  carregarNaTela(corpo, contasAguardando, listaDeContas);
+  return secao("Contas aguardando primeiro acesso", "", corpo);
+}
+
+// --- Direção ---------------------------------------------------------------------------
 
 function visaoDaDirecao({ projetos, orcamentos, indicadores }, hoje) {
   const ativos = projetos
@@ -197,8 +220,9 @@ function visaoDaDirecao({ projetos, orcamentos, indicadores }, hoje) {
     el(
       "div",
       { class: "inicio__total" },
-      el("span", { class: "inicio__total-rotulo" }, "Restam no orçamento da MDCA"),
-      semAviso(textoDoOrcamento(temOrcamento ? total : null)),
+      el("span", { class: "inicio__total-rotulo" }, "Orçamento da MDCA"),
+      // A Direção vê os números sem alertas (§7.1).
+      textoDoOrcamento(temOrcamento ? total : null, { semAviso: true }),
     ),
     el(
       "section",
@@ -220,7 +244,7 @@ function visaoDaDirecao({ projetos, orcamentos, indicadores }, hoje) {
                     {},
                     el("td", {}, el("a", { class: "inicio__programa-nome", href: `#/programas/${encodeURIComponent(p.id)}` }, p.nome)),
                     el("td", {}, barraDeMeta(metas[p.id] ?? null, { rotulo: "das metas" })),
-                    el("td", {}, semAviso(textoDoOrcamento(orcamentoVigente(orcamentos, p.id, hoje)))),
+                    el("td", {}, textoDoOrcamento(orcamentoVigente(orcamentos, p.id, hoje), { semAviso: true })),
                   ),
                 )
               : el("tr", {}, el("td", { colspan: 3, class: "muted" }, "Nenhum programa ativo.")),
@@ -266,6 +290,9 @@ export function mostrarInicio(container, { papel, nome = "", hoje = hojeIso(), a
   if (papel === "direcao") {
     const exportar = botao({ rotulo: "Exportar relatório", href: destinoDoMenu(papel, "relatorios", "#/relatorios") });
     partes = [el("div", { class: "inicio__topo" }, titulo, exportar), corpoDaDirecao(papel, chamadas, hoje, inicioDoMes)];
+  } else if (papel === "administracao") {
+    const contasAguardando = umaVez(async () => (await chamadas.listarContas()).filter((c) => c.situacao === AGUARDANDO));
+    partes = [titulo, cartaoDeDestaque(papel, { hoje, chamadas, contasAguardando }), contasAguardandoPrimeiroAcesso(contasAguardando)];
   } else {
     partes = [
       titulo,
