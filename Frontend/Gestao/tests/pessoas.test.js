@@ -427,6 +427,18 @@ test("na trajetória, a falta leva ao encontro com a chamada (T-89)", async () =
   assert.equal(cadastro.querySelector("h3 a"), null);
 });
 
+test("na trajetória, o registro da rede leva ao registro só quando a API manda o id (T-67)", async () => {
+  const { linhaDoTempo } = await import("../telas/pessoas.js");
+  const linha = linhaDoTempo([
+    { data: "2026-11-03T03:00:00Z", tipo: "rede", titulo: "Encaminhamento à rede de proteção", descricao: "Aguardando retorno.", registro_rede_id: "rr-1" },
+    { data: "2026-11-02T03:00:00Z", tipo: "rede", titulo: "Registro da rede de proteção", descricao: "Acompanhamento registrado pela equipe técnica.", registro_rede_id: null },
+  ]);
+
+  const [comAcesso, semAcesso] = linha.querySelectorAll(".timeline-item");
+  assert.equal(comAcesso.querySelector("h3 a").getAttribute("href"), "#/rede/rr-1");
+  assert.equal(semAcesso.querySelector("h3 a"), null);
+});
+
 
 test("o núcleo familiar aparece como Família, sem repetir a palavra", async () => {
   const { nomeDaFamilia } = await import("../telas/pessoas.js");

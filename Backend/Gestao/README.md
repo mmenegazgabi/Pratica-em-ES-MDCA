@@ -166,6 +166,11 @@ Regras:
   na resposta).
 - `situacao` é calculada no dia: `concluido` (há retorno), `retorno_vencido` (prazo
   passou sem retorno), `aguardando_retorno` (ainda no prazo) ou `registrado` (sem prazo).
+  O prazo vale até o fim do dia: o registro vence no dia seguinte.
+- A tela é a Rede de proteção da Gestão (`Frontend/Gestao/telas/rede.js`, T-67). O
+  retorno vencido fica em destaque na lista, e `GET /gestao/rede/avisos` alimenta as
+  notificações e a Visão geral de quem registrou.
+- Os critérios da US-08 (T-68) estão em `tests/test_gestao_us08_criterios.py`.
 
 ### Aprendizagem profissional (US-09)
 

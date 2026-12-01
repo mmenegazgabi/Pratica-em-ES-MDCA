@@ -425,3 +425,28 @@ export const registrarAcaoDeAlerta = (id, dados) => requisitar(`${alerta(id)}/ac
 
 export const encerrarAlerta = (id, justificativa) =>
   requisitar(`${alerta(id)}/encerramento`, { metodo: "POST", dados: { justificativa } });
+
+// --- Rede de proteção (T-66 · US-08; tela da T-67) -------------------------------------
+
+/** filtros: { programaId, pessoaId, situacao } (situacao: registrado, aguardando_retorno, retorno_vencido ou concluido). */
+export function listarRegistrosDaRede({ programaId = "", pessoaId = "", situacao = "" } = {}) {
+  const busca = new URLSearchParams();
+  if (programaId) busca.set("programa_id", programaId);
+  if (pessoaId) busca.set("pessoa_id", pessoaId);
+  if (situacao) busca.set("situacao", situacao);
+  const consulta = busca.toString();
+  return requisitar(`/gestao/rede${consulta ? `?${consulta}` : ""}`);
+}
+
+const registroDaRede = (id) => `/gestao/rede/${encodeURIComponent(id)}`;
+
+/** Registros da própria pessoa com o retorno vencido (o aviso do sino). */
+export const listarAvisosDaRede = () => requisitar("/gestao/rede/avisos");
+
+export const obterRegistroDaRede = (id) => requisitar(registroDaRede(id));
+
+/** dados: { pessoa_id, tipo, data, prazo_retorno, destino, participantes, relato, providencias }. */
+export const registrarNaRede = (dados) => requisitar("/gestao/rede", { metodo: "POST", dados });
+
+/** dados: { data, relato } — conclui o acompanhamento (uma vez só). */
+export const registrarRetornoDaRede = (id, dados) => requisitar(`${registroDaRede(id)}/retorno`, { metodo: "POST", dados });

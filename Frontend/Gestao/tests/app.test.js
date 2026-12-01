@@ -29,6 +29,8 @@ const RESPOSTAS = [
   [/\/gestao\/alertas(\?situacao=aberto)?$/, [{ id: "al-9", descricao: "4 faltas seguidas na turma Oficina de arte.", titulo: "Lara Oliveira precisa de um contato", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", turma: "Oficina de arte", responsavel: "Patrícia Souza", situacao: "aberto", faltas_consecutivas: 3, limite: 3, primeira_falta: "2026-11-03", ultima_falta: "2026-11-05", criado_em: "2026-11-05T18:00:00Z" }]],
   [/\/gestao\/indicadores/, { periodo: { inicio: "2026-11-01", fim: "2026-11-30", fechado: false }, totais: { pessoas_acompanhadas: 3, encontros_realizados: 4, presencas: 9, ausencias: 3, frequencia: 75, horas_de_atividades: 8, metas: 1, percentual_medio_das_metas: 63.3 }, programas: [{ programa_id: "p-1", nome: "Semear", identificador: "SEMEAR", numeros: { pessoas_acompanhadas: 3, encontros_realizados: 4, presencas: 9, ausencias: 3, frequencia: 75, horas_de_atividades: 8, metas: 1, percentual_medio_das_metas: 63.3 } }] }],
   [/\/gestao\/pendencias/, { periodo: { inicio: "2026-11-01", fim: "2026-11-30", fechado: false }, totais: { chamadas_sem_registro: 2, encontros_sem_evidencia: 1, autorizacoes_de_imagem_vencidas: 0, total: 3 }, programas: [] }],
+  [/\/gestao\/rede\/avisos$/, [{ id: "r-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", tipo_nome: "Encaminhamento", destino: "CRAS de referência", prazo_retorno: "2026-11-27", situacao: "retorno_vencido", retorno_vencido: true }]],
+  [/\/gestao\/rede(\?|$)/, [{ id: "r-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", familia: "Oliveira", tipo: "encaminhamento", tipo_nome: "Encaminhamento", data: "2026-11-01", prazo_retorno: "2026-11-27", situacao: "retorno_vencido", situacao_nome: "Retorno vencido", retorno_vencido: true, conteudo_restrito: false, destino: "CRAS de referência" }]],
   [/\/gestao\/pessoas$/, [{ id: "pe-lara", nome: "Lara Oliveira", data_nascimento: "2013-05-12", programa_id: "p-1", programa: "Semear", nucleo_familiar: { id: "f-1", nome: "Oliveira" }, responsaveis: [], situacao: "ativo", autorizacao_imagem: "vigente" }]],
 ];
 globalThis.fetch = async (url, opcoes = {}) => {
@@ -297,4 +299,45 @@ test("na administração, Usuários e acessos carrega pela API, sem o aviso de d
   assert.equal(chamadas.at(-1).url.endsWith("/gestao/usuarios"), true);
   assert.equal($("#tela-api tbody strong").textContent, "Ana Martins");
   assert.equal($(".demo-banner"), null);
+});
+
+test("Rede de proteção carrega pela API; o registro fictício do protótipo segue na demonstração (T-67)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:coord"]').click();
+  await esperar();
+  chamadas.length = 0;
+  await irPara("#/rede");
+  await esperar();
+
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/rede")));
+  assert.equal($("#tela-api tbody tr").className, "linha-vencida");
+  assert.equal($(".demo-banner"), null);
+  // A coordenação consulta sem registrar: sem o botão de novo registro e sem os avisos da rede.
+  assert.equal($('#main a[href="#/rede/novo"]'), null);
+  assert.ok(!chamadas.some((c) => c.url.endsWith("/gestao/rede/avisos")));
+  await irPara("#/rede/novo");
+  assert.equal($("#main h1").textContent, "Acesso restrito");
+
+  await irPara("#/rede/e1");
+  assert.ok($(".demo-banner"));
+  assert.equal($("#tela-api"), null);
+});
+
+test("na administração, o retorno vencido da rede vai para as notificações, no lugar do fictício (T-67)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:admin"]').click();
+  await esperar();
+  await irPara("#/inicio");
+  await esperar();
+
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/rede/avisos")));
+  const avisos = [...document.querySelectorAll("#main .priority-item")];
+  const daRede = avisos.filter((a) => /Retorno da rede em atraso/.test(a.textContent));
+  assert.equal(daRede.length, 1);
+  assert.match(daRede[0].textContent, /Encaminhamento de Lara \(CRAS de referência\) aguarda retorno desde 27\/11\/2026/);
+  assert.equal(daRede[0].querySelector("a").getAttribute("href"), "#/rede/r-9");
+
+  await irPara("#/rede");
+  await esperar();
+  assert.ok($('#main a[href="#/rede/novo"]'));
 });

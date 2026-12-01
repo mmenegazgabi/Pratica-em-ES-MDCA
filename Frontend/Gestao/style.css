@@ -802,3 +802,11 @@ h5, h6 { font-size: 11px; font-weight: 600; }
 .auditoria-quando{white-space:nowrap;font-variant-numeric:tabular-nums}
 .auditoria-paginas{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 16px}
 .auditoria-paginas .muted{margin-right:auto;font-size:12px}
+
+/* Rede de proteção (T-67): o encaminhamento com o retorno vencido fica em destaque na lista. */
+tr.linha-vencida td { background: var(--rejeitado-fundo); }
+tr.linha-vencida td:first-child { box-shadow: inset 3px 0 0 var(--rejeitado-texto); }
+.texto-vencido { color: var(--rejeitado-texto); font-weight: 500; }
+.texto-do-registro { white-space: pre-line; font-size: 13px; margin: 0; }
+.rede-busca { min-width: 220px; }
+@media (max-width: 580px) { .rede-busca { min-width: 0; } }
