@@ -128,7 +128,8 @@ test("test_coordenacao_ve_metas_orcamento_e_despesas", async () => {
   assert.equal(papel, "coordenacao");
   assert.equal(filtros.status, "aprovado");
 
-  // Links embaixo.
+  // Links abaixo do título, no cabeçalho (antes de Metas).
+  assert.ok(document.querySelector(".programa__topo .programa__links"), "links no cabeçalho");
   const links = botoes(".programa__links a").map((a) => [a.textContent, a.getAttribute("href")]);
   assert.deepEqual(links, [
     ["Turmas", "#/programas/p-1/turmas"],

@@ -7,7 +7,7 @@
 //   vigente hoje, com o aviso de 80%. Coordenação e Direção também veem as últimas
 //   despesas aprovadas. Assistente social e Psicólogo não têm essa coluna (a API do
 //   Financeiro não os aceita, então nem é chamada).
-// - Embaixo: Turmas · Equipe e espaços · Sobre o programa.
+// - Abaixo do título: Turmas · Equipe e espaços · Sobre o programa.
 // - Ações: Coordenação, o "⋯" (Editar programa, Editar plano e metas, Editar orçamento,
 //   Encerrar); Direção, um botão de contorno (Encerrar ou Reabrir); Administração, o "⋯"
 //   só com as edições da Gestão (sem Financeiro). Nenhuma em destaque. Encerrar e
@@ -234,19 +234,24 @@ export function mostrarTelaDoPrograma(container, programaId, { papel, hoje = hoj
       el(
         "div",
         { class: "programa__topo" },
-        el("div", {}, el("h1", {}, programa.nome), el("small", { class: "programa__situacao" }, situacaoDoPrograma(programa))),
+        el(
+          "div",
+          {},
+          el("h1", {}, programa.nome),
+          el("small", { class: "programa__situacao" }, situacaoDoPrograma(programa)),
+          el(
+            "nav",
+            { class: "programa__links", "aria-label": "Mais sobre o programa" },
+            el("a", { class: "text-link", href: `#${caminho(programaId, "/turmas")}` }, "Turmas"),
+            el("a", { class: "text-link", href: `#${caminho(programaId, "/equipe")}` }, "Equipe e espaços"),
+            el("a", { class: "text-link", href: `#${caminho(programaId, "/sobre")}` }, "Sobre o programa"),
+          ),
+        ),
         acoesDoPapel(programa, vigente),
       ),
       dinheiro
         ? el("div", { class: "detail-grid programa__colunas" }, secao("Metas", "", metas(painel)), dinheiro)
         : secao("Metas", "", metas(painel)),
-      el(
-        "nav",
-        { class: "programa__links", "aria-label": "Mais sobre o programa" },
-        el("a", { class: "text-link", href: `#${caminho(programaId, "/turmas")}` }, "Turmas"),
-        el("a", { class: "text-link", href: `#${caminho(programaId, "/equipe")}` }, "Equipe e espaços"),
-        el("a", { class: "text-link", href: `#${caminho(programaId, "/sobre")}` }, "Sobre o programa"),
-      ),
     );
   }
 
