@@ -1,5 +1,6 @@
-// Turmas e matrículas ligadas à API da T-52 (T-53 · US-04): lista por programa, cadastro
-// e edição da turma, matrículas, lista de espera em ordem e desligamento.
+// Turmas e matrículas ligadas à API da T-52 (T-53 · US-04): lista de turmas do programa,
+// cadastro e edição, e a tela de uma turma com participantes e fila de espera em colunas
+// separadas, matrícula e desligamento.
 //
 // Regras que aparecem na tela (a API confere de novo):
 // - turma lotada: a inscrição entra na lista de espera, mostrada em ordem; quando abre
@@ -282,13 +283,16 @@ export function mostrarTurma(
     return recarregar(inscricao.conflitos.length ? textoDoConflito(m.pessoa, inscricao.conflitos) : null);
   }
 
-  async function inscrever(detalhe) {
+  async function inscrever(detalhe, gatilho) {
+    if (gatilho) gatilho.disabled = true;
     let pessoas;
     try {
       pessoas = await chamadas.listarPessoas({ programaId });
     } catch (e) {
       avisar(motivoDoErro(e));
       return;
+    } finally {
+      if (gatilho) gatilho.disabled = false;
     }
     const emAberto = new Set([...detalhe.matriculas, ...detalhe.lista_de_espera].map((m) => m.pessoa_id));
     const disponiveis = pessoas.filter((p) => !emAberto.has(p.id));
@@ -383,7 +387,7 @@ export function mostrarTurma(
     if (!d.lista_de_espera.length) return null;
     const n = d.lista_de_espera.length;
     const primeiro = d.lista_de_espera[0];
-    const chamar = d.turma.vagas_livres > 0 ? botao(`Chamar ${primeiro.pessoa.split(" ")[0]}`, chamarProximo, { class: "btn primary small" }) : null;
+    const chamar = d.turma.vagas_livres > 0 ? botao(`Chamar ${primeiro.pessoa.split(" ")[0]}`, chamarProximo, { class: "btn btn--sec small" }) : null;
     return el(
       "section",
       { class: "fila-de-espera" },
@@ -418,7 +422,7 @@ export function mostrarTurma(
 
   function conteudo(d) {
     const t = d.turma;
-    const principal = { rotulo: "Inscrever pessoa", aoClicar: () => inscrever(d) };
+    const principal = { rotulo: "Inscrever pessoa", aoClicar: (ev) => inscrever(d, ev?.currentTarget) };
     const editar = { rotulo: "Editar turma", aoClicar: () => ir(`/turmas/${encodeURIComponent(programaId)}/${encodeURIComponent(turmaId)}/editar`) };
     const cabecalho = el(
       "section",
@@ -427,7 +431,7 @@ export function mostrarTurma(
         "div",
         {},
         el("h2", {}, t.nome),
-        el("p", { class: "muted" }, `${diasEHora({ ...t, hora_fim: t.hora_fim })} · ${t.espaco} · ${t.responsavel}`),
+        el("p", { class: "muted" }, `${diasEHora(t)} · ${t.espaco} · ${t.responsavel}`),
       ),
       podeGerenciar ? acoes({ principal, secundarias: [editar] }) : null,
     );

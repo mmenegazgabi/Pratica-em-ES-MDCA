@@ -223,38 +223,38 @@ test("coordenação: Inscrever pessoa em destaque e Editar turma em contorno", a
   assert.deepEqual(caminhos, ["/turmas/p-1/t-1/editar"]);
 });
 
-test_fila();
-function test_fila() {
-  test("test_fila_em_caixa_separada_com_posicoes", async () => {
-    await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api() });
-    const caixa = container.querySelector("section.fila-de-espera");
-    assert.match(texto(caixa.querySelector("h2")), /Fila de espera/);
-    assert.match(texto(caixa), /2 pessoas aguardando vaga, em ordem de inscrição/);
-    assert.deepEqual([...caixa.querySelectorAll(".posicao")].map((n) => n.textContent), ["1", "2"]);
-  });
+  test("a fila de espera fica em caixa separada, com a posição de cada pessoa", async () => {
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api() });
+  const caixa = container.querySelector("section.fila-de-espera");
+  assert.match(texto(caixa.querySelector("h2")), /Fila de espera/);
+  assert.match(texto(caixa), /2 pessoas aguardando vaga, em ordem de inscrição/);
+  assert.deepEqual([...caixa.querySelectorAll(".posicao")].map((n) => n.textContent), ["1", "2"]);
+});
 
-  test("test_fila_vazia_sem_caixa", async () => {
-    await mostrarTurma(container, "p-1", "t-1", { ...api({ obterTurma: async () => ({ ...DETALHE, lista_de_espera: [] }) }) });
-    assert.equal(container.querySelector(".fila-de-espera"), null);
-  });
+test("fila vazia não mostra a caixa de espera", async () => {
+  await mostrarTurma(container, "p-1", "t-1", { ...api({ obterTurma: async () => ({ ...DETALHE, lista_de_espera: [] }) }) });
+  assert.equal(container.querySelector(".fila-de-espera"), null);
+});
 
-  test("test_chamar_aparece_so_com_vaga", async () => {
-    await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api() });
-    assert.equal(botao("Chamar Maria"), undefined);
-    const comVaga = { ...DETALHE, turma: { ...TURMA, ativas: 1, vagas_livres: 1 } };
-    await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api({ obterTurma: async () => comVaga }) });
-    assert.ok(container.querySelector(".fila-de-espera").contains(botao("Chamar Maria")));
-    assert.match(texto(container.querySelector(".turma-participantes .card-head")), /1 de 2 vagas$/);
-  });
+test("Chamar aparece só quando há vaga, dentro da caixa da fila, e é botão de contorno", async () => {
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api() });
+  assert.equal(botao("Chamar Maria"), undefined);
+  const comVaga = { ...DETALHE, turma: { ...TURMA, ativas: 1, vagas_livres: 1 } };
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api({ obterTurma: async () => comVaga }) });
+  assert.ok(container.querySelector(".fila-de-espera").contains(botao("Chamar Maria")));
+  assert.match(texto(container.querySelector(".turma-participantes .card-head")), /1 de 2 vagas$/);
+  assert.equal(botao("Chamar Maria").className, "btn btn--sec small");
+  // Uma ação principal por tela: com vaga e fila, só "Inscrever pessoa" é verde cheio.
+  assert.equal(container.querySelectorAll(".btn.primary").length, 1);
+});
 
-  test("test_participantes_e_fila_nao_se_misturam", async () => {
-    await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api() });
-    const col = texto(container.querySelector(".turma-participantes"));
-    for (const nome of ["Maria", "Joana"]) assert.ok(!col.includes(nome));
-    const fila = texto(container.querySelector(".fila-de-espera"));
-    for (const nome of ["Davi", "Lara"]) assert.ok(!fila.includes(nome));
-  });
-}
+test("participantes e fila de espera não se misturam", async () => {
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api() });
+  const col = texto(container.querySelector(".turma-participantes"));
+  for (const nome of ["Maria", "Joana"]) assert.ok(!col.includes(nome));
+  const fila = texto(container.querySelector(".fila-de-espera"));
+  for (const nome of ["Davi", "Lara"]) assert.ok(!fila.includes(nome));
+});
 
 test("com vaga, chamar o primeiro da fila passa para a turma", async () => {
   const comVaga = { ...DETALHE, turma: { ...TURMA, ativas: 1, vagas_livres: 1 } };
@@ -335,4 +335,17 @@ test("sem gerenciar, o detalhe não mostra ações", async () => {
   assert.equal(botao("Inscrever pessoa"), undefined);
   assert.equal(botao("Desligar"), undefined);
   assert.equal(botao("Tirar da fila"), undefined);
+});
+
+test("clicar em Inscrever pessoa desabilita o botão até o formulário abrir", async () => {
+  let liberar;
+  const pessoas = new Promise((r) => { liberar = r; });
+  await mostrarTurma(container, "p-1", "t-1", { podeGerenciar: true, ...api({ listarPessoas: () => pessoas }) });
+  const gatilho = botao("Inscrever pessoa");
+  gatilho.click();
+  assert.equal(gatilho.disabled, true);
+  liberar([{ id: "pe-bia", nome: "Bia" }]);
+  await esperar();
+  assert.equal(gatilho.disabled, false);
+  assert.match(texto(dialogo()), /Inscrever em Oficina de arte/);
 });
