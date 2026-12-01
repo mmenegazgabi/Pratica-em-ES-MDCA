@@ -428,6 +428,18 @@ test("na trajetória, a falta leva ao encontro com a chamada (T-89)", async () =
 });
 
 
+test("na trajetória, o atendimento leva ao registro só quando a API manda o id (T-64)", async () => {
+  const { linhaDoTempo } = await import("../telas/pessoas.js");
+  const linha = linhaDoTempo([
+    { data: "2026-11-28T03:00:00Z", tipo: "atendimento", titulo: "Atendimento psicológico", descricao: "Retorno em duas semanas.", atendimento_id: "at-1" },
+    { data: "2026-11-27T03:00:00Z", tipo: "atendimento", titulo: "Registro técnico restrito", descricao: "Conteúdo disponível apenas ao profissional autorizado.", atendimento_id: null },
+  ]);
+
+  const [comAcesso, semAcesso] = linha.querySelectorAll(".timeline-item");
+  assert.equal(comAcesso.querySelector("h3 a").getAttribute("href"), "#/atendimentos/at-1");
+  assert.equal(semAcesso.querySelector("h3 a"), null);
+});
+
 test("o núcleo familiar aparece como Família, sem repetir a palavra", async () => {
   const { nomeDaFamilia } = await import("../telas/pessoas.js");
   assert.equal(nomeDaFamilia("Oliveira"), "Família Oliveira");

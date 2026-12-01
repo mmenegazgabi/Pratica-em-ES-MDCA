@@ -29,6 +29,7 @@ const RESPOSTAS = [
   [/\/gestao\/alertas(\?situacao=aberto)?$/, [{ id: "al-9", descricao: "4 faltas seguidas na turma Oficina de arte.", titulo: "Lara Oliveira precisa de um contato", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", turma: "Oficina de arte", responsavel: "Patrícia Souza", situacao: "aberto", faltas_consecutivas: 3, limite: 3, primeira_falta: "2026-11-03", ultima_falta: "2026-11-05", criado_em: "2026-11-05T18:00:00Z" }]],
   [/\/gestao\/indicadores/, { periodo: { inicio: "2026-11-01", fim: "2026-11-30", fechado: false }, totais: { pessoas_acompanhadas: 3, encontros_realizados: 4, presencas: 9, ausencias: 3, frequencia: 75, horas_de_atividades: 8, metas: 1, percentual_medio_das_metas: 63.3 }, programas: [{ programa_id: "p-1", nome: "Semear", identificador: "SEMEAR", numeros: { pessoas_acompanhadas: 3, encontros_realizados: 4, presencas: 9, ausencias: 3, frequencia: 75, horas_de_atividades: 8, metas: 1, percentual_medio_das_metas: 63.3 } }] }],
   [/\/gestao\/pendencias/, { periodo: { inicio: "2026-11-01", fim: "2026-11-30", fechado: false }, totais: { chamadas_sem_registro: 2, encontros_sem_evidencia: 1, autorizacoes_de_imagem_vencidas: 0, total: 3 }, programas: [] }],
+  [/\/gestao\/atendimentos(\?|$)/, [{ id: "at-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", familia: "Família Oliveira", tipo: "psicologico", tipo_nome: "Psicológico", nivel_sigilo: "restrito", nivel_sigilo_nome: "Restrito", profissional_id: "rafael", profissional: "Rafael Nunes", data: "2026-11-28", modalidade: "individual", modalidade_nome: "Individual", total_de_versoes: 1, conteudo_restrito: true, atual: null, versoes: null }]],
   [/\/gestao\/pessoas$/, [{ id: "pe-lara", nome: "Lara Oliveira", data_nascimento: "2013-05-12", programa_id: "p-1", programa: "Semear", nucleo_familiar: { id: "f-1", nome: "Oliveira" }, responsaveis: [], situacao: "ativo", autorizacao_imagem: "vigente" }]],
 ];
 globalThis.fetch = async (url, opcoes = {}) => {
@@ -297,4 +298,26 @@ test("na administração, Usuários e acessos carrega pela API, sem o aviso de d
   assert.equal(chamadas.at(-1).url.endsWith("/gestao/usuarios"), true);
   assert.equal($("#tela-api tbody strong").textContent, "Ana Martins");
   assert.equal($(".demo-banner"), null);
+});
+
+test("Atendimentos carrega pela API: a coordenação vê só a lista, sem abrir nem registrar (T-64)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:coord"]').click();
+  await esperar();
+  chamadas.length = 0;
+  await irPara("#/atendimentos");
+  await esperar();
+
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/atendimentos")));
+  assert.match($("#tela-api tbody tr").textContent, /Lara Oliveira.*Psicológico.*Rafael Nunes.*Somente o profissional responsável/);
+  assert.equal($('#tela-api tbody a[href^="#/atendimentos/"]'), null);
+  assert.equal($('#main a[href="#/atendimentos/novo"]'), null);
+  assert.equal($(".demo-banner"), null);
+  await irPara("#/atendimentos/novo");
+  assert.equal($("#main h1").textContent, "Acesso restrito");
+
+  // Os registros fictícios do protótipo seguem na demonstração.
+  await irPara("#/atendimentos/r1");
+  assert.ok($(".demo-banner"));
+  assert.equal($("#tela-api"), null);
 });

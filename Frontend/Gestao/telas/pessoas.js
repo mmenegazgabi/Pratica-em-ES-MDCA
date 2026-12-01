@@ -605,6 +605,15 @@ function abas(pessoaId, ativa) {
   );
 }
 
+function linkDoEvento(e) {
+  if (e.atividade_id && e.programa_id) {
+    return el("a", { href: `#/atividades/${encodeURIComponent(e.programa_id)}/encontro/${encodeURIComponent(e.atividade_id)}` }, e.titulo);
+  }
+  if (e.registro_rede_id) return el("a", { href: `#/rede/${encodeURIComponent(e.registro_rede_id)}` }, e.titulo);
+  if (e.atendimento_id) return el("a", { href: `#/atendimentos/${encodeURIComponent(e.atendimento_id)}` }, e.titulo);
+  return e.titulo;
+}
+
 export function linhaDoTempo(eventos) {
   if (!eventos.length) return vazio("A trajetória começa aqui.", "Nenhum registro ainda.");
   return el(
@@ -615,8 +624,10 @@ export function linhaDoTempo(eventos) {
         "div",
         { class: `timeline-item timeline-item--${e.tipo}` },
         el("small", {}, dataBr(e.data)),
-        // Faltas (T-89) levam ao encontro, com a chamada completa.
-        el("h3", {}, e.atividade_id && e.programa_id ? el("a", { href: `#/atividades/${encodeURIComponent(e.programa_id)}/encontro/${encodeURIComponent(e.atividade_id)}` }, e.titulo) : e.titulo),
+        // Faltas (T-89) levam ao encontro, com a chamada completa; registros da rede de
+        // proteção (T-67) e atendimentos (T-64) levam ao registro, só para quem pode
+        // abri-lo (a API manda o id).
+        el("h3", {}, linkDoEvento(e)),
         el("p", {}, e.descricao),
       ),
     ),
