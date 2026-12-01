@@ -15,6 +15,10 @@ const ARQUIVOS = [
   "../Financeiro/base/tokens.css",
   "../Financeiro/base/componentes.css",
   "../Financeiro/style.css",
+  "../Shared/visual.css",
+  "../Shared/visual.js",
+  "../Financeiro/base/dom.js",
+  "../Financeiro/base/formatar.js",
   // Menu único da plataforma e os ícones dele: importados pelo app.js.
   "../Shared/menu-plataforma.js",
   "../Financeiro/base/icones.js",

@@ -4,6 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
+import { aviso, acoes, barraDeMeta, iconeDoIndicador, orcamentoVigente, textoDoOrcamento } from "../../Shared/visual.js";
+
+const dom = new JSDOM("<!DOCTYPE html><body></body>");
+globalThis.document = dom.window.document;
+const R = (v) => `R$\u00a0${v}`;
 
 const css = readFileSync(new URL("../style.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -93,4 +99,132 @@ test("o menu do usuário, no rodapé da barra lateral, abre para cima e não sai
   const regra = css.match(/\.lateral__usuario \.user-menu\s*\{([^}]*)\}/)?.[1] || "";
   assert.match(regra, /top:\s*auto/);
   assert.match(regra, /bottom:\s*calc\(100% \+ \d+px\)/);
+});
+
+// --- Componentes das regras visuais (Shared/visual.js) ---
+
+test("barraDeMeta: barra verde com o texto N% da meta", () => {
+  const no = barraDeMeta(40);
+  assert.match(no.textContent, /40% da meta/);
+  assert.equal(no.querySelector(".barra-meta__preenchimento").style.width, "40%");
+});
+
+test("barraDeMeta: largura limitada a 0-100 e rótulo próprio", () => {
+  assert.equal(barraDeMeta(130).querySelector(".barra-meta__preenchimento").style.width, "100%");
+  assert.equal(barraDeMeta(-5).querySelector(".barra-meta__preenchimento").style.width, "0%");
+  assert.match(barraDeMeta(72, { rotulo: "das metas" }).textContent, /72% das metas/);
+});
+
+test("barraDeMeta(null): Sem metas cadastradas e nenhuma barra", () => {
+  const no = barraDeMeta(null);
+  assert.equal(no.textContent, "Sem metas cadastradas");
+  assert.equal(no.querySelector(".barra-meta__preenchimento"), null);
+  assert.equal(no.querySelector(".barra-meta"), null);
+});
+
+test("textoDoOrcamento: saldo positivo escreve Restam X de Y, sem aviso", () => {
+  const no = textoDoOrcamento({ valor_total: 22000, saldo: 3100, percentual_consumido: 50 });
+  assert.equal(no.textContent, `Restam ${R("3.100,00")} de ${R("22.000,00")}`);
+  assert.equal(no.querySelector(".aviso-atencao"), null);
+});
+
+test("textoDoOrcamento: saldo negativo vira Passou X do orçamento de Y, nunca Restam negativo", () => {
+  const no = textoDoOrcamento({ valor_total: 22000, saldo: -600, percentual_consumido: 102.7 });
+  assert.ok(no.textContent.startsWith(`Passou ${R("600,00")} do orçamento de ${R("22.000,00")}`));
+  assert.doesNotMatch(no.textContent, /Restam|-600/);
+  assert.match(no.querySelector(".aviso-atencao").textContent, /^102% do orçamento já foi usado$/);
+});
+
+test("textoDoOrcamento: a partir de 80% aparece o aviso amarelo (floor); 79,9% não", () => {
+  const alto = textoDoOrcamento({ valor_total: 22000, saldo: 3100, percentual_consumido: 86.9 });
+  assert.equal(alto.querySelector(".aviso-atencao").textContent, "86% do orçamento já foi usado");
+  assert.equal(textoDoOrcamento({ valor_total: 100, saldo: 20.1, percentual_consumido: 79.9 }).querySelector(".aviso-atencao"), null);
+  assert.ok(textoDoOrcamento({ valor_total: 100, saldo: 20, percentual_consumido: 80 }).querySelector(".aviso-atencao"));
+});
+
+test("textoDoOrcamento(null): Sem orçamento vigente; botão Criar orçamento só com podeCriar", () => {
+  const sem = textoDoOrcamento(null);
+  assert.equal(sem.textContent, "Sem orçamento vigente");
+  assert.equal(sem.querySelector("button"), null);
+  let criou = 0;
+  const com = textoDoOrcamento(null, { podeCriar: true, aoCriar: () => criou++ });
+  const botao = com.querySelector("button");
+  assert.equal(botao.textContent, "Criar orçamento");
+  assert.ok(botao.classList.contains("btn--sec"));
+  botao.click();
+  assert.equal(criou, 1);
+});
+
+const orc = (id, projeto, ini, fim) => ({ id, projeto_id: projeto, data_inicio: ini, data_fim: fim });
+
+test("orcamentoVigente: só os do projeto e dentro da vigência (inclusive as pontas)", () => {
+  const lista = [orc("a", "p1", "2026-01-01", "2026-06-30"), orc("b", "p2", "2026-01-01", "2026-12-31"), orc("c", "p1", "2026-07-01", "2026-12-31")];
+  assert.equal(orcamentoVigente(lista, "p1", "2026-06-30").id, "a");
+  assert.equal(orcamentoVigente(lista, "p1", "2026-07-01").id, "c");
+  assert.equal(orcamentoVigente(lista, "p1", "2027-01-01"), null);
+  assert.equal(orcamentoVigente([], "p1", "2026-07-01"), null);
+});
+
+test("orcamentoVigente: com mais de um vigente (dados legados), o de data_inicio mais recente", () => {
+  const lista = [orc("velho", "p1", "2026-01-01", "2026-12-31"), orc("novo", "p1", "2026-05-01", "2026-12-31"), orc("meio", "p1", "2026-03-01", "2026-12-31")];
+  assert.equal(orcamentoVigente(lista, "p1", "2026-06-01").id, "novo");
+});
+
+test("acoes: só a principal é um botão .btn verde cheio", () => {
+  let n = 0;
+  const no = acoes({ principal: { rotulo: "Salvar", aoClicar: () => n++ } });
+  const botoes = no.querySelectorAll("button");
+  assert.equal(botoes.length, 1);
+  assert.equal(botoes[0].className, "btn");
+  botoes[0].click();
+  assert.equal(n, 1);
+});
+
+test("test_acoes_uma_secundaria_sem_menu", () => {
+  const no = acoes({ principal: { rotulo: "Salvar", aoClicar() {} }, secundarias: [{ rotulo: "Cancelar", aoClicar() {} }] });
+  const sec = no.querySelector(".btn--sec");
+  assert.equal(sec.textContent, "Cancelar");
+  assert.equal(no.querySelector("[aria-haspopup]"), null);
+  assert.ok(!no.textContent.includes("⋯"));
+});
+
+test("test_acoes_duas_secundarias_viram_menu", () => {
+  const chamadas = [];
+  const no = acoes({ secundarias: [{ rotulo: "Editar", aoClicar: () => chamadas.push("e") }, { rotulo: "Excluir", aoClicar: () => chamadas.push("x") }] });
+  assert.equal(no.querySelectorAll(".btn--sec").length, 1, "só o gatilho ⋯; nenhuma secundária solta");
+  const gatilho = no.querySelector('[aria-haspopup="menu"]');
+  assert.equal(gatilho.textContent, "⋯");
+  assert.equal(no.querySelector('[role="menu"]').hidden, true);
+  gatilho.click();
+  const lista = no.querySelector('[role="menu"]');
+  assert.equal(lista.hidden, false);
+  assert.equal(gatilho.getAttribute("aria-expanded"), "true");
+  const itens = [...lista.querySelectorAll('[role="menuitem"]')];
+  assert.deepEqual(itens.map((i) => i.textContent), ["Editar", "Excluir"]);
+  itens[1].click();
+  assert.deepEqual(chamadas, ["x"]);
+  assert.equal(lista.hidden, true);
+});
+
+test("aviso: texto escrito na classe aviso-atencao", () => {
+  const no = aviso("86% do orçamento já foi usado");
+  assert.ok(no.classList.contains("aviso-atencao"));
+  assert.equal(no.textContent, "86% do orçamento já foi usado");
+});
+
+test("iconeDoIndicador: ícone dentro de um quadrado; destaque troca as cores por tokens", () => {
+  const sem = iconeDoIndicador("relogio");
+  assert.ok(sem.querySelector("svg"));
+  assert.ok(!sem.classList.contains("icone-indicador--destaque"));
+  assert.ok(iconeDoIndicador("relogio", { destaque: true }).classList.contains("icone-indicador--destaque"));
+  const css = readFileSync(new URL("../../Shared/visual.css", import.meta.url), "utf8");
+  assert.match(css, /icone-indicador--destaque[^}]*var\(--ativo-fundo\)[^}]*var\(--ativo-texto\)/);
+  assert.match(css, /\.icone-indicador\s*\{[^}]*var\(--fundo-suave\)[^}]*var\(--texto-medio\)/);
+});
+
+test("visual.css: só variáveis de tokens.css, sem cor escrita à mão", () => {
+  const css = readFileSync(new URL("../../Shared/visual.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.deepEqual(css.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) || [], []);
+  const tokens = readFileSync(new URL("../../Financeiro/base/tokens.css", import.meta.url), "utf8");
+  for (const [, nome] of css.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(tokens.includes(`${nome}:`), nome);
 });
