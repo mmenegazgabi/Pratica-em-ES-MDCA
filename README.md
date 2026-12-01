@@ -24,6 +24,9 @@ time) combinando antes com o time dono.
 
 ## Como rodar localmente
 
+**Vídeo:** [instalação e execução no Windows, do zero](https://www.youtube.com/watch?v=5lyaOc3AlQQ)
+(Grupos 2 e 4, 01/12/2026).
+
 Precisa de **Python 3.12**, de um **PostgreSQL** com um banco vazio (ex.: `mdca_local`)
 e, para os testes das telas, de Node 22.
 
