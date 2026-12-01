@@ -11,11 +11,11 @@ const PASTA = { gestao: "Gestao/", financeiro: "Financeiro/", admin: "Admin/" };
 
 const gestao = (secao, ativoEm = [secao]) => ({ modulo: "gestao", caminho: `#/${secao}`, ativoEm });
 
-// Despesas aponta para as telas que existem hoje, até a Task 9 criar #/despesas no Financeiro.
+// Despesas: a tela única do Financeiro (#/despesas); o educador usa a do celular.
 // `ativoEm`: telas do Financeiro em que o item fica marcado.
 const DESPESAS_DO_PAPEL = {
-  coordenacao: { modulo: "financeiro", caminho: "#/lancamentos", ativoEm: ["lancamentos"] },
-  voluntario_financeiro: { modulo: "financeiro", caminho: "#/conciliacao", ativoEm: ["conciliacao", "lancamentos"] },
+  coordenacao: { modulo: "financeiro", caminho: "#/despesas", ativoEm: ["despesas"] },
+  voluntario_financeiro: { modulo: "financeiro", caminho: "#/despesas", ativoEm: ["despesas"] },
   educador: { modulo: "financeiro", caminho: "lancamento/", ativoEm: [] }, // tela do celular, sem menu
 };
 

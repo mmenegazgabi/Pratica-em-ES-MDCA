@@ -68,9 +68,17 @@ test("Projetos e Painel levam à Gestão: a Direção ao Início, a Coordenaçã
   sessaoDeTeste({ papeis: ["direcao"], nome: "Jane Almeida" });
 });
 
-test("rota fora do menu volta ao Início", async () => {
+test("a Direção não tem Despesas: #/despesas (e os links antigos) a levam ao Início dela", async () => {
+  redirecionamentos.length = 0;
+  await irPara("#/despesas");
   await irPara("#/lancamentos");
-  assert.equal(window.location.hash, "#/inicio");
+  assert.deepEqual(redirecionamentos, ["../Gestao/#/inicio", "../Gestao/#/inicio"]);
+});
+
+test("#/relatorios leva aos Relatórios, na Gestão", async () => {
+  redirecionamentos.length = 0;
+  await irPara("#/relatorios");
+  assert.deepEqual(redirecionamentos, ["../Gestao/#/relatorios"]);
 });
 
 test("a barra lateral traz o logo do MDCA", () => {
@@ -109,8 +117,16 @@ test("dois papéis mostram 'Entrar como' e a escolha persiste", async () => {
   assert.equal(localStorage.getItem("mdca.financeiro.papel"), "voluntario_financeiro");
   assert.deepEqual(rotulos(), ["Início", "Despesas"]);
   await irPara("#/conciliacao");
+  assert.equal(window.location.hash, "#/despesas", "o endereço antigo é trocado pelo novo");
   assert.deepEqual(rotulos(), ["Início", "Despesas"]);
   assert.equal(ativo(), "Despesas");
+});
+
+test("voluntário em #/relatorios volta ao Início (não tem Relatórios)", async () => {
+  redirecionamentos.length = 0;
+  await irPara("#/relatorios");
+  assert.equal(window.location.hash, "#/inicio");
+  assert.deepEqual(redirecionamentos, []);
 });
 
 test("Trocar papel abre 'Entrar como' e a nova escolha vale", async () => {
@@ -181,4 +197,11 @@ test("#/auditoria leva à Auditoria única, na Gestão", async () => {
   redirecionamentos.length = 0;
   await irPara("#/auditoria");
   assert.deepEqual(redirecionamentos, ["../Gestao/#/auditoria"]);
+});
+
+test("coordenação: #/lancamentos?status=aprovado vira #/despesas?status=aprovado", async () => {
+  sessaoDeTeste({ papeis: ["coordenacao"], nome: "Luana Ferraz" });
+  await irPara("#/lancamentos?status=aprovado&orcamento=o1");
+  assert.equal(window.location.hash, "#/despesas?status=aprovado");
+  assert.equal(ativo(), "Despesas");
 });

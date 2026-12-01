@@ -285,7 +285,7 @@ test("nenhuma tela do protótipo tem caixa dentro de caixa nem blocos encostados
 test("sem seletor de módulo: o Financeiro está no próprio menu, e o logo leva ao menu inicial", () => {
   assert.equal($(".lateral__modulos"), null);
   // Até a Task 9, Despesas da coordenação abre os Lançamentos de hoje.
-  assert.equal($('.lateral__item[href="../Financeiro/#/lancamentos"]')?.textContent, "Despesas");
+  assert.equal($('.lateral__item[href="../Financeiro/#/despesas"]')?.textContent, "Despesas");
   assert.equal(localStorage.getItem("mdca.financeiro.papel"), "coordenacao");
   assert.equal($(".lateral .lateral__marca").getAttribute("href"), "../");
 });

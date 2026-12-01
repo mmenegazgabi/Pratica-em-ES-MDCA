@@ -19,7 +19,7 @@ function destinoDoMenu(papel, id, reserva) {
   return menuDaPlataforma(papel, { modulo: "financeiro" }).find((item) => item.id === id)?.href || reserva;
 }
 
-/** Preenche o contador de Despesas quando a primeira tela aberta não o calcula (ex.: #/relatorios). */
+/** Preenche o contador de Despesas quando a tela aberta não o calcula (ex.: o Início da Coordenação). */
 export async function atualizarContadorDePendencias(papel) {
   if (!COM_CONTADOR.includes(papel)) return;
   const lancamentos = await listarLancamentos();
@@ -65,5 +65,5 @@ export async function mostrar(container, { sessao }) {
   definirContador(contagemDoMenu(sessao.papel, { lancamentos: lancamentos.corpo }));
 
   const [texto, rotulo] = textoDoVoluntario(resumo);
-  limpar(container).append(el("div", { class: "inicio" }, titulo, cartao(texto, rotulo, destinoDoMenu(sessao.papel, "despesas", "#/conciliacao"))));
+  limpar(container).append(el("div", { class: "inicio" }, titulo, cartao(texto, rotulo, destinoDoMenu(sessao.papel, "despesas", "#/despesas"))));
 }

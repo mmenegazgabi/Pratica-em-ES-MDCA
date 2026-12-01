@@ -45,3 +45,25 @@
 .vazio { text-align: center; color: var(--texto-suave); font-size: 12px; padding: 32px 16px; }
 
 .icone { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Despesas (§7.3): lista com seletor ▾, painel da despesa, extrato de mesmo valor e histórico. */
+.etiqueta--atraso { color: var(--rejeitado-texto); background: var(--rejeitado-fundo); }
+.despesas__topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.despesas__topo h1 { margin: 0; }
+.despesas__seletor { width: auto; min-width: 200px; }
+.despesas__lista { display: flex; flex-direction: column; }
+.despesas__linha, .despesas__item-extrato { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--linha); background: var(--fundo); font: 12px var(--fonte); color: var(--texto); text-align: left; cursor: pointer; }
+.despesas__linha:last-child, .despesas__item-extrato:last-child { border-bottom: 0; }
+.despesas__linha--aberta, .despesas__item-extrato--escolhido { background: var(--fundo-selecionado); box-shadow: inset 3px 0 0 var(--verde); }
+.despesas__descricao { font-weight: 500; }
+.despesas__linha small, .despesas__item-extrato small { display: block; color: var(--texto-suave); font-size: 11px; margin-top: 1px; }
+.despesas__valor { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.despesas__secao { margin-top: 16px; }
+.despesas__secao h2 { font-size: 13px; margin: 0 0 6px; }
+.despesas__rotulo { font-size: 12px; color: var(--texto-medio); margin: 0 0 6px; }
+.despesas__extrato { border: 1px solid var(--borda); border-radius: var(--raio-grande); overflow: hidden; }
+.despesas__historico { list-style: none; margin: 0; padding: 0 0 0 8px; border-left: 2px solid var(--borda); font-size: 12px; color: var(--texto-medio); }
+.despesas__historico li { margin-bottom: 3px; }
+.categorias { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.categoria { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--linha); font-size: 12px; }
+.categoria--vazia { color: var(--texto-suave); }

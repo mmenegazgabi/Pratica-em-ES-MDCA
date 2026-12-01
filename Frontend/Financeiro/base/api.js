@@ -137,6 +137,13 @@ export const listarLancamentos = (filtros = {}) => requisitar(`/lancamentos${con
 export const obterLancamento = (id) => requisitar(`/lancamentos/${rota(id)}`);
 export const aprovarLancamento = (id) => requisitar(`/lancamentos/${rota(id)}/aprovar`, { method: "PATCH" });
 export const rejeitarLancamento = (id, motivo) => requisitar(`/lancamentos/${rota(id)}/rejeitar`, comJson("PATCH", { motivo }));
+/** Quem fez o quê e quando com a despesa: [{quando, quem, acao, descricao}], do mais antigo ao mais novo. */
+export const historicoDoLancamento = (id) => requisitar(`/lancamentos/${rota(id)}/historico`);
+
+// Lista única de categorias de despesa da instituição (a Coordenação mantém).
+export const listarCategorias = () => requisitar("/categorias");
+export const incluirCategoria = (nome) => requisitar("/categorias", comJson("POST", { nome }));
+export const retirarCategoria = (nome) => requisitar(`/categorias/${rota(nome)}`, { method: "DELETE" });
 /** Itens do extrato bancário; emAberto=true traz só os que não estão ligados a lançamento. */
 export const listarExtrato = (emAberto) => requisitar(`/extrato${consulta({ em_aberto: emAberto })}`);
 export function importarExtrato(arquivo) {

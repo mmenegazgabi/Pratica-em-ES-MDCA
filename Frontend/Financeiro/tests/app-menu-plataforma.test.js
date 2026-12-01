@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { sessaoDeTeste } from "./ajuda-sessao.js";
 
-const dom = new JSDOM('<!DOCTYPE html><body></body>', { url: "http://localhost/Financeiro/#/lancamentos" });
+const dom = new JSDOM('<!DOCTYPE html><body></body>', { url: "http://localhost/Financeiro/#/despesas" });
 Object.assign(globalThis, {
   window: dom.window,
   document: dom.window.document,
@@ -36,16 +36,16 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 
-test("coordenação: o menu da plataforma, com Despesas nos Lançamentos de hoje", async () => {
+test("coordenação: o menu da plataforma, com Despesas em #/despesas", async () => {
   sessaoDeTeste({ papeis: ["coordenacao"] });
-  const raiz = await abrir("#/lancamentos");
+  const raiz = await abrir("#/despesas");
   assert.deepEqual(rotulos(raiz), [
     "Início", "Programas", "Pessoas", "Atividades", "Alertas", "Despesas", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem", "Importação e piloto",
   ]);
   const href = (rotulo) => itens(raiz).find((a) => a.textContent.replace(/\d+$/, "") === rotulo).getAttribute("href");
   assert.equal(href("Início"), "../Gestao/#/inicio");
   assert.equal(href("Auditoria"), "../Gestao/#/auditoria");
-  assert.equal(href("Despesas"), "#/lancamentos");
+  assert.equal(href("Despesas"), "#/despesas");
   assert.deepEqual(ativos(raiz), ["Despesas"]);
   assert.equal(raiz.querySelectorAll(".lateral__grupo").length, 0);
   assert.ok(itens(raiz).every((a) => a.querySelector("svg.icone")));
@@ -53,10 +53,10 @@ test("coordenação: o menu da plataforma, com Despesas nos Lançamentos de hoje
 
 test("o contador de pendências fica em Despesas, não no Início", async () => {
   sessaoDeTeste({ papeis: ["coordenacao"] });
-  const raiz = await abrir("#/lancamentos");
+  const raiz = await abrir("#/despesas");
   const selos = [...raiz.querySelectorAll("[data-contador]")];
   assert.equal(selos.length, 1);
-  assert.equal(selos[0].closest("a").getAttribute("href"), "#/lancamentos");
+  assert.equal(selos[0].closest("a").getAttribute("href"), "#/despesas");
 });
 
 test("a barra lateral tem a mesma largura nos três módulos", async () => {
@@ -79,12 +79,12 @@ test("direção: só itens da Gestão, sem contador", async () => {
   assert.equal(raiz.querySelector("[data-contador]"), null);
 });
 
-test("voluntário financeiro: Início do Financeiro e Despesas na Conciliação, até a Task 9", async () => {
+test("voluntário financeiro: Início do Financeiro e Despesas em #/despesas", async () => {
   sessaoDeTeste({ papeis: ["voluntario_financeiro"] });
-  const raiz = await abrir("#/conciliacao");
+  const raiz = await abrir("#/despesas");
   assert.deepEqual(
     itens(raiz).map((a) => [a.textContent.replace(/\d+$/, ""), a.getAttribute("href")]),
-    [["Início", "#/inicio"], ["Despesas", "#/conciliacao"]],
+    [["Início", "#/inicio"], ["Despesas", "#/despesas"]],
   );
   assert.deepEqual(ativos(raiz), ["Despesas"]);
   assert.equal(localStorage.getItem("mdca.gestao.papel"), null);
@@ -92,7 +92,7 @@ test("voluntário financeiro: Início do Financeiro e Despesas na Conciliação,
 
 test("embaixo do logo não aparece o nome do módulo", async () => {
   sessaoDeTeste({ papeis: ["coordenacao"] });
-  const raiz = await abrir("#/lancamentos");
+  const raiz = await abrir("#/despesas");
   assert.equal(raiz.querySelector(".lateral__marca span"), null);
   assert.ok(raiz.querySelector(".lateral__marca svg.logo"));
 });

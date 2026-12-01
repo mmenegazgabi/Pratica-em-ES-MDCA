@@ -1,7 +1,7 @@
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import * as modulo from "../base/sessao.js";
-import { escolherPapel, esquecerPapel, itensDeMenu, lerSessao, nomeDoAutor, papeisDoFinanceiro } from "../base/sessao.js";
+import { escolherPapel, esquecerPapel, lerSessao, nomeDoAutor, papeisDoFinanceiro, telasDoPapel } from "../base/sessao.js";
 import { sessaoDeTeste } from "./ajuda-sessao.js";
 
 function armazemFalso() {
@@ -68,15 +68,12 @@ test("armazenamento quebrado não derruba a leitura", () => {
   esquecerPapel();
 });
 
-test("itensDeMenu por papel", () => {
-  const ids = (papel) => itensDeMenu(papel).map((i) => i.id);
-  assert.deepEqual(ids("coordenacao"), ["inicio", "lancamentos", "relatorios"]);
-  assert.deepEqual(ids("direcao"), ["inicio", "relatorios"]);
-  assert.deepEqual(ids("voluntario_financeiro"), ["inicio", "lancamentos", "conciliacao"]);
-  assert.deepEqual(ids("educador"), []);
-  for (const papel of ["coordenacao", "direcao", "voluntario_financeiro"]) {
-    for (const item of itensDeMenu(papel)) assert.ok(item.rotulo && item.icone && item.rota);
-  }
+test("telas do Financeiro que cada papel abre", () => {
+  assert.deepEqual(telasDoPapel("coordenacao"), ["inicio", "despesas"]);
+  assert.deepEqual(telasDoPapel("direcao"), ["inicio"]);
+  assert.deepEqual(telasDoPapel("voluntario_financeiro"), ["inicio", "despesas"]);
+  assert.deepEqual(telasDoPapel("educador"), []);
+  assert.deepEqual(telasDoPapel("administracao"), []);
 });
 
 test("nomeDoAutor capitaliza o slug e tolera vazio", () => {

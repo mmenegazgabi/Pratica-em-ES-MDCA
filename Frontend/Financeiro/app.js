@@ -11,9 +11,11 @@ import { menuDaPlataforma, sincronizarPapel } from "../Shared/menu-plataforma.js
 
 const INICIO_DA_PLATAFORMA = "../";
 const AUDITORIA_UNICA = "../Gestao/#/auditoria";
+const RELATORIOS_NA_GESTAO = "../Gestao/#/relatorios";
+const INICIO_DA_DIRECAO = "../Gestao/#/inicio";
 // Projetos, Projeto e Painel viraram Programas, na Gestão. A Direção não tem Programas no
 // menu: a lista dela é o Início.
-const PROGRAMAS_NA_GESTAO = { coordenacao: "../Gestao/#/programas", direcao: "../Gestao/#/inicio" };
+const PROGRAMAS_NA_GESTAO = { coordenacao: "../Gestao/#/programas", direcao: INICIO_DA_DIRECAO };
 
 export { definirContador } from "./base/contador.js";
 
@@ -45,6 +47,8 @@ export function iniciar(raiz, { redirecionar = (destino) => window.location.assi
       contador === undefined ? null : el("span", { class: "lateral__contador", "data-contador": true, hidden: true }, "0"),
     );
   }
+
+  const temNoMenu = (papel, id) => menuDaPlataforma(papel, { modulo: "financeiro" }).some((item) => item.id === id);
 
   /** Itens do menu único da plataforma (Shared/menu-plataforma.js) para o papel em uso. */
   function itensDoMenu(sessao, tela) {
@@ -132,7 +136,7 @@ export function iniciar(raiz, { redirecionar = (destino) => window.location.assi
     if (!papeis.length) return telaSemAcesso();
 
     const sessao = lerSessao();
-    const { tela, parametros } = lerRota(window.location.hash);
+    const { tela, parametros, endereco } = lerRota(window.location.hash);
     const variosPapeis = papeis.length > 1;
 
     if (!sessao.papel || (tela === "papel" && variosPapeis)) return telaEntrarComo(papeis, tela);
@@ -140,14 +144,20 @@ export function iniciar(raiz, { redirecionar = (destino) => window.location.assi
     // A Auditoria é uma tela só, na Gestão (com os três módulos); links antigos vão para lá.
     if (tela === "auditoria") return redirecionar(AUDITORIA_UNICA);
     if (tela === "programas" && PROGRAMAS_NA_GESTAO[sessao.papel]) return redirecionar(PROGRAMAS_NA_GESTAO[sessao.papel]);
+    // Relatórios é uma tela só, na Gestão, para quem a tem no menu.
+    if (tela === "relatorios" && temNoMenu(sessao.papel, "relatorios")) return redirecionar(RELATORIOS_NA_GESTAO);
+    // A Direção não tem Despesas (quem aprova é a Coordenação): vai para o Início dela.
+    if (tela === "despesas" && sessao.papel === "direcao") return redirecionar(INICIO_DA_DIRECAO);
     if (tela === "papel" || !rotaPermitida(tela, sessao.papel)) return navegar("#/inicio");
+    // Endereço antigo (#/lancamentos, #/conciliacao): fica o novo, sem passo a mais no histórico.
+    if (endereco) window.history.replaceState(null, "", endereco);
 
     const container = el("main", { class: "principal" }, el("p", { class: "carregando", role: "status" }, "Carregando…"));
     const itens = itensDoMenu(sessao, tela);
     limpar(raiz).append(barraLateral(sessao, itens, variosPapeis), container);
     reaplicarContador();
     const temContador = itens.some((item) => item.contador !== undefined);
-    if (temContador && !contadorDefinido() && tela !== "inicio" && tela !== "lancamentos") atualizarContadorDePendencias(sessao.papel);
+    if (temContador && !contadorDefinido() && tela !== "inicio" && tela !== "despesas") atualizarContadorDePendencias(sessao.papel);
     return carregarTela(container, tela, parametros, sessao, minhaVez);
   }
 

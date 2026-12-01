@@ -43,7 +43,7 @@ test("voluntário: saudação, despesas a conciliar e Conciliar", async () => {
   assert.match(container().textContent, /2 despesas a conciliar/);
   assert.deepEqual(principais().map((b) => b.textContent), ["Conciliar"]);
   // O mesmo destino do item Despesas do menu do voluntário.
-  assert.equal(principais()[0].getAttribute("href"), "#/conciliacao");
+  assert.equal(principais()[0].getAttribute("href"), "#/despesas");
   assert.equal(document.querySelector("[data-contador]").textContent, "2");
 });
 
@@ -60,7 +60,7 @@ test("voluntário sem extrato importado: Importar extrato", async () => {
   await mostrar(container(), { parametros: {}, sessao: voluntario, navegar() {} });
   assert.match(container().textContent, /Importe o extrato do banco para começar/);
   assert.deepEqual(principais().map((b) => b.textContent), ["Importar extrato"]);
-  assert.equal(principais()[0].getAttribute("href"), "#/conciliacao");
+  assert.equal(principais()[0].getAttribute("href"), "#/despesas");
 });
 
 test("voluntário com tudo conciliado ainda vê o cartão", async () => {

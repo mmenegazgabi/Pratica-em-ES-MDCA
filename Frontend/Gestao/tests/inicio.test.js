@@ -113,7 +113,7 @@ test("coordenação: despesas aguardando aprovação, Revisar despesas e Seus pr
   assert.match(texto(), /4 despesas aguardando aprovação/);
   assert.deepEqual(principais().map((b) => b.textContent), ["Revisar despesas"]);
   // O mesmo destino do item Despesas do menu (até a Task 9, os Lançamentos de hoje).
-  assert.equal(principais()[0].getAttribute("href"), "../Financeiro/#/lancamentos");
+  assert.equal(principais()[0].getAttribute("href"), "../Financeiro/#/despesas");
   assert.deepEqual(consultas.find((c) => c[0] === "despesas"), ["despesas", "coordenacao", { status: "pendente" }]);
   assert.deepEqual(consultas.find((c) => c[0] === "indicadores"), ["indicadores", { inicio: "2026-11-01" }]);
   seusProgramas();

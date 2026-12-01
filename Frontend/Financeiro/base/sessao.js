@@ -69,23 +69,14 @@ export function nomeDoAutor(autorId) {
 }
 
 // Telas que cada papel abre no Financeiro: só para a permissão de rota (base/rotas.js).
-// A barra lateral não sai mais daqui: ela é o menu único da plataforma
-// (Shared/menu-plataforma.js). As Tasks 9/18 tiram esta lista.
-const ITENS = {
-  inicio: { id: "inicio", rotulo: "Início", icone: "inicio", rota: "#/inicio" },
-  lancamentos: { id: "lancamentos", rotulo: "Lançamentos", icone: "lancamentos", rota: "#/lancamentos" },
-  conciliacao: { id: "conciliacao", rotulo: "Conciliação", icone: "conciliacao", rota: "#/conciliacao" },
-  relatorios: { id: "relatorios", rotulo: "Relatórios", icone: "relatorios", rota: "#/relatorios" },
+// O menu é o único da plataforma (Shared/menu-plataforma.js). A Direção não tem Despesas:
+// quem aprova é a Coordenação (spec §6).
+const TELAS_DO_PAPEL = {
+  coordenacao: ["inicio", "despesas"],
+  direcao: ["inicio"],
+  voluntario_financeiro: ["inicio", "despesas"],
 };
 
-const MENU_POR_PAPEL = {
-  // Projetos e Painel saíram: o programa é uma tela só, na Gestão (#/programas/{id}).
-  coordenacao: ["inicio", "lancamentos", "relatorios"],
-  direcao: ["inicio", "relatorios"],
-  voluntario_financeiro: ["inicio", "lancamentos", "conciliacao"],
-  educador: [],
-};
-
-export function itensDeMenu(papel) {
-  return (MENU_POR_PAPEL[papel] || []).map((id) => ({ ...ITENS[id] }));
+export function telasDoPapel(papel) {
+  return [...(TELAS_DO_PAPEL[papel] || [])];
 }

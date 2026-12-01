@@ -6,10 +6,14 @@ import {
   configurarSaida,
   criarRascunho,
   editarOrcamento,
+  historicoDoLancamento,
+  incluirCategoria,
+  listarCategorias,
   listarLancamentos,
   listarOrcamentos,
   rejeitarLancamento,
   requisitar,
+  retirarCategoria,
 } from "../base/api.js";
 import { sessaoDeTeste } from "./ajuda-sessao.js";
 
@@ -101,6 +105,20 @@ test("api devolve status 0 sem conexão", async () => {
     throw new TypeError("rede fora");
   };
   assert.deepEqual(await requisitar("/projetos"), { status: 0, corpo: null });
+});
+
+test("categorias e histórico da despesa", async () => {
+  await listarCategorias();
+  await incluirCategoria("Limpeza");
+  await retirarCategoria("Material escolar");
+  await historicoDoLancamento("l 1");
+  assert.equal(chamadas[0].url, `${API_PADRAO}/categorias`);
+  assert.equal(chamadas[1].url, `${API_PADRAO}/categorias`);
+  assert.equal(chamadas[1].method, "POST");
+  assert.equal(chamadas[1].body, JSON.stringify({ nome: "Limpeza" }));
+  assert.equal(chamadas[2].url, `${API_PADRAO}/categorias/Material%20escolar`);
+  assert.equal(chamadas[2].method, "DELETE");
+  assert.equal(chamadas[3].url, `${API_PADRAO}/lancamentos/l%201/historico`);
 });
 
 test("listarLancamentos omite filtros indefinidos", async () => {

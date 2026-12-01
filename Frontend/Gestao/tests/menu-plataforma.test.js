@@ -74,10 +74,10 @@ test("papel desconhecido não tem menu", () => {
   assert.deepEqual(ids("ninguem"), []);
 });
 
-test("Despesas aponta para as telas de hoje até a Task 9", () => {
-  assert.equal(item("coordenacao", "despesas").href, "../Financeiro/#/lancamentos");
-  assert.equal(item("coordenacao", "despesas", { modulo: "financeiro" }).href, "#/lancamentos");
-  assert.equal(item("voluntario_financeiro", "despesas", { modulo: "financeiro" }).href, "#/conciliacao");
+test("Despesas leva à tela única do Financeiro (o educador, ao celular)", () => {
+  assert.equal(item("coordenacao", "despesas").href, "../Financeiro/#/despesas");
+  assert.equal(item("coordenacao", "despesas", { modulo: "financeiro" }).href, "#/despesas");
+  assert.equal(item("voluntario_financeiro", "despesas", { modulo: "financeiro" }).href, "#/despesas");
 });
 
 test("test_href_relativo_ao_modulo", () => {
@@ -117,10 +117,10 @@ test("marca como ativo só o item da tela aberta, no módulo certo", () => {
   assert.deepEqual(ativos("coordenacao", "gestao", "rede"), ["alertas"]);
   assert.deepEqual(ativos("psicologo", "gestao", "atendimentos"), ["atendimentos"]);
   assert.deepEqual(ativos("coordenacao", "gestao", "sincronizacao"), ["atividades"]);
-  assert.deepEqual(ativos("coordenacao", "financeiro", "lancamentos"), ["despesas"]);
+  assert.deepEqual(ativos("coordenacao", "financeiro", "despesas"), ["despesas"]);
   assert.deepEqual(ativos("coordenacao", "financeiro", "inicio"), []);
   assert.deepEqual(ativos("voluntario_financeiro", "financeiro", "inicio"), ["inicio"]);
-  assert.deepEqual(ativos("voluntario_financeiro", "financeiro", "conciliacao"), ["despesas"]);
+  assert.deepEqual(ativos("voluntario_financeiro", "financeiro", "despesas"), ["despesas"]);
   assert.deepEqual(ativos("administracao", "admin", "contas"), ["contas"]);
   assert.deepEqual(ativos("coordenacao", "gestao", ""), []);
 });

@@ -1,9 +1,9 @@
-// Contador de Despesas preenchido mesmo quando a primeira tela aberta é outra (jsdom).
+// Contador de Despesas preenchido mesmo quando a primeira tela aberta não é Despesas (jsdom).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 
-const dom = new JSDOM('<!DOCTYPE html><body><div id="app-teste"></div></body>', { url: "http://localhost/Financeiro/#/relatorios" });
+const dom = new JSDOM('<!DOCTYPE html><body><div id="app-teste"></div></body>', { url: "http://localhost/Financeiro/#/inicio" });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage });
 
 const PENDENTES = [
@@ -21,12 +21,12 @@ const { sessaoDeTeste } = await import("./ajuda-sessao.js");
 sessaoDeTeste({ papeis: ["coordenacao"], nome: "Luana Ferraz" });
 const { iniciar } = await import("../app.js");
 
-test("abrindo direto em Relatórios, o contador de Despesas mostra as pendências", async () => {
+test("abrindo direto no Início do Financeiro, o contador de Despesas mostra as pendências", async () => {
   const raiz = document.getElementById("app-teste");
   iniciar(raiz, { redirecionar: () => {} });
   await new Promise((r) => setTimeout(r, 50));
   const selo = raiz.querySelector("[data-contador]");
   assert.equal(selo.hidden, false);
   assert.equal(selo.textContent, "2");
-  assert.equal(selo.closest("a").getAttribute("href"), "#/lancamentos");
+  assert.equal(selo.closest("a").getAttribute("href"), "#/despesas");
 });
