@@ -213,7 +213,7 @@ def test_previa_nao_entra_no_historico_e_exportacao_entra(cliente, cabecalhos, r
     assert cliente.get(EMISSOES, headers=como(cabecalhos, "ana")).json() == []
 
     cliente.post(f"{EXPORTACAO}?formato=xlsx", json=pedido("externa", secoes=["indicadores", "plano"]), headers=como(cabecalhos, "ana"))
-    cliente.post(f"{EXPORTACAO}?formato=pdf", json=pedido("interna"), headers=como(cabecalhos, "ana"))
+    cliente.post(f"{EXPORTACAO}?formato=pdf", json=pedido("interna", evidencias=["ev-1"]), headers=como(cabecalhos, "ana"))
 
     historico = cliente.get(EMISSOES, headers=como(cabecalhos, "dora")).json()
     assert [(e["formato"], e["finalidade"], e["usuario"], e["programa"]) for e in historico] == [
@@ -221,5 +221,7 @@ def test_previa_nao_entra_no_historico_e_exportacao_entra(cliente, cabecalhos, r
         ("xlsx", "externa", "Ana Martins", "Semear"),
     ]
     assert historico[1]["secoes"] == ["plano", "indicadores"]
+    # As evidências escolhidas voltam para a tela baixar de novo a mesma emissão.
+    assert (historico[0]["evidencias"], historico[1]["evidencias"]) == (["ev-1"], None)
     assert (historico[1]["inicio"], historico[1]["fim"]) == ("2026-09-01", "2026-09-30")
     assert cliente.get(EMISSOES, params={"programa_id": "p-2"}, headers=como(cabecalhos, "ana")).json() == []

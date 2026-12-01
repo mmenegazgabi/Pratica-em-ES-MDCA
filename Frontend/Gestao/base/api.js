@@ -463,3 +463,19 @@ export const registrarAcaoDeAlerta = (id, dados) => requisitar(`${alerta(id)}/ac
 
 export const encerrarAlerta = (id, justificativa) =>
   requisitar(`${alerta(id)}/encerramento`, { metodo: "POST", dados: { justificativa } });
+
+// --- Relatório técnico (T-75 · US-11; tela única de Relatórios) -------------------
+// Rotas em Backend/Gestao/routers/relatorios.py, com o prefixo /gestao/relatorios-tecnicos.
+// pedido: { programa_id, inicio, fim, finalidade ("interna"|"externa"), secoes, evidencias (null = todas) }
+
+const RELATORIO_TECNICO = "/gestao/relatorios-tecnicos";
+
+/** Conteúdo, pendências e evidências do período, sem gerar arquivo nem entrar no histórico. */
+export const obterPreviaDoRelatorio = (pedido) => requisitar(`${RELATORIO_TECNICO}/previa`, { metodo: "POST", dados: pedido, tempoLimite: 60000 });
+
+/** Arquivo (Blob) do relatório: { ...pedido, formato: "pdf"|"xlsx" }. A emissão fica no histórico. */
+export const exportarRelatorio = ({ formato = "pdf", ...pedido }) =>
+  requisitar(`${RELATORIO_TECNICO}/exportacao${consultaDe({ formato })}`, { metodo: "POST", dados: pedido, arquivo: true, tempoLimite: 60000 });
+
+/** Emissões (mais recentes primeiro), dos programas que a pessoa consulta. */
+export const listarEmissoes = (programaId = "") => requisitar(`${RELATORIO_TECNICO}/emissoes${consultaDe({ programa_id: programaId })}`);

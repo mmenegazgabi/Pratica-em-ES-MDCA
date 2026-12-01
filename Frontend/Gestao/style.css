@@ -819,3 +819,20 @@ h5, h6 { font-size: 11px; font-weight: 600; }
 .posicao { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--fundo); border: 1px solid var(--linha); font-variant-numeric: tabular-nums; font-size: 13px; }
 .link-acao { justify-self: start; background: none; border: 0; padding: 0; color: var(--verde); text-decoration: underline; cursor: pointer; font: inherit; }
 @media (max-width: 930px) { .turma-colunas { grid-template-columns: 1fr; } }
+
+/* Relatórios (§7.4 · telas/relatorios.js): formulário estreito, tipo em cartões de opção, gerados embaixo. */
+.relatorios__form { max-width: 440px; }
+.relatorios__tipos { display: grid; gap: 8px; }
+.relatorios__tipo { display: block; position: relative; border: 1px solid var(--borda-campo); border-radius: var(--raio); padding: 11px 12px; cursor: pointer; font-size: 14px; }
+.relatorios__tipo input { position: absolute; opacity: 0; width: 0; height: 0; }
+.relatorios__tipo small { display: block; color: var(--texto-suave); font-size: 12px; margin-top: 2px; }
+.relatorios__tipo:has(input:checked) { border-color: var(--verde); background: var(--ativo-fundo); }
+.relatorios__tipo:has(input:focus-visible) { outline: 2px solid var(--verde); outline-offset: 2px; }
+.relatorios__periodo { display: flex; gap: 10px; }
+.relatorios__periodo input { flex: 1; min-width: 0; }
+.relatorios-gerados { border-top: 1px solid var(--borda); padding-top: 18px; display: grid; gap: 8px; }
+.relatorios-gerados h2 { font-size: 13px; color: var(--texto-suave); margin: 0; }
+.relatorios-gerados__lista { list-style: none; margin: 0; padding: 0; }
+.relatorios-gerados__item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); font-size: 14px; }
+.relatorios-gerados__item small { display: block; color: var(--texto-suave); }
+.relatorio-previa .relatorio-secao h3 { margin: 0 0 6px; }

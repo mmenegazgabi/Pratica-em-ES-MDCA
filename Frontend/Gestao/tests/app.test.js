@@ -256,6 +256,17 @@ test("Alertas e busca ativa carrega pela API; alertas fictícios do protótipo s
   assert.equal($("#tela-api"), null);
 });
 
+test("Relatórios abre a tela única pela API, sem o relatório de demonstração", async () => {
+  chamadas.length = 0;
+  await irPara("#/relatorios");
+  await esperar();
+
+  assert.equal($("#main h1").textContent, "Relatórios");
+  assert.equal($(".demo-banner"), null);
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/relatorios-tecnicos/emissoes")));
+  assert.deepEqual([...document.querySelectorAll("#main .btn.primary")].map((b) => b.textContent), ["Gerar relatório"]);
+});
+
 test("encontro registrado abre pela API, com a chamada (T-89)", async () => {
   chamadas.length = 0;
   await irPara("#/atividades/p-1/encontro/a-1");

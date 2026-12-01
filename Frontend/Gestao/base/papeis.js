@@ -68,7 +68,7 @@ export const ABAS = {
   // Turmas ficam só dentro do programa (aba Turmas): a lista de programas não tem aba.
   programas: [["Programas", "programas"]],
   acompanhamento: [["Alertas e busca ativa", "alertas"], ["Atendimentos", "atendimentos"], ["Rede de proteção", "rede"]],
-  resultados: [["Indicadores", "indicadores"], ["Relatório técnico", "relatorios"]],
+  resultados: [["Indicadores", "indicadores"], ["Relatórios", "relatorios"]],
 };
 
 // Login (T-35): papel da plataforma (tabela `papeis`) -> perfil da interface.
