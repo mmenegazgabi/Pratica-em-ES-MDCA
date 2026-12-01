@@ -47,6 +47,8 @@ lista, sem o conteúdo.
 Aprendizagem profissional (US-09): a coordenação e a administração cadastram contratos,
 registram horas e recebem o aviso de término; a direção consulta todos os programas e a
 assistência social, os programas em que tem vínculo.
+
+Importação de cadastros (US-14): só a coordenação e a administração.
 """
 
 from dataclasses import dataclass
@@ -122,6 +124,9 @@ SEM_PERMISSAO_PARA_EDITAR_ATENDIMENTO = "Só a equipe técnica do programa edita
 PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM = {"assistente_social"}
 SEM_ACESSO_A_APRENDIZAGEM = "Seu perfil não acompanha a aprendizagem deste programa."
 SEM_PERMISSAO_PARA_GERENCIAR_APRENDIZAGEM = "Seu perfil consulta a aprendizagem, mas não cadastra contratos nem registra horas."
+
+# Importação de cadastros (US-14): como no protótipo, só a coordenação (e a administração).
+SEM_PERMISSAO_PARA_IMPORTAR = "Só a coordenação importa cadastros."
 
 
 @dataclass(frozen=True)
@@ -786,8 +791,6 @@ def _negar_atendimento(conexao, usuario_id, *, alvo_id, programa_id, operacao, d
 
 
 def verificar_acesso_aos_atendimentos(
-
-def verificar_acesso_a_aprendizagem(
     conexao: Connection,
     usuario_id: str,
     programa_id: str,
@@ -829,6 +832,12 @@ def programas_com_atendimentos_visiveis(
         return None
     return _programas_com_vinculo_de_papel(conexao, usuario_id, PAPEIS_DA_EQUIPE_TECNICA, hoje)
 
+
+def verificar_acesso_a_aprendizagem(
+    conexao: Connection,
+    usuario_id: str,
+    programa_id: str,
+    *,
     gerenciar: bool = False,
     alvo_id: Optional[str] = None,
     requisicao: Optional[Request] = None,
@@ -880,3 +889,20 @@ def recebe_avisos_da_aprendizagem(conexao: Connection, usuario_id: str) -> bool:
     """O aviso de término de contrato é da coordenação (e da administração)."""
     globais = _ativo_e_papeis_globais(conexao, usuario_id)
     return bool(globais and globais & PAPEIS_QUE_GERENCIAM_TODOS)
+
+
+def verificar_importacao(conexao: Connection, usuario_id: str, *, requisicao: Optional[Request] = None) -> None:
+    """Importar e consultar as cargas de cadastros é da coordenação e da administração (US-14)."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id)
+    if globais and globais & PAPEIS_QUE_GERENCIAM_TODOS:
+        return
+    _registrar_negacao(
+        conexao,
+        usuario_id,
+        alvo_tipo="importacao",
+        alvo_id=None,
+        operacao="importar_cadastros",
+        descricao="Tentativa de importar cadastros sem permissão",
+        requisicao=requisicao,
+    )
+    raise HTTPException(status_code=403, detail=SEM_PERMISSAO_PARA_IMPORTAR)

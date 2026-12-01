@@ -444,3 +444,22 @@ test("a direção consulta a Aprendizagem sem cadastrar e sem os avisos de térm
   await irPara("#/aprendizagem/novo");
   assert.equal($("#main h1").textContent, "Acesso restrito");
 });
+
+test("Importação pela API, só com a carga e o histórico, sem o piloto (T-85)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:coord"]').click();
+  await esperar();
+  await irPara("#/importacao");
+
+  assert.equal($("#main h1").textContent, "Importação");
+  assert.deepEqual([...document.querySelectorAll("#main .tab")].map((a) => a.textContent), ["Carga de dados", "Histórico de cargas"]);
+  assert.ok($('#tela-api input[type="file"]'));
+  assert.equal($(".demo-banner"), null);
+  assert.doesNotMatch($("#main").textContent, /[Pp]iloto/);
+
+  chamadas.length = 0;
+  await irPara("#/importacao/historico");
+  await esperar();
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/importacoes")));
+  assert.equal($("#main .tab.active").textContent, "Histórico de cargas");
+});

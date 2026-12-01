@@ -906,3 +906,6 @@ tr.linha-vencida td:first-child { box-shadow: inset 3px 0 0 var(--rejeitado-text
 tr.linha-termino td { background: var(--pendente-fundo); }
 tr.linha-termino td:first-child { box-shadow: inset 3px 0 0 var(--pendente-texto); }
 .texto-termino { color: var(--pendente-texto); font-weight: 500; }
+
+/* Importação (T-85): linha corrigida na conferência, antes de importar. */
+.texto-corrigido { color: var(--verde); font-weight: 500; }

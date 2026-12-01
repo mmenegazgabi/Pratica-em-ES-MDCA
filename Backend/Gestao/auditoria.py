@@ -113,6 +113,7 @@ ROTULOS = {
     "contrato_aprendizagem_cadastrado": "Cadastrou contrato de aprendizagem",
     "contrato_aprendizagem_editado": "Editou contrato de aprendizagem",
     "jornada_aprendizagem_registrada": "Registrou horas de aprendizagem",
+    "importacao_realizada": "Importou cadastros",
     ACESSO_NEGADO: "Acesso negado",
 }
 
@@ -136,6 +137,7 @@ ALVOS = {
     "registro_rede": "Registro da rede de proteção",
     "atendimento": "Atendimento",
     "contrato_aprendizagem": "Contrato de aprendizagem",
+    "importacao": "Importação de cadastros",
 }
 
 

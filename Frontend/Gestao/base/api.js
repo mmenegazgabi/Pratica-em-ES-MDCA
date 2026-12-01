@@ -556,3 +556,15 @@ export const registrarJornada = (id, dados) => requisitar(`${contratoDeAprendiza
 export const listarAvisosDaAprendizagem = () => requisitar("/gestao/aprendizagem/avisos");
 
 export const listarEmpresasParceiras = () => requisitar("/gestao/aprendizagem/empresas");
+
+// --- Importação de cadastros (T-84 · US-14; tela da T-85) ----------------------------
+
+/** arquivo: { nome_arquivo, conteudo } — o resultado de cada linha, sem gravar nada. */
+export const previaDeImportacao = (arquivo) => requisitar("/gestao/importacoes/previa", { metodo: "POST", dados: arquivo });
+
+/** arquivo: { nome_arquivo, conteudo } — grava os cadastros e devolve o resultado da carga. */
+export const importarCadastros = (arquivo) => requisitar("/gestao/importacoes", { metodo: "POST", dados: arquivo });
+
+export const listarImportacoes = () => requisitar("/gestao/importacoes");
+
+export const obterImportacao = (id) => requisitar(`/gestao/importacoes/${encodeURIComponent(id)}`);

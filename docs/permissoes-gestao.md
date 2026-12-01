@@ -206,6 +206,18 @@ horas ficam na auditoria (`contrato_aprendizagem_cadastrado`,
 `contrato_aprendizagem_editado`, `jornada_aprendizagem_registrada`), sem nome de pessoa na
 descrição.
 
+### Importação de cadastros (US-14)
+
+Carga em lote dos cadastros ativos (CSV), com prévia, pendências e conferência com a origem.
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Conferir um arquivo (prévia), importar e consultar as cargas | Todos | — | — | — | — | Todos |
+
+Rotas: `POST /gestao/importacoes/previa`, `GET`/`POST /gestao/importacoes` e
+`GET /gestao/importacoes/{id}`. A importação fica na auditoria (`importacao_realizada`), com
+o nome do arquivo e os totais, sem nomes de pessoas.
+
 ### Programas e plano de ação (US-02)
 
 | Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
