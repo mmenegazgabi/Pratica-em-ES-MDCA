@@ -108,10 +108,13 @@ def _filtrar_auditoria(
     desde: Optional[date],
     ate: Optional[date],
     modulos=("financeiro",),
+    alvo: Optional[Tuple[str, str]] = None,
 ):
     for evento in eventos:
         dia = evento["ocorrido_em"].date()
         if evento.get("modulo", "financeiro") not in modulos:
+            continue
+        if alvo and (evento["alvo_tipo"], evento["alvo_id"]) != tuple(alvo):
             continue
         if acao and evento["acao"] != acao:
             continue
@@ -264,11 +267,12 @@ class RepositorioMemoria:
         )
 
     def listar_auditoria(
-        self, *, modulos=("financeiro",), acao=None, usuario_id=None, desde=None, ate=None, pagina=1, tamanho=50
+        self, *, modulos=("financeiro",), acao=None, usuario_id=None, desde=None, ate=None, pagina=1, tamanho=50,
+        alvo: Optional[Tuple[str, str]] = None,
     ) -> Tuple[List[Dict[str, Any]], int]:
         # Sem banco só existe a trilha do Financeiro (a Gestão e o login sempre usam o banco).
         eventos = sorted(
-            _filtrar_auditoria(AUDITORIA_EM_MEMORIA, acao, usuario_id, desde, ate, modulos),
+            _filtrar_auditoria(AUDITORIA_EM_MEMORIA, acao, usuario_id, desde, ate, modulos, alvo),
             key=lambda e: (e["ocorrido_em"], e["id"]),
             reverse=True,
         )
@@ -764,7 +768,8 @@ class RepositorioBanco:
         )
 
     def listar_auditoria(
-        self, *, modulos=("financeiro",), acao=None, usuario_id=None, desde=None, ate=None, pagina=1, tamanho=50
+        self, *, modulos=("financeiro",), acao=None, usuario_id=None, desde=None, ate=None, pagina=1, tamanho=50,
+        alvo: Optional[Tuple[str, str]] = None,
     ) -> Tuple[List[Dict[str, Any]], int]:
         filtros = ["l.modulo = ANY(:modulos)"]
         parametros: Dict[str, Any] = {"modulos": list(modulos)}
@@ -774,6 +779,9 @@ class RepositorioBanco:
         if usuario_id:
             filtros.append("l.usuario_id = :usuario")
             parametros["usuario"] = usuario_id
+        if alvo:
+            filtros.append("l.alvo_tipo = :alvo_tipo AND l.alvo_id = :alvo_id")
+            parametros["alvo_tipo"], parametros["alvo_id"] = alvo
         if desde:
             filtros.append("l.ocorrido_em >= :desde")
             parametros["desde"] = datetime.combine(desde, datetime.min.time(), timezone.utc)

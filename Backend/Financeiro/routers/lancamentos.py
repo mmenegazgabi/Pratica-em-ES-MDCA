@@ -550,11 +550,49 @@ def obter_lancamento(
     é educador vê apenas os próprios lançamentos (o de outra pessoa responde como
     inexistente).
     """
+    orcamento, lancamento = _lancamento_visivel(repositorio, lancamento_id, identidade)
+    return _detalhe(orcamento, lancamento)
+
+
+def _lancamento_visivel(repositorio, lancamento_id: str, identidade: AcessoFinanceiro):
+    """O lançamento que quem pergunta pode ver; o de outra pessoa (para quem só é
+    educador) responde como inexistente. Vale para a consulta e para o histórico."""
     orcamento = _buscar_orcamento_do_lancamento(repositorio, lancamento_id)
     lancamento = next(l for l in orcamento.lancamentos if l.id == lancamento_id)
     if identidade.programas is not None and lancamento.autor_id != identidade.usuario_id:
         raise HTTPException(status_code=404, detail="Lançamento não encontrado")
-    return _detalhe(orcamento, lancamento)
+    return orcamento, lancamento
+
+
+class EventoDoLancamento(BaseModel):
+    quando: datetime
+    quem: Optional[str]
+    acao: str
+    descricao: Optional[str]
+
+
+@router.get("/{lancamento_id}/historico", response_model=List[EventoDoLancamento])
+def historico_do_lancamento(
+    lancamento_id: str,
+    repositorio=Depends(obter_repositorio),
+    identidade: AcessoFinanceiro = Depends(exigir_acesso_financeiro),
+) -> List[EventoDoLancamento]:
+    """Quem fez o quê e quando com esta despesa, do mais antigo para o mais novo.
+
+    Só os registros deste lançamento (não a trilha toda, que segue restrita), com o
+    mesmo acesso da consulta do lançamento.
+    """
+    _lancamento_visivel(repositorio, lancamento_id, identidade)
+    linhas, _ = repositorio.listar_auditoria(alvo=("lancamento", lancamento_id), pagina=1, tamanho=200)
+    return [
+        EventoDoLancamento(
+            quando=linha["ocorrido_em"],
+            quem=linha.get("usuario_nome") or linha["usuario_id"],
+            acao=linha["acao"],
+            descricao=linha.get("descricao"),
+        )
+        for linha in reversed(linhas)
+    ]
 
 
 def _detalhe(orcamento: Orcamento, lancamento: Lancamento) -> LancamentoDetalhe:

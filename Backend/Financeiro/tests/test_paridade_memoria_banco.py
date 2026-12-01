@@ -157,6 +157,7 @@ class Rodada:
             self.chamar(f"{etiqueta}:rascunhos", "get", "/rascunhos", headers=como("educador", usuario))
         for lancamento_id in self.lancamentos:
             self.chamar(f"{etiqueta}:lancamento", "get", f"/lancamentos/{lancamento_id}", headers=coord)
+            self.chamar(f"{etiqueta}:historico", "get", f"/lancamentos/{lancamento_id}/historico", headers=coord)
         for filtro in ({}, {"status": "ativo"}, {"data_inicio": "2026-03-01", "data_fim": "2026-06-30"}):
             self.chamar(f"{etiqueta}:dashboard{filtro}", "get", "/dashboard/projetos", params=filtro, headers=direcao)
         for filtro in ({}, {"em_aberto": "true"}, {"em_aberto": "false"}):
