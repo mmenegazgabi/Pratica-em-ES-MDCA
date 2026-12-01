@@ -447,6 +447,3 @@ export const registrarAtendimento = (dados) => requisitar("/gestao/atendimentos"
 
 /** Edição: uma versão nova e completa { data, modalidade, participantes, relato, providencias }. */
 export const editarAtendimento = (id, dados) => requisitar(`${atendimento(id)}/versoes`, { metodo: "POST", dados });
-
-/** Quem consultou, registrou, editou ou tentou abrir o atendimento. */
-export const listarAcessosAoAtendimento = (id) => requisitar(`${atendimento(id)}/acessos`);

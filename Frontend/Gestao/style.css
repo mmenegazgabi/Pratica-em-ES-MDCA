@@ -761,7 +761,6 @@ h5, h6 { font-size: 11px; font-weight: 600; }
 .texto-do-registro { white-space: pre-line; font-size: 13px; margin: 0; }
 .registro-tecnico h3 { font-size: 13px; margin: 16px 0 4px; }
 .registro-tecnico h3:first-child { margin-top: 0; }
-.acessos-do-registro .badge { white-space: normal; text-align: left; }
 .busca-larga { min-width: 220px; }
 @media (max-width: 580px) { .busca-larga { min-width: 0; } }
 

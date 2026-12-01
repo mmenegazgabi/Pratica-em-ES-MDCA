@@ -1,7 +1,7 @@
 // Atendimentos técnicos (T-64 · US-07): o perfil autorizado vê o relato e o histórico de
 // versões; sem permissão, a lista mostra só que o registro existe; a edição salva uma
 // versão nova e a anterior aparece no histórico com autor e horário (jsdom). Os critérios
-// do card ficam nas seções 1 a 3; depois vêm o registro e a lista de acessos.
+// do card ficam nas seções 1 a 3; depois vem o registro.
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
@@ -66,11 +66,6 @@ const SOCIAL = {
   atual: null,
   versoes: null,
 };
-const ACESSOS = [
-  { ocorrido_em: "2026-11-29T10:00:00Z", usuario_id: "paula", usuario: "Paula Antunes", acao: "acesso_negado", acao_nome: "Acesso negado" },
-  { ocorrido_em: "2026-11-28T16:05:00Z", usuario_id: "rafael", usuario: "Rafael Nunes", acao: "atendimento_editado", acao_nome: "Editou atendimento técnico (nova versão)" },
-];
-
 let container;
 const { problemasDeLayout } = await import("./ajuda-layout.js");
 afterEach(() => {
@@ -118,7 +113,6 @@ function api(extra = {}) {
     obterAtendimento: anotar("obterAtendimento", PSICOLOGICO),
     registrarAtendimento: anotar("registrarAtendimento", (dados) => ({ ...PSICOLOGICO, ...dados, id: "at-novo" })),
     editarAtendimento: anotar("editarAtendimento", (id) => ({ ...PSICOLOGICO, id })),
-    listarAcessosAoAtendimento: anotar("listarAcessosAoAtendimento", ACESSOS),
     ...extra,
   };
 }
@@ -158,19 +152,17 @@ test("o perfil autorizado abre o atendimento com o relato e o histórico de vers
   assert.deepEqual(chamadas("obterAtendimento"), [["at-1"]]);
   assert.match(texto(), /Atendimento psicológico · Lara Oliveira 28\/11\/2026 · Individual · Restrito · Rafael Nunes/);
   assert.match(texto(), /Relato técnico Relato revisado após o segundo encontro\. Providências Novo encontro em duas semanas\./);
-  assert.match(texto(container.querySelector(".info-box.amber")), /Registro restrito: só o profissional responsável lê o conteúdo/);
+  // O registro restrito não tem aviso no topo: o sigilo aparece no subtítulo.
+  assert.equal(container.querySelector(".info-box"), null);
   assert.ok(botao("Editar registro"));
 });
 
-test("os acessos ao registro aparecem depois da consulta, com as tentativas negadas em destaque", async () => {
+test("o atendimento não lista os acessos: eles ficam na tela de Auditoria", async () => {
   await mostrarAtendimento(container, "at-1", api());
   await esperar();
 
-  assert.deepEqual(chamadas("listarAcessosAoAtendimento"), [["at-1"]]);
-  const linhas = [...container.querySelectorAll(".card tbody tr")].map(linha);
-  assert.equal(linhas.length, 2);
-  assert.match(linhas[0], /^29\/11\/2026 .* \| Paula Antunes \| Acesso negado$/);
-  assert.equal(container.querySelector(".card tbody .badge").className, "badge red");
+  assert.doesNotMatch(texto(), /Acessos a este registro/);
+  assert.equal(container.querySelector(".card"), null);
 });
 
 test("quem lê mas não edita (administração) não vê o botão de edição", async () => {

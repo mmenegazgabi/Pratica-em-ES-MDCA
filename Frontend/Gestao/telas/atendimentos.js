@@ -1,12 +1,12 @@
-// Atendimentos técnicos ligados à API da T-63 (T-64 · US-07): lista, registro, atendimento
-// (sigiloso ou não) com histórico de versões e lista de acessos.
+// Atendimentos técnicos ligados à API da T-63 (T-64 · US-07): lista, registro e atendimento
+// (sigiloso ou não) com histórico de versões.
 //
 // - Lista: os atendimentos dos programas que a pessoa vê. O que ela não pode abrir aparece
 //   só como existência (pessoa, tipo, data, profissional), sem relato e sem link.
 // - Registro e edição: o tipo vem do papel (assistência social → social, psicologia →
 //   psicológico); o psicológico é sempre restrito. Cada edição salva uma versão nova.
-// - Atendimento: relato e providências da versão atual, histórico de versões com autor e
-//   horário e os acessos ao registro (consultas, edições e tentativas negadas).
+// - Atendimento: relato e providências da versão atual e histórico de versões com autor e
+//   horário. Quem consultou ou tentou abrir o registro fica na tela de Auditoria.
 //
 // Quem decide o acesso é a API; a tela só esconde os botões de quem não registra e mostra
 // o 403 como acesso restrito.
@@ -24,7 +24,6 @@ const API_PADRAO = {
   obterAtendimento: api.obterAtendimento,
   registrarAtendimento: api.registrarAtendimento,
   editarAtendimento: api.editarAtendimento,
-  listarAcessosAoAtendimento: api.listarAcessosAoAtendimento,
 };
 
 export const MODALIDADES = [
@@ -282,64 +281,32 @@ function historico(versoes) {
   );
 }
 
-function tabelaDeAcessos(acessos) {
-  if (!acessos.length) return vazio("Nenhum acesso registrado", "As consultas a este registro aparecem aqui.");
-  return tabela(
-    ["Data e horário", "Usuário", "Operação"],
-    acessos.map((a) =>
-      el(
-        "tr",
-        {},
-        el("td", {}, dataBr(a.ocorrido_em), el("small", {}, hora(a.ocorrido_em))),
-        el("td", {}, a.usuario || a.usuario_id || "—"),
-        el("td", {}, badge(a.acao_nome, a.acao === "acesso_negado" ? "red" : "gray")),
-      ),
-    ),
-  );
-}
-
-/** O atendimento: relato atual, histórico de versões e acessos ao registro. */
+/** O atendimento: relato atual e histórico de versões. */
 export function mostrarAtendimento(container, atendimentoId, { ...substitutos } = {}) {
   const chamadas = { ...API_PADRAO, ...substitutos };
-  const acessos = el("div", {});
 
   return carregarNaTela(container, () => chamadas.obterAtendimento(atendimentoId), (a) => {
-    // A consulta acabou de entrar na trilha: os acessos vêm depois, já com ela.
-    queueMicrotask(() => carregarNaTela(acessos, () => chamadas.listarAcessosAoAtendimento(atendimentoId), tabelaDeAcessos));
     const atual = a.atual;
     return el(
       "div",
       { class: "stack" },
-      aviso(
-        a.nivel_sigilo === "restrito"
-          ? "Registro restrito: só o profissional responsável lê o conteúdo. A consulta é registrada na trilha de auditoria."
-          : "Acesso autorizado para este perfil. A consulta é registrada na trilha de auditoria.",
-        a.nivel_sigilo === "restrito" ? "amber" : "",
-      ),
-      el(
-        "div",
-        { class: "detail-grid" },
+      // O sigilo já aparece no subtítulo do registro; o aviso fica só no da equipe técnica.
+      a.nivel_sigilo === "restrito" ? null : aviso("Acesso autorizado para este perfil. A consulta é registrada na trilha de auditoria."),
+      secao(
+        `Atendimento ${a.tipo_nome.toLowerCase()} · ${a.pessoa || a.familia || ""}`.trim(),
+        `${dataBr(atual.data)} · ${atual.modalidade_nome} · ${a.nivel_sigilo_nome} · ${a.profissional}`,
         el(
           "div",
-          { class: "stack" },
-          secao(
-            `Atendimento ${a.tipo_nome.toLowerCase()} · ${a.pessoa || a.familia || ""}`.trim(),
-            `${dataBr(atual.data)} · ${atual.modalidade_nome} · ${a.nivel_sigilo_nome} · ${a.profissional}`,
-            el(
-              "div",
-              { class: "registro-tecnico" },
-              el("h3", {}, "Relato técnico"),
-              paragrafo(atual.relato),
-              el("h3", {}, "Providências"),
-              paragrafo(atual.providencias || "—"),
-              atual.participantes ? [el("h3", {}, "Participantes"), paragrafo(atual.participantes)] : null,
-            ),
-            a.pode_editar ? el("a", { class: "btn small", href: `${rotaDoAtendimento(a.id)}/editar` }, "Editar registro") : null,
-          ),
-          secao("Histórico de versões", "Alterações preservam os registros anteriores", historico(a.versoes)),
+          { class: "registro-tecnico" },
+          el("h3", {}, "Relato técnico"),
+          paragrafo(atual.relato),
+          el("h3", {}, "Providências"),
+          paragrafo(atual.providencias || "—"),
+          atual.participantes ? [el("h3", {}, "Participantes"), paragrafo(atual.participantes)] : null,
         ),
-        el("div", { class: "acessos-do-registro" }, cartao("Acessos a este registro", "Consultas e alterações registradas na trilha de auditoria", acessos)),
+        a.pode_editar ? el("a", { class: "btn small", href: `${rotaDoAtendimento(a.id)}/editar` }, "Editar registro") : null,
       ),
+      secao("Histórico de versões", "Alterações preservam os registros anteriores", historico(a.versoes)),
     );
   });
 }
