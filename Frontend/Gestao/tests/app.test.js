@@ -72,7 +72,7 @@ test("abre no Início da coordenação, com o menu único da plataforma e sem o 
   assert.match($("#main h1").textContent, /^(Bom dia|Boa tarde|Boa noite), Ana$/);
   // Menu único (Shared/menu-plataforma.js): uma lista só, sem grupos, com os ícones do Financeiro.
   assert.equal(document.querySelectorAll(".lateral .lateral__grupo").length, 0);
-  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Alertas", "Despesas", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem", "Importação"]);
+  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Acompanhamento", "Despesas", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem", "Importação"]);
   assert.ok($('.lateral__item[href="#/inicio"] svg.icone'));
   assert.equal($('.lateral__item[aria-current="page"] span').textContent, "Início");
   assert.equal($(".demo-banner"), null);
@@ -88,7 +88,7 @@ test("abre no Início da coordenação, com o menu único da plataforma e sem o 
   assert.equal($('#main a[href="#/programas/p-1"]').textContent.includes("Semear"), true);
 });
 
-test("sem sino nem listas de alertas no Início: o contador fica só no item Alertas (T-90)", async () => {
+test("sem sino nem listas de alertas no Início: o contador fica só no item Acompanhamento (T-90)", async () => {
   await irPara("#/inicio");
   await esperar();
 
@@ -339,7 +339,7 @@ test("na administração, o menu tem tudo da Gestão e Contas, sem Despesas", as
   $('[data-action="persona:admin"]').click();
   await esperar();
 
-  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Alertas", "Indicadores", "Relatórios", "Auditoria", "Contas", "Aprendizagem", "Importação"]);
+  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Acompanhamento", "Indicadores", "Relatórios", "Auditoria", "Contas", "Aprendizagem", "Importação"]);
   assert.equal($('.lateral__item[href="../Admin/"] span').textContent, "Contas");
 });
 
@@ -394,7 +394,7 @@ test("na administração, os retornos vencidos da rede vêm da API e a administr
   await irPara("#/inicio");
   await esperar();
 
-  // Quem acompanha a rede busca os retornos vencidos (o contador do item Alertas da
+  // Quem acompanha a rede busca os retornos vencidos (o contador do item Acompanhamento da
   // assistente social, spec §5); a administração não tem contador no menu.
   assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/rede/avisos")));
 
@@ -412,7 +412,7 @@ test("Aprendizagem carrega pela API e o contrato perto do fim vira contador no i
 
   assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/aprendizagem/avisos")));
   // Pendência como contador no item de quem resolve (spec §5): o contrato conta em
-  // Aprendizagem, não em Alertas.
+  // Aprendizagem, não em Acompanhamento.
   const contador = $('.lateral__item[href*="aprendizagem"] .lateral__contador');
   assert.equal(contador.hidden, false);
   assert.equal(contador.textContent, "1");

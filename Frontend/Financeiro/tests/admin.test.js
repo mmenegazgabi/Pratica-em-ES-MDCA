@@ -240,13 +240,13 @@ test("a lateral tem o menu único da administração, com Contas marcada, e Sair
       ["Programas", "../Gestao/#/programas"],
       ["Pessoas", "../Gestao/#/pessoas"],
       ["Atividades", "../Gestao/#/atividades"],
-      ["Alertas", "../Gestao/#/alertas"],
+      ["Acompanhamento", "../Gestao/#/alertas"],
       ["Indicadores", "../Gestao/#/indicadores"],
       ["Relatórios", "../Gestao/#/relatorios"],
       ["Auditoria", "../Gestao/#/auditoria"],
       ["Contas", "./"],
       ["Aprendizagem", "../Gestao/#/aprendizagem"],
-      ["Importação e piloto", "../Gestao/#/importacao"],
+      ["Importação", "../Gestao/#/importacao"],
     ],
   );
   assert.ok(itens.every((a) => a.querySelector("svg.icone")));
