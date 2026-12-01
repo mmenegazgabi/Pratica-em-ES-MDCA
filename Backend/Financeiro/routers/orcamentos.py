@@ -18,7 +18,7 @@ if __package__ == "routers":
     from orcamento import (
         Orcamento,
         OrcamentoInvalido,
-        validar_categorias,
+        vigencias_se_cruzam,
     )
     from persistencia import ORCAMENTOS_EM_MEMORIA, obter_repositorio
     from projetos import buscar_projeto, listar_projetos
@@ -35,7 +35,7 @@ else:
     from ..orcamento import (
         Orcamento,
         OrcamentoInvalido,
-        validar_categorias,
+        vigencias_se_cruzam,
     )
     from ..persistencia import ORCAMENTOS_EM_MEMORIA, obter_repositorio
     from ..projetos import buscar_projeto, listar_projetos
@@ -43,82 +43,41 @@ else:
 router = APIRouter(tags=["orcamentos"])
 
 # Orçamentos guardados em memória (sem DATABASE_URL). Com banco, eles vêm das
-# tabelas orcamentos, orcamento_categorias e lancamentos (persistencia.py).
+# tabelas orcamentos e lancamentos (persistencia.py).
 _orcamentos: List[Orcamento] = ORCAMENTOS_EM_MEMORIA
 
 
-class CategoriaEntrada(BaseModel):
-    nome: str
-    valor_orcado: float = Field(allow_inf_nan=False)
+MENSAGEM_PERIODO_CRUZADO = (
+    "O programa já tem um orçamento nesse período. "
+    "Um novo orçamento só pode começar depois do fim do atual."
+)
 
 
 class OrcamentoCreate(BaseModel):
-    """Categorias chegam de um dos dois jeitos:
+    """Valor total e vigência. Um programa tem um orçamento por vez."""
 
-    - ``categorias``: nome e valor orçado de cada uma (US-01);
-    - ``categorias_despesa``: só os nomes, sem limite por categoria (formato
-      original, mantido para quem já usa).
-    """
+    model_config = ConfigDict(extra="forbid")
 
     projeto_id: str
     valor_total: float = Field(allow_inf_nan=False)
     data_inicio: date
     data_fim: date
-    categorias_despesa: Optional[List[str]] = Field(None, min_length=1)
-    categorias: Optional[List[CategoriaEntrada]] = Field(None, min_length=1)
-
-    @model_validator(mode="after")
-    def _uma_forma_de_categorias(self):
-        if (self.categorias is None) == (self.categorias_despesa is None):
-            raise ValueError("Informe categorias ou categorias_despesa (só um dos dois).")
-        return self
 
 
 class OrcamentoEdicao(BaseModel):
-    """Edição parcial: o que não vier fica como está.
+    """Edição parcial: o que não vier fica como está."""
 
-    O formulário do redesign manda tudo, com ``categorias_despesa`` (só
-    nomes). ``categorias`` (US-01) traz também o valor orçado de cada uma.
-    As duas formas substituem a lista inteira; só uma delas por vez.
-    """
+    model_config = ConfigDict(extra="forbid")
 
     valor_total: Optional[float] = Field(None, gt=0, allow_inf_nan=False)
     data_inicio: Optional[date] = None
     data_fim: Optional[date] = None
-    categorias_despesa: Optional[List[str]] = None
-    categorias: Optional[List[CategoriaEntrada]] = None
 
     @model_validator(mode="after")
     def _algo_para_editar(self):
         if not self.model_fields_set:
             raise ValueError("Informe ao menos um campo para editar.")
-        if self.categorias is not None and self.categorias_despesa is not None:
-            raise ValueError("Informe categorias ou categorias_despesa (só um dos dois).")
         return self
-
-
-class CategoriaDetalhe(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    nome: str
-    valor_orcado: Optional[float]
-    realizado: float
-
-    # Mesmos limiares de 80% e 100% do orçamento inteiro (T-08). Categoria
-    # sem valor orçado não tem percentual nem alerta.
-    @computed_field
-    @property
-    def percentual_consumido(self) -> Optional[float]:
-        if self.valor_orcado is None:
-            return None
-        return calcular_percentual_consumido(self.valor_orcado, self.realizado)
-
-    @computed_field
-    @property
-    def nivel_alerta(self) -> Optional[NivelAlerta]:
-        if self.valor_orcado is None:
-            return None
-        return classificar_nivel_alerta(self.valor_orcado, self.realizado)
 
 
 class OrcamentoDetalhe(BaseModel):
@@ -129,10 +88,7 @@ class OrcamentoDetalhe(BaseModel):
     valor_total: float = Field(allow_inf_nan=False)
     data_inicio: date
     data_fim: date
-    categorias_despesa: List[str]
     saldo: float
-    # US-01: limite e gasto de cada categoria, na ordem de categorias_despesa.
-    categorias: List[CategoriaDetalhe]
 
     # Nome vem do cadastro de projetos; None se o projeto não existir mais.
     projeto_nome: Optional[str] = None
@@ -196,11 +152,18 @@ def _resumo_do_orcamento(orcamento: Orcamento) -> dict:
         "valor_total": orcamento.valor_total,
         "data_inicio": orcamento.data_inicio.isoformat(),
         "data_fim": orcamento.data_fim.isoformat(),
-        "categorias": [
-            {"nome": nome, "valor_orcado": orcamento.valores_categorias.get(nome)}
-            for nome in orcamento.categorias_despesa
-        ],
     }
+
+
+def _exigir_periodo_livre(
+    repositorio, projeto_id: str, inicio: date, fim: date, ignorar_id: Optional[str] = None
+) -> None:
+    """409 se a vigência cruza a de outro orçamento do mesmo programa (datas inclusivas)."""
+    for outro in repositorio.listar_orcamentos():
+        if outro.projeto_id != projeto_id or outro.id == ignorar_id:
+            continue
+        if vigencias_se_cruzam(inicio, fim, outro.data_inicio, outro.data_fim):
+            raise HTTPException(status_code=409, detail=MENSAGEM_PERIODO_CRUZADO)
 
 
 def _nomes_dos_projetos(repositorio) -> dict:
@@ -216,8 +179,7 @@ def listar_orcamentos(
     repositorio=Depends(obter_repositorio),
     identidade: AcessoFinanceiro = Depends(exigir_acesso_financeiro),
 ) -> List[OrcamentoDetalhe]:
-    # T-13 · US-03: o formulário de lançamento precisa listar projetos e
-    # categorias para o educador escolher (só os dos programas dele, T-33).
+    # Só os orçamentos dos programas que a pessoa vê (T-33).
     orcamentos = [
         o
         for o in repositorio.listar_orcamentos()
@@ -253,17 +215,9 @@ def criar_orcamento(
             detail="Projeto não encontrado. Cadastre o projeto antes de criar o orçamento.",
         )
 
-    if payload.categorias is not None:
-        nomes = [c.nome.strip() for c in payload.categorias]
-        # Nome repetido é barrado em validar_categorias, que olha a lista.
-        valores = {c.nome.strip(): c.valor_orcado for c in payload.categorias}
-    else:
-        nomes = payload.categorias_despesa
-        valores = {}
-    try:
-        validar_categorias(payload.valor_total, nomes, valores)
-    except OrcamentoInvalido as erro:
-        raise HTTPException(status_code=400, detail=str(erro)) from erro
+    _exigir_periodo_livre(
+        repositorio, payload.projeto_id, payload.data_inicio, payload.data_fim
+    )
 
     orcamento = Orcamento(
         id=str(uuid.uuid4()),
@@ -271,8 +225,6 @@ def criar_orcamento(
         valor_total=payload.valor_total,
         data_inicio=payload.data_inicio,
         data_fim=payload.data_fim,
-        categorias_despesa=nomes,
-        valores_categorias=valores,
     )
     repositorio.inserir_orcamento(orcamento)
     projeto = buscar_projeto(orcamento.projeto_id, repositorio)
@@ -327,21 +279,19 @@ def editar_orcamento(
     repositorio=Depends(obter_repositorio),
     identidade: AcessoFinanceiro = Depends(obter_acesso),
 ) -> OrcamentoDetalhe:
-    """Coordenação edita valor, vigência e categorias (redesign + US-01)."""
+    """Coordenação edita valor e vigência."""
     orcamento = _buscar_orcamento(repositorio, orcamento_id, para_alterar=True)
     antes = _resumo_do_orcamento(orcamento)
-    categorias = (
-        None
-        if payload.categorias is None
-        else [(c.nome.strip(), c.valor_orcado) for c in payload.categorias]
-    )
+    inicio = payload.data_inicio or orcamento.data_inicio
+    fim = payload.data_fim or orcamento.data_fim
+    # Datas invertidas são 400 (editar abaixo); o cruzamento só importa com datas válidas.
+    if fim >= inicio:
+        _exigir_periodo_livre(repositorio, orcamento.projeto_id, inicio, fim, ignorar_id=orcamento.id)
     try:
         orcamento.editar(
             valor_total=payload.valor_total,
             data_inicio=payload.data_inicio,
             data_fim=payload.data_fim,
-            categorias_despesa=payload.categorias_despesa,
-            categorias=categorias,
         )
     except OrcamentoInvalido as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro

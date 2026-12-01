@@ -55,7 +55,6 @@ def criar(status=StatusLancamento.REJEITADO, motivo="Nota ilegível"):
             valor_total=1000,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=["materiais", "transporte"],
             lancamentos=[lancamento],
         )
     )

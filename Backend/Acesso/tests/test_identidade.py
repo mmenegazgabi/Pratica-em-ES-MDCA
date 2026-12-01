@@ -19,7 +19,6 @@ ORCAMENTO = {
     "valor_total": 1000.0,
     "data_inicio": "2026-01-01",
     "data_fim": "2026-12-31",
-    "categorias_despesa": ["materiais"],
 }
 
 
@@ -83,7 +82,6 @@ def _orcamento_existente():
             valor_total=1000,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=["materiais"],
         )
     )
 

@@ -119,7 +119,7 @@ class Rodada:
         self.projetos, self.orcamentos, self.lancamentos = [], [], []
         self.rascunhos = {u: [] for u in EDUCADORES}
         self.notificacoes = {u: [] for u in EDUCADORES}
-        self.categorias = {}
+        self.projeto_de = {}
         self.vigencias = {}
         # Lançamento -> (orçamento, autor), e os que foram rejeitados (para o reenvio).
         self.dono = {}
@@ -198,37 +198,36 @@ class Rodada:
 
     def _criar_orcamento(self, rng, coord, i):
         projeto_id = rng.choice(self.projetos)
-        inicio = date(2026, 1, 1) + timedelta(days=i * 7 + rng.randint(0, 6))
+        # Um orçamento por vez em cada programa: períodos separados, sem cruzar.
+        inicio = date(2026, 1, 1) + timedelta(days=i * 400 + rng.randint(0, 6))
         fim = inicio + timedelta(days=rng.randint(60, 330))
-        nomes = rng.sample(CATEGORIAS, rng.randint(1, len(CATEGORIAS)))
         total = rng.randint(500, 20000)
-        if rng.random() < 0.5:
-            corpo = {"categorias": [{"nome": n, "valor_orcado": round(total * rng.random() / len(nomes), 2)} for n in nomes]}
-        else:
-            corpo = {"categorias_despesa": nomes}
         r = self.chamar(
             "criar-orcamento", "post", "/orcamentos", headers=coord,
-            json={"projeto_id": projeto_id, "valor_total": total, "data_inicio": inicio.isoformat(), "data_fim": fim.isoformat(), **corpo},
+            json={"projeto_id": projeto_id, "valor_total": total, "data_inicio": inicio.isoformat(), "data_fim": fim.isoformat()},
         )
         if r.status_code == 201:
             orcamento_id = r.json()["id"]
             self.orcamentos.append(orcamento_id)
-            self.categorias[orcamento_id] = list(nomes)
+            self.projeto_de[orcamento_id] = projeto_id
             self.vigencias[orcamento_id] = (inicio, fim)
 
     def _criar_orcamento_extra(self, rng):
         self._criar_orcamento(rng, como("coordenacao", "luana"), len(self.orcamentos))
-        # Inválidos: projeto inexistente, fim antes do início, soma das categorias acima do total.
+        # Inválidos: projeto inexistente, fim antes do início, período que cruza o de outro orçamento do programa (409).
         variante = rng.randint(0, 2)
         corpo = {"projeto_id": rng.choice(self.projetos), "valor_total": 100, "data_inicio": "2026-01-01",
-                 "data_fim": "2026-12-31", "categorias_despesa": ["materiais"]}
+                 "data_fim": "2026-12-31"}
         if variante == 0:
             corpo["projeto_id"] = "nao-existe"
         elif variante == 1:
             corpo["data_fim"] = "2025-12-31"
         else:
-            corpo = {**corpo, "categorias_despesa": None, "categorias": [{"nome": "materiais", "valor_orcado": 101}]}
-            del corpo["categorias_despesa"]
+            if self.orcamentos:
+                existente = rng.choice(self.orcamentos)
+                inicio, fim = self.vigencias[existente]
+                corpo = {**corpo, "projeto_id": self.projeto_de[existente],
+                         "data_inicio": fim.isoformat(), "data_fim": (fim + timedelta(days=30)).isoformat()}
         self.chamar("orcamento-invalido", "post", "/orcamentos", json=corpo, headers=como("coordenacao", "luana"))
 
     def _dados_despesa(self, rng, orcamento_id):
@@ -236,7 +235,7 @@ class Rodada:
         dia = inicio + timedelta(days=rng.randint(0, (fim - inicio).days))
         if rng.random() < 0.1:
             dia = fim + timedelta(days=rng.randint(1, 30))  # fora da vigência: 400
-        categoria = rng.choice(self.categorias[orcamento_id])
+        categoria = rng.choice(CATEGORIAS)
         if rng.random() < 0.05:
             categoria = "categoria-que-nao-existe"
         valor = f"{rng.randint(1, 300000) / 100:.2f}"
@@ -330,23 +329,18 @@ class Rodada:
         if not self.orcamentos:
             return
         orcamento_id = rng.choice(self.orcamentos)
-        variante = rng.randint(0, 3)
+        variante = rng.randint(0, 2)
+        inicio, fim = self.vigencias[orcamento_id]
         if variante == 0:
             corpo = {"valor_total": rng.randint(1, 30000)}
         elif variante == 1:
-            nomes = rng.sample(CATEGORIAS, rng.randint(1, len(CATEGORIAS)))
-            corpo = {"categorias_despesa": nomes}
-        elif variante == 2:
-            nomes = rng.sample(CATEGORIAS, rng.randint(1, len(CATEGORIAS)))
-            corpo = {"categorias": [{"nome": n, "valor_orcado": rng.randint(0, 5000)} for n in nomes]}
+            corpo = {"data_fim": (fim + timedelta(days=rng.randint(-200, 400))).isoformat()}
         else:
-            inicio, fim = self.vigencias[orcamento_id]
-            corpo = {"data_fim": (fim + timedelta(days=rng.randint(-200, 60))).isoformat()}
+            corpo = {"data_inicio": (inicio + timedelta(days=rng.randint(-400, 100))).isoformat()}
         papel = rng.choices(["coordenacao", "direcao"], [6, 1])[0]
         r = self.chamar("editar-orcamento", "patch", f"/orcamentos/{orcamento_id}", json=corpo, headers=como(papel, "luana"))
         if r.status_code == 200:
             detalhe = r.json()
-            self.categorias[orcamento_id] = list(detalhe["categorias_despesa"])
             self.vigencias[orcamento_id] = (date.fromisoformat(detalhe["data_inicio"]), date.fromisoformat(detalhe["data_fim"]))
 
     def _status_projeto(self, rng):

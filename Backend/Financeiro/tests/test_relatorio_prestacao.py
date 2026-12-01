@@ -77,7 +77,6 @@ def orcamentos(semear):
         valor_total=15000,
         data_inicio=date(2026, 1, 1),
         data_fim=date(2026, 12, 31),
-        categorias_despesa=["Alimentação", "Transporte"],
         lancamentos=[
             lancamento(1200, date(2026, 4, 2), "Transporte", "Fretamento para saída pedagógica"),
             lancamento(486.9, date(2026, 3, 12), "Alimentação", "Lanche da oficina"),
@@ -94,7 +93,6 @@ def orcamentos(semear):
         valor_total=2000,
         data_inicio=date(2025, 7, 1),
         data_fim=date(2026, 1, 31),
-        categorias_despesa=["Alimentação"],
         lancamentos=[lancamento(250.1, date(2026, 1, 15), descricao="Ceia de encerramento")],
     )
     # Vigência fora do período: não entra no orçado.
@@ -104,7 +102,6 @@ def orcamentos(semear):
         valor_total=9999,
         data_inicio=date(2027, 1, 1),
         data_fim=date(2027, 12, 31),
-        categorias_despesa=["Alimentação"],
     )
     de_outro_projeto = Orcamento(
         id="o-horta",
@@ -112,7 +109,6 @@ def orcamentos(semear):
         valor_total=5000,
         data_inicio=date(2026, 1, 1),
         data_fim=date(2026, 12, 31),
-        categorias_despesa=["Alimentação"],
         lancamentos=[lancamento(999, date(2026, 2, 2), descricao="Outro projeto não entra")],
     )
     return [no_periodo, anterior, futuro, de_outro_projeto]
@@ -249,7 +245,7 @@ def test_pdf_e_xlsx_mostram_resumo_e_lancamentos_com_links(semear, orcamentos):
 
 def test_lancamento_aprovado_sem_comprovante_aparece_marcado(semear):
     o = Orcamento(id="o", projeto_id=semear.id, valor_total=100, data_inicio=INICIO, data_fim=FIM,
-                  categorias_despesa=["Alimentação"], lancamentos=[lancamento(10, date(2026, 2, 1), comprovante=False)])
+                  lancamentos=[lancamento(10, date(2026, 2, 1), comprovante=False)])
     rel = relatorio(semear, [o])
     pdf, xlsx = gerar_pdf(rel), gerar_xlsx(rel)
 
@@ -272,7 +268,6 @@ def test_periodo_sem_lancamentos_aprovados(semear, orcamentos):
 
 def test_soma_em_centavos_sem_erro_de_float(semear):
     o = Orcamento(id="o", projeto_id=semear.id, valor_total=0.3, data_inicio=INICIO, data_fim=FIM,
-                  categorias_despesa=["Alimentação"],
                   lancamentos=[lancamento(0.1, date(2026, 2, 1)), lancamento(0.2, date(2026, 2, 2))])
     rel = relatorio(semear, [o])
 
@@ -317,7 +312,7 @@ def test_paridade_com_varias_paginas(semear):
         for i in range(70)
     ]
     o = Orcamento(id="o", projeto_id=semear.id, valor_total=50000, data_inicio=INICIO, data_fim=FIM,
-                  categorias_despesa=["Transporte"], lancamentos=lancamentos)
+                  lancamentos=lancamentos)
     rel = relatorio(semear, [o])
     pdf, xlsx = gerar_pdf(rel), gerar_xlsx(rel)
 
@@ -335,7 +330,6 @@ def test_paridade_com_texto_dificil_digitado_pelas_pessoas(semear):
         "Travessão — aspas “curvas” e reticências…",
     ]
     o = Orcamento(id="o", projeto_id=semear.id, valor_total=1000, data_inicio=INICIO, data_fim=FIM,
-                  categorias_despesa=["Alimentação"],
                   lancamentos=[lancamento(1, date(2026, 2, i + 1), descricao=d) for i, d in enumerate(descricoes)])
     rel = relatorio(semear, [o])
     pdf, xlsx = gerar_pdf(rel), gerar_xlsx(rel)
@@ -352,7 +346,7 @@ def test_paridade_com_texto_dificil_digitado_pelas_pessoas(semear):
 
 def test_xlsx_nunca_transforma_texto_em_formula(semear):
     o = Orcamento(id="o", projeto_id=semear.id, valor_total=100, data_inicio=INICIO, data_fim=FIM,
-                  categorias_despesa=["=1+1"], lancamentos=[lancamento(5, date(2026, 2, 1), "=1+1", "=SUM(A1:A9)")])
+                  lancamentos=[lancamento(5, date(2026, 2, 1), "=1+1", "=SUM(A1:A9)")])
     ws = celulas_xlsx(gerar_xlsx(relatorio(semear, [o])))
     textos = [c for linha in ws.iter_rows() for c in linha if isinstance(c.value, str) and c.value.startswith("=")]
 
@@ -401,7 +395,6 @@ def test_cabecalho_do_xlsx_traz_instituicao_cnpj_e_periodo_nas_primeiras_linhas(
 
 def test_cabecalho_repete_no_rodape_de_cada_pagina_do_pdf(semear):
     o = Orcamento(id="o", projeto_id=semear.id, valor_total=50000, data_inicio=INICIO, data_fim=FIM,
-                  categorias_despesa=["Transporte"],
                   lancamentos=[lancamento(10, date(2026, 3, 1), "Transporte", f"Item {i}") for i in range(70)])
     paginas = PdfReader(io.BytesIO(gerar_pdf(relatorio(semear, [o])))).pages
 

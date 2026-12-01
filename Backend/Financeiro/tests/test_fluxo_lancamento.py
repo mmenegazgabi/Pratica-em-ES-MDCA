@@ -39,7 +39,6 @@ def ambiente(monkeypatch):
             valor_total=15000,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=["alimentacao", "transporte"],
         )
     )
     armazenamento = ArmazenamentoEmMemoria()

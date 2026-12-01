@@ -91,7 +91,6 @@ def test_orcamento_e_lancamento_aprovado_no_financeiro_aparecem_na_visao_integra
             "valor_total": 5000,
             "data_inicio": "2026-01-01",
             "data_fim": "2026-12-31",
-            "categorias_despesa": ["materiais"],
         },
         headers=coordenacao,
     )
@@ -152,7 +151,6 @@ def test_quando_o_financeiro_usa_o_mesmo_registro_o_vinculo_e_pelo_id(cliente, c
             "valor_total": 1000,
             "data_inicio": "2026-01-01",
             "data_fim": "2026-12-31",
-            "categorias_despesa": ["materiais"],
         },
         headers=financeiro(cabecalhos, "coordenacao", "coordenadora-ana"),
     )
@@ -171,7 +169,6 @@ def test_dados_do_financeiro_ficam_no_banco_e_nao_somem_com_reinicio(cliente, ca
             "valor_total": 800,
             "data_inicio": "2026-01-01",
             "data_fim": "2026-12-31",
-            "categorias_despesa": ["materiais"],
         },
         headers=coordenacao,
     )

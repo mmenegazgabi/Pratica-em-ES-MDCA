@@ -32,7 +32,6 @@ def test_financial_routes_are_served_by_deploy_app():
             "valor_total": 1000,
             "data_inicio": "2026-01-01",
             "data_fim": "2026-12-31",
-            "categorias_despesa": ["materiais"],
         })
         assert response.status_code == 201
         detail = client.get("/orcamentos/" + response.json()["id"], headers=headers)
@@ -52,7 +51,7 @@ def test_deploy_app_responde_422_para_nan_no_corpo():
     client = TestClient(load_deploy_app())
     corpo = (
         '{"projeto_id": "p", "valor_total": NaN, "data_inicio": "2026-01-01",'
-        ' "data_fim": "2026-12-31", "categorias_despesa": ["materiais"]}'
+        ' "data_fim": "2026-12-31"}'
     )
     headers = {"Content-Type": "application/json", "Authorization": "Bearer token-deploy",
                "X-Papel-Usuario": "coordenacao"}

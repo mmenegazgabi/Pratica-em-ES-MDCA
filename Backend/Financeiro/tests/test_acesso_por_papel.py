@@ -90,7 +90,7 @@ def orcamentos(pessoas):
             "/orcamentos",
             headers=sessao_de("luana"),
             json={"projeto_id": programa, "valor_total": 1000, "data_inicio": "2026-01-01",
-                  "data_fim": "2026-12-31", "categorias_despesa": ["materiais"]},
+                  "data_fim": "2026-12-31"},
         )
         assert r.status_code == 201, r.text
         ids[programa] = r.json()["id"]
@@ -220,8 +220,7 @@ def test_cabecalho_de_papel_e_ignorado_com_o_login(orcamentos):
     assert client.patch(f"/lancamentos/{lancamento}/aprovar", headers=finge).status_code == 403
     assert client.patch(f"/orcamentos/{orcamentos['p-1']}", json={"valor_total": 9999}, headers=finge).status_code == 403
     assert client.post("/orcamentos", headers=finge, json={
-        "projeto_id": "p-1", "valor_total": 1, "data_inicio": "2026-01-01", "data_fim": "2026-12-31",
-        "categorias_despesa": ["x"]}).status_code == 403
+        "projeto_id": "p-1", "valor_total": 1, "data_inicio": "2026-01-01", "data_fim": "2026-12-31"}).status_code == 403
     assert client.get("/dashboard/projetos", headers=finge).status_code == 403
 
 

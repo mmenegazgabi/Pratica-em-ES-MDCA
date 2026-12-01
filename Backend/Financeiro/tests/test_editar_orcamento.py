@@ -1,4 +1,4 @@
-"""PATCH /orcamentos/{id} — coordenação edita valor, vigência e categorias."""
+"""PATCH /orcamentos/{id} — coordenação edita valor e vigência."""
 
 from datetime import date
 
@@ -38,7 +38,6 @@ def criar_orcamento(*lancamentos, valor_total=1000):
         valor_total=valor_total,
         data_inicio=date(2026, 1, 1),
         data_fim=date(2026, 12, 31),
-        categorias_despesa=["materiais", "transporte"],
         lancamentos=list(lancamentos),
     )
     _orcamentos.append(orcamento)
@@ -54,7 +53,6 @@ def corpo(**extra):
         "valor_total": 1000,
         "data_inicio": "2026-01-01",
         "data_fim": "2026-12-31",
-        "categorias_despesa": ["materiais", "transporte"],
     }
     base.update(extra)
     return base
@@ -68,13 +66,14 @@ def editar(corpo_, orcamento_id="orcamento-1", **kwargs):
 
 def test_editar_atualiza_valor_e_saldo():
     criar_orcamento(lancamento(300, StatusLancamento.APROVADO))
-    resposta = editar(corpo(valor_total=2000, categorias_despesa=["materiais", "obras"]))
+    resposta = editar(corpo(valor_total=2000))
     assert resposta.status_code == 200
     dados = resposta.json()
     assert dados["valor_total"] == 2000
     assert dados["saldo"] == 1700
     assert dados["realizado"] == 300
-    assert dados["categorias_despesa"] == ["materiais", "obras"]
+    assert "categorias" not in dados
+    assert "categorias_despesa" not in dados
     assert dados["projeto_id"] == "projeto-1"
 
 
@@ -94,30 +93,10 @@ def test_data_fim_anterior_a_data_inicio_e_rejeitada():
     assert resposta.json()["detail"] == "data_fim não pode ser anterior a data_inicio"
 
 
-@pytest.mark.parametrize(
-    "status", [StatusLancamento.PENDENTE, StatusLancamento.APROVADO]
-)
-def test_categoria_com_lancamento_nao_rejeitado_nao_pode_ser_removida(status):
-    criar_orcamento(lancamento(100, status, categoria="transporte"))
-    resposta = editar(corpo(categorias_despesa=["materiais"]))
-    assert resposta.status_code == 400
-    assert resposta.json()["detail"] == (
-        'A categoria "transporte" tem lançamentos e não pode ser removida.'
-    )
-
-
-def test_categoria_so_com_lancamento_rejeitado_pode_ser_removida():
-    criar_orcamento(lancamento(100, StatusLancamento.REJEITADO, categoria="transporte"))
-    resposta = editar(corpo(categorias_despesa=["materiais"]))
-    assert resposta.status_code == 200
-    assert resposta.json()["categorias_despesa"] == ["materiais"]
-
-
-def test_lista_vazia_de_categorias_e_rejeitada():
+def test_editar_recusa_campo_de_categorias():
     criar_orcamento()
-    resposta = editar(corpo(categorias_despesa=[]))
-    assert resposta.status_code == 400
-    assert resposta.json()["detail"] == "Informe ao menos uma categoria."
+    assert editar(corpo(categorias_despesa=["materiais"])).status_code == 422
+    assert editar(corpo(categorias=[{"nome": "x", "valor_orcado": 1}])).status_code == 422
 
 
 def test_direcao_recebe_403():
@@ -151,19 +130,17 @@ def test_valor_igual_ao_gasto_com_centavos_e_aceito():
 
 def test_edicao_recusada_nao_altera_o_orcamento():
     orcamento = criar_orcamento(lancamento(300, StatusLancamento.APROVADO))
-    resposta = editar(corpo(valor_total=250, categorias_despesa=["obras"]))
+    resposta = editar(corpo(valor_total=250))
     assert resposta.status_code == 400
     assert orcamento.valor_total == 1000
     assert orcamento.saldo_atual == 700
-    assert orcamento.categorias_despesa == ["materiais", "transporte"]
 
 
 @pytest.mark.parametrize("valor", ["NaN", "Infinity", "-Infinity", "0", "-5"])
 def test_valor_total_invalido_e_rejeitado_e_nada_muda(valor):
     orcamento = criar_orcamento(lancamento(300, StatusLancamento.APROVADO))
     corpo_bruto = (
-        '{"valor_total": %s, "data_inicio": "2026-01-01", "data_fim": "2026-12-31",'
-        ' "categorias_despesa": ["materiais"]}' % valor
+        '{"valor_total": %s, "data_inicio": "2026-01-01", "data_fim": "2026-12-31"}' % valor
     )
     resposta = client.patch(
         "/orcamentos/orcamento-1",

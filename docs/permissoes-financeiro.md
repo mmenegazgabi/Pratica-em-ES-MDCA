@@ -31,8 +31,10 @@ mesmos da Gestão. Implementação: `Backend/Financeiro/autenticacao.py`; testes
 | Cadastrar projeto | `POST /projetos` | Sim | — | — | — |
 | Encerrar / reabrir projeto | `PATCH /projetos/{id}/status` | Sim | Sim | — | — |
 | Ver orçamentos | `GET /orcamentos`, `/orcamentos/{id}`, `/orcamentos/projeto/{id}` | Todos | Todos | Todos | Do vínculo (403 nos outros) |
-| Criar orçamento | `POST /orcamentos` | Sim | — | — | — |
-| Editar orçamento | `PATCH /orcamentos/{id}` | Sim | — | — | — |
+| Criar orçamento (valor total e vigência; um por vez por programa, 409 se o período cruza o de outro) | `POST /orcamentos` | Sim | — | — | — |
+| Editar orçamento (valor total e vigência) | `PATCH /orcamentos/{id}` | Sim | — | — | — |
+| Ver categorias de despesa (lista única da instituição) | `GET /categorias` | Sim | Sim | Sim | Sim |
+| Incluir / retirar categoria | `POST /categorias`, `DELETE /categorias/{nome}` | Sim | — | — | — |
 | Lançar despesa (com foto) | `POST /lancamentos`, `/rascunhos/.../completar` | Sim | Sim | Sim | No programa do vínculo |
 | Ver lista de lançamentos | `GET /lancamentos` | Todos | Todos | Todos | Só os próprios |
 | Ver um lançamento | `GET /lancamentos/{id}` | Sim | Sim | Sim | Só os próprios (404 nos outros) |

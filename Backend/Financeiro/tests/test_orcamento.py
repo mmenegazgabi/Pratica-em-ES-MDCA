@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from Financeiro.main import app
+from Financeiro.orcamento import vigencias_se_cruzam
 from Financeiro.orcamento import (
     AprovacaoInvalida,
     Lancamento,
@@ -43,7 +44,6 @@ def payload(**overrides):
         "valor_total": 1000.0,
         "data_inicio": "2026-01-01",
         "data_fim": "2026-12-31",
-        "categorias_despesa": ["materiais", "transporte"],
     }
     base.update(overrides)
     return base
@@ -56,7 +56,6 @@ def orcamento_de_teste(**overrides):
         "valor_total": 1000,
         "data_inicio": date(2026, 1, 1),
         "data_fim": date(2026, 12, 31),
-        "categorias_despesa": ["materiais"],
         "lancamentos": [],
     }
     base.update(overrides)
@@ -381,12 +380,11 @@ def test_aprovar_lancamento_rejeitado_retorna_409_sem_alterar_saldo(com_token):
     assert client.get("/orcamentos/orcamento-1", headers=LEITURA_ORCAMENTO).json()["saldo"] == 1000
 
 
-def test_get_orcamentos_do_projeto_retorna_valor_vigencia_e_categorias():
+def test_get_orcamentos_do_projeto_retorna_valor_e_vigencia():
     _orcamentos.append(
         orcamento_de_teste(
             id="orcamento-1",
             projeto_id="projeto-1",
-            categorias_despesa=["materiais", "transporte"],
         )
     )
     _orcamentos.append(orcamento_de_teste(id="orcamento-2", projeto_id="projeto-2"))
@@ -401,7 +399,6 @@ def test_get_orcamentos_do_projeto_retorna_valor_vigencia_e_categorias():
     assert item["valor_total"] == 1000
     assert item["data_inicio"] == "2026-01-01"
     assert item["data_fim"] == "2026-12-31"
-    assert item["categorias_despesa"] == ["materiais", "transporte"]
 
 
 def test_get_orcamentos_de_projeto_sem_orcamento_retorna_lista_vazia():
@@ -449,3 +446,110 @@ def test_valor_total_nan_no_corpo_bruto_retorna_422():
         "/orcamentos", content=corpo, headers={**LEITURA_ORCAMENTO, "Content-Type": "application/json"}
     )
     assert response.status_code == 422
+
+
+# --- Orçamento sem categorias, um por vez em cada programa ---------------------
+
+
+def criar(**overrides):
+    return client.post("/orcamentos", json=payload(**overrides), headers=LEITURA_ORCAMENTO)
+
+
+def test_cria_sem_categorias():
+    response = criar()
+
+    assert response.status_code == 201
+    assert "categorias" not in response.json()
+    assert "categorias_despesa" not in response.json()
+
+
+@pytest.mark.parametrize(
+    "campo",
+    [
+        {"categorias": [{"nome": "materiais", "valor_orcado": 100}]},
+        {"categorias_despesa": ["materiais"]},
+    ],
+)
+def test_recusa_campo_categorias(campo):
+    assert criar(**campo).status_code == 422
+
+
+def test_segundo_orcamento_sobreposto_409():
+    assert criar(data_inicio="2026-01-01", data_fim="2026-12-31").status_code == 201
+
+    response = criar(data_inicio="2026-06-01", data_fim="2027-05-31")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "O programa já tem um orçamento nesse período. "
+        "Um novo orçamento só pode começar depois do fim do atual."
+    )
+
+
+def test_comecar_no_ultimo_dia_do_anterior_tambem_cruza():
+    criar(data_inicio="2026-01-01", data_fim="2026-12-31")
+
+    assert criar(data_inicio="2026-12-31", data_fim="2027-12-30").status_code == 409
+
+
+def test_novo_orcamento_depois_do_fim_201():
+    criar(data_inicio="2026-01-01", data_fim="2026-12-31")
+
+    assert criar(data_inicio="2027-01-01", data_fim="2027-12-31").status_code == 201
+
+
+def test_outro_programa_pode_ter_o_mesmo_periodo():
+    registrar_projeto("Projeto 2").id = "projeto-2"
+    criar()
+
+    assert criar(projeto_id="projeto-2").status_code == 201
+
+
+def test_editar_para_sobrepor_409():
+    criar(data_inicio="2026-01-01", data_fim="2026-12-31")
+    segundo = criar(data_inicio="2027-01-01", data_fim="2027-12-31").json()["id"]
+
+    response = client.patch(
+        f"/orcamentos/{segundo}", json={"data_inicio": "2026-12-31"}, headers=LEITURA_ORCAMENTO
+    )
+
+    assert response.status_code == 409
+    assert client.get(f"/orcamentos/{segundo}", headers=LEITURA_ORCAMENTO).json()["data_inicio"] == "2027-01-01"
+
+
+def test_editar_o_proprio_periodo_nao_conta_como_sobreposicao():
+    unico = criar(data_inicio="2026-01-01", data_fim="2026-12-31").json()["id"]
+
+    response = client.patch(
+        f"/orcamentos/{unico}", json={"data_fim": "2027-03-31"}, headers=LEITURA_ORCAMENTO
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data_fim"] == "2027-03-31"
+
+
+def test_aviso_80_e_100_so_no_total():
+    _orcamentos.append(
+        orcamento_de_teste(lancamentos=[Lancamento(valor=800, status=StatusLancamento.APROVADO)])
+    )
+    nivel = lambda: client.get("/orcamentos/orcamento-1", headers=LEITURA_ORCAMENTO).json()
+    assert nivel()["nivel_alerta"] == "atencao"
+    assert "categorias" not in nivel()
+
+    _orcamentos[0].lancamentos.append(Lancamento(valor=200, status=StatusLancamento.APROVADO))
+    _orcamentos[0].saldo_atual = 0
+
+    assert nivel()["nivel_alerta"] == "estourado"
+
+
+@pytest.mark.parametrize(
+    "a, b, cruza",
+    [
+        ((date(2026, 1, 1), date(2026, 12, 31)), (date(2026, 12, 31), date(2027, 6, 30)), True),
+        ((date(2026, 1, 1), date(2026, 12, 31)), (date(2027, 1, 1), date(2027, 6, 30)), False),
+        ((date(2026, 1, 1), date(2026, 12, 31)), (date(2026, 3, 1), date(2026, 3, 31)), True),
+        ((date(2027, 1, 1), date(2027, 6, 30)), (date(2026, 1, 1), date(2026, 12, 31)), False),
+    ],
+)
+def test_vigencias_se_cruzam_e_inclusivo(a, b, cruza):
+    assert vigencias_se_cruzam(*a, *b) is cruza

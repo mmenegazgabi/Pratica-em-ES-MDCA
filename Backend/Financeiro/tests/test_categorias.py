@@ -45,7 +45,6 @@ def orcamento_sem_categorias():
             valor_total=1000,
             data_inicio=date(2026, 1, 1),
             data_fim=date(2026, 12, 31),
-            categorias_despesa=[],
         )
     )
 

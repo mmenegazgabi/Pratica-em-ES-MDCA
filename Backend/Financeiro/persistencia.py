@@ -5,7 +5,7 @@ PostgreSQL compartilhado com a Gestão, nas tabelas das migrations do Alembic
 (``Backend/Shared/migrations``):
 
 - ``projetos`` — o cadastro canônico de programas, o mesmo da Gestão;
-- ``orcamentos`` + ``orcamento_categorias`` — orçamento, vigência e valor por categoria;
+- ``orcamentos`` — orçamento e vigência (``orcamento_categorias`` ficou sem uso);
 - ``lancamentos`` — despesas, aprovação, rejeição, reenvio e conciliação;
 - ``notificacoes`` e ``rascunhos_lancamento``;
 - ``extrato_itens`` — itens do extrato bancário importado e o lançamento a que cada um
@@ -361,7 +361,7 @@ class RepositorioBanco:
         self, filtro: str = "", parametros: Optional[dict] = None, para_alterar: bool = False
     ) -> List[Orcamento]:
         linhas = self._executar(
-            "SELECT id, projeto_id, valor_total, periodo_inicio, periodo_fim, categorias "
+            "SELECT id, projeto_id, valor_total, periodo_inicio, periodo_fim "
             f"FROM orcamentos {filtro} ORDER BY periodo_inicio, id"
             + (" FOR UPDATE" if para_alterar else ""),
             parametros,
@@ -369,14 +369,6 @@ class RepositorioBanco:
         if not linhas:
             return []
         ids = [linha.id for linha in linhas]
-
-        valores: dict = {orcamento_id: {} for orcamento_id in ids}
-        for linha in self._executar(
-            "SELECT orcamento_id, nome, valor_orcado FROM orcamento_categorias "
-            "WHERE orcamento_id = ANY(:ids)",
-            {"ids": ids},
-        ):
-            valores[linha.orcamento_id][linha.nome] = float(linha.valor_orcado)
 
         lancamentos: dict = {orcamento_id: [] for orcamento_id in ids}
         for linha in self._executar(
@@ -414,9 +406,7 @@ class RepositorioBanco:
                 valor_total=float(linha.valor_total),
                 data_inicio=linha.periodo_inicio,
                 data_fim=linha.periodo_fim,
-                categorias_despesa=list(linha.categorias),
                 lancamentos=lancamentos[linha.id],
-                valores_categorias=valores[linha.id],
             )
             for linha in linhas
         ]
@@ -443,17 +433,6 @@ class RepositorioBanco:
             return None
         return self.buscar_orcamento(orcamento_id, para_alterar)
 
-    def _gravar_categorias(self, orcamento: Orcamento) -> None:
-        self._executar(
-            "DELETE FROM orcamento_categorias WHERE orcamento_id = :id", {"id": orcamento.id}
-        )
-        for nome, valor in orcamento.valores_categorias.items():
-            self._executar(
-                "INSERT INTO orcamento_categorias (orcamento_id, nome, valor_orcado) "
-                "VALUES (:id, :nome, :valor)",
-                {"id": orcamento.id, "nome": nome, "valor": _em_centavos(valor)},
-            )
-
     def inserir_orcamento(self, orcamento: Orcamento) -> None:
         self._executar(
             """
@@ -466,19 +445,18 @@ class RepositorioBanco:
                 "valor_total": _em_centavos(orcamento.valor_total),
                 "inicio": orcamento.data_inicio,
                 "fim": orcamento.data_fim,
-                "categorias": list(orcamento.categorias_despesa),
+                "categorias": [],
             },
         )
-        self._gravar_categorias(orcamento)
         for lancamento in orcamento.lancamentos:
             self.salvar_lancamento(orcamento, lancamento)
 
     def salvar_orcamento(self, orcamento: Orcamento) -> None:
-        """Grava valor, vigência e categorias depois de uma edição."""
+        """Grava valor e vigência depois de uma edição."""
         self._executar(
             """
             UPDATE orcamentos SET valor_total = :valor_total, periodo_inicio = :inicio,
-                periodo_fim = :fim, categorias = :categorias
+                periodo_fim = :fim
             WHERE id = :id
             """,
             {
@@ -486,10 +464,8 @@ class RepositorioBanco:
                 "valor_total": _em_centavos(orcamento.valor_total),
                 "inicio": orcamento.data_inicio,
                 "fim": orcamento.data_fim,
-                "categorias": list(orcamento.categorias_despesa),
             },
         )
-        self._gravar_categorias(orcamento)
 
     def salvar_lancamento(self, orcamento: Orcamento, lancamento: Lancamento) -> None:
         """Insere o lançamento novo ou grava o estado atual de um existente."""

@@ -40,14 +40,13 @@ def teardown_function():
     _orcamentos.clear()
 
 
-def orcamento(id, projeto_id, inicio, fim, categorias=("materiais",)):
+def orcamento(id, projeto_id, inicio, fim):
     o = Orcamento(
         id=id,
         projeto_id=projeto_id,
         valor_total=1000,
         data_inicio=inicio,
         data_fim=fim,
-        categorias_despesa=list(categorias),
     )
     _orcamentos.append(o)
     return o
@@ -60,14 +59,15 @@ def test_lista_vazia_quando_nao_ha_orcamentos():
     assert resposta.json() == []
 
 
-def test_lista_todos_com_categorias_e_vigencia_ordenados_por_projeto():
-    orcamento("o2", "semear", date(2026, 1, 1), date(2026, 12, 31), ["alimentacao", "transporte"])
+def test_lista_todos_com_vigencia_ordenados_por_projeto():
+    orcamento("o2", "semear", date(2026, 1, 1), date(2026, 12, 31))
     orcamento("o1", "casa-convivencia", date(2026, 1, 1), date(2026, 6, 30))
 
     corpo = client.get("/orcamentos", headers=LEITURA_ORCAMENTO).json()
 
     assert [o["id"] for o in corpo] == ["o1", "o2"]
-    assert corpo[1]["categorias_despesa"] == ["alimentacao", "transporte"]
+    assert "categorias" not in corpo[1]
+    assert "categorias_despesa" not in corpo[1]
     assert corpo[1]["data_inicio"] == "2026-01-01"
     assert corpo[1]["data_fim"] == "2026-12-31"
     assert corpo[1]["saldo"] == 1000

@@ -46,7 +46,6 @@ def criar_orcamento(*lancamentos, id="orcamento-1", projeto_id="projeto-1"):
         valor_total=10000,
         data_inicio=date(2026, 1, 1),
         data_fim=date(2026, 12, 31),
-        categorias_despesa=["materiais"],
         lancamentos=list(lancamentos),
     )
     _orcamentos.append(orcamento)

@@ -51,8 +51,7 @@ def eventos(motor, **filtro):
 
 def criar_orcamento(valor_total=1000):
     r = client.post("/orcamentos", headers=COORD, json={
-        "projeto_id": "p-1", "valor_total": valor_total, "data_inicio": "2026-01-01", "data_fim": "2026-12-31",
-        "categorias": [{"nome": "Materiais", "valor_orcado": 600}]})
+        "projeto_id": "p-1", "valor_total": valor_total, "data_inicio": "2026-01-01", "data_fim": "2026-12-31"})
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -137,7 +136,7 @@ def test_acao_que_falha_nao_deixa_registro(banco_financeiro):
     antes = len(eventos(banco_financeiro))
 
     client.patch(f"/lancamentos/{lancamento}/rejeitar", json={"motivo": ""}, headers=COORD)  # 400
-    client.patch(f"/orcamentos/{orcamento}", json={"valor_total": 10}, headers=COORD)  # 400 (soma das categorias)
+    client.patch(f"/orcamentos/{orcamento}", json={"data_fim": "2025-01-01"}, headers=COORD)  # 400 (fim antes do início)
     assert client.patch(f"/lancamentos/{lancamento}/aprovar", headers=COORD).status_code == 200
     assert client.patch(f"/lancamentos/{lancamento}/aprovar", headers=COORD).status_code == 409
 
