@@ -19,12 +19,14 @@ class CategoriaInvalida(ValueError):
 
 
 def normalizar(nome: str) -> str:
-    """Tira os espaços das pontas; recusa nome vazio ou com mais de 60 caracteres."""
+    """Tira os espaços das pontas; recusa nome vazio, com "/" ou com mais de 60 caracteres."""
     nome = nome.strip()
     if not nome:
         raise CategoriaInvalida("Informe o nome da categoria.")
     if len(nome) > TAMANHO_MAXIMO:
         raise CategoriaInvalida(f"O nome da categoria deve ter no máximo {TAMANHO_MAXIMO} caracteres.")
+    if "/" in nome:
+        raise CategoriaInvalida('O nome da categoria não pode ter a barra "/".')
     return nome
 
 

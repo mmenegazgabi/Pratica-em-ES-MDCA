@@ -38,7 +38,7 @@ mais enviado. Quem só tem o papel educador é levado ao app do celular (`lancam
 | --- | --- | --- | --- |
 | Início (`#/inicio`) | Despesas aguardando aprovação e alertas de orçamento (>= 80%) | Vai para o Início da Gestão | Aprovados sem conciliação |
 | Despesas (`#/despesas`, no lugar de Lançamentos e Conciliação) | Abre em "Aguardando aprovação"; ao abrir a despesa, o comprovante, **Aprovar**, Rejeitar (motivo obrigatório) e o Histórico (`GET /lancamentos/{id}/historico`); o menu ⋯ traz Importar extrato e Categorias (`GET/POST /categorias`, `DELETE /categorias/{nome}`) | não aparece | Abre em "A conciliar": ao escolher uma despesa, os itens do extrato com o mesmo valor e **Conciliar** (`PATCH /lancamentos/{id}/conciliar`); sem extrato, só o convite para importar (`POST /extrato`) |
-| Programas | Na Gestão (`#/programas`): lista, tela do programa, orçamento (um por vez em cada programa) e Criar orçamento | Na Gestão, só leitura | não aparece |
+| Programas | Na Gestão (`#/programas`): lista, tela do programa, orçamento (um por vez em cada programa) e Criar orçamento | não tem item no menu: chega às páginas dos programas pelo Início, em só leitura | não aparece |
 | Relatórios | Na Gestão (`#/relatorios`): prestação de contas com prévia e arquivo oficial da API em PDF ou Planilha (XLSX) (`GET /relatorios/prestacao-contas`) | Igual | não aparece |
 | Auditoria | Na Gestão (`#/auditoria`): trilha do Financeiro e dos outros módulos (`GET /auditoria`) | Igual | não aparece |
 
@@ -61,10 +61,8 @@ Rotas fora do papel voltam para o Início.
 
 Nenhum. `telas/dados-exemplo.js` (extrato fixo) saiu: Despesas usa o extrato da
 API. A geração do relatório também deixou de ser feita no navegador
-(saíram o CSV montado no front e a impressão com `window.print`): o arquivo é o oficial
-do backend, com o nome do `Content-Disposition` (ou
-`prestacao-de-contas-<projeto>-<início>-a-<fim>.<pdf|xlsx>` se o cabeçalho não vier).
-A prévia na tela continua calculada dos lançamentos aprovados.
+(saíram o CSV montado no front e a impressão com `window.print`): o arquivo oficial
+é baixado na tela Relatórios da Gestão. A prévia na tela continua calculada dos lançamentos aprovados.
 
 Detalhes das telas ligadas à API:
 

@@ -401,3 +401,51 @@ test("test_voluntario_nao_ve_numero_de_orcamento", async () => {
   assert.equal(botao("Aprovar"), undefined);
   assert.equal(botao("Categorias"), undefined);
 });
+
+// ---------- Conciliada: mostra o item do extrato, nunca o id interno ----------
+
+test("despesa conciliada mostra a descrição e a data do item do extrato (voluntário)", async () => {
+  preparar();
+  simular();
+  respostas["GET /lancamentos/l5"] = () => resposta(200, { ...lancamentos.find((l) => l.id === "l5"), motivos_rejeicao_anteriores: [], referencia_extrato: "e3" });
+  await mostrar(container(), { parametros: { status: "conciliado", abrir: "l5" }, sessao: voluntario, navegar() {} });
+  await esperar();
+  const painel = container().querySelector(".painel-lateral");
+  assert.ok(painel, "painel aberto");
+  assert.match(painel.textContent, /Conciliada ANTIGO · 01\/11/);
+  assert.doesNotMatch(painel.textContent, /\be3\b/);
+});
+
+test("despesa conciliada sem o item na lista do extrato diz só 'Conciliada' (sem id interno)", async () => {
+  preparar();
+  simular();
+  extrato = extrato.filter((i) => i.id !== "e3");
+  respostas["GET /lancamentos/l5"] = () => resposta(200, { ...lancamentos.find((l) => l.id === "l5"), motivos_rejeicao_anteriores: [], referencia_extrato: "e3" });
+  await mostrar(container(), { parametros: { status: "conciliado", abrir: "l5" }, sessao: voluntario, navegar() {} });
+  await esperar();
+  const painel = container().querySelector(".painel-lateral");
+  assert.ok(painel, "painel aberto");
+  assert.equal(painel.querySelector(".etiqueta--conciliado").parentElement.textContent, "Conciliada");
+
+  // A Coordenação não carrega o extrato: também só "Conciliada".
+  preparar();
+  simular();
+  respostas["GET /lancamentos/l5"] = () => resposta(200, { ...lancamentos.find((l) => l.id === "l5"), motivos_rejeicao_anteriores: [], referencia_extrato: "e3" });
+  await mostrar(container(), { parametros: { status: "aprovado", abrir: "l5" }, sessao: coord, navegar() {} });
+  await esperar();
+  const doCoord = container().querySelector(".painel-lateral");
+  assert.ok(doCoord);
+  assert.equal(doCoord.querySelector(".etiqueta--conciliado").parentElement.textContent, "Conciliada");
+});
+
+test("aprovar sem o nome do programa fala 'do programa', não o id", async () => {
+  preparar();
+  simular();
+  lancamentos = [base("l1", { orcamento_id: "desconhecido", projeto_id: "p-interno-9" })];
+  await mostrar(container(), { parametros: { abrir: "l1" }, sessao: coord, navegar() {} });
+  await esperar();
+  botao("Aprovar", container().querySelector(".painel-lateral")).click();
+  const texto = container().querySelector("dialog").textContent;
+  assert.match(texto, /do programa serão debitados do saldo/);
+  assert.doesNotMatch(texto, /p-interno-9/);
+});

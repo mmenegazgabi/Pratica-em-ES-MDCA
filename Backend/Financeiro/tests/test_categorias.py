@@ -109,6 +109,21 @@ def test_nome_vazio_ou_longo_demais_400(nome):
     assert resposta.status_code == 400
 
 
+def test_nome_com_barra_400():
+    resposta = client.post("/categorias", json={"nome": "Oficinas/Eventos"}, headers=como("coordenacao"))
+
+    assert resposta.status_code == 400
+    assert "/" in resposta.json()["detail"]
+
+
+@pytest.mark.parametrize("nome", ["material", "MATERIAL", "  mAtErIaL "])
+def test_categoria_repetida_com_outra_caixa_400(nome):
+    resposta = client.post("/categorias", json={"nome": nome}, headers=como("coordenacao"))
+
+    assert resposta.status_code == 400
+    assert client.get("/categorias", headers=como("coordenacao")).json() == sorted(CATEGORIAS_PADRAO)
+
+
 def test_retirar_categoria_que_nao_existe_404():
     assert client.delete("/categorias/Nada", headers=como("coordenacao")).status_code == 404
 
@@ -152,6 +167,8 @@ def test_paridade(banco_financeiro, monkeypatch):
             client.post("/categorias", json=nome, headers=cabecalho).status_code,
             client.post("/categorias", json=nome, headers=cabecalho).status_code,
             client.get("/categorias", headers=cabecalho).json(),
+            client.post("/categorias", json={"nome": "oficinas"}, headers=cabecalho).status_code,
+            client.post("/categorias", json={"nome": "A/B"}, headers=cabecalho).status_code,
             client.delete("/categorias/Oficinas", headers=cabecalho).status_code,
             client.delete("/categorias/Oficinas", headers=cabecalho).status_code,
             client.get("/categorias", headers=cabecalho).json(),
@@ -165,4 +182,5 @@ def test_paridade(banco_financeiro, monkeypatch):
     assert no_banco == na_memoria
     assert no_banco[0] == sorted(CATEGORIAS_PADRAO)
     assert no_banco[1:3] == [201, 400]
-    assert no_banco[4:6] == [204, 404]
+    assert no_banco[4:6] == [400, 400]
+    assert no_banco[6:8] == [204, 404]

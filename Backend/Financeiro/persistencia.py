@@ -240,7 +240,7 @@ class RepositorioMemoria:
         return sorted(CATEGORIAS_EM_MEMORIA)
 
     def incluir_categoria(self, nome: str) -> None:
-        if nome in CATEGORIAS_EM_MEMORIA:
+        if nome.casefold() in (existente.casefold() for existente in CATEGORIAS_EM_MEMORIA):
             raise CategoriaInvalida("Essa categoria já existe.")
         CATEGORIAS_EM_MEMORIA.append(nome)
 
@@ -741,7 +741,9 @@ class RepositorioBanco:
 
     def incluir_categoria(self, nome: str) -> None:
         inserida = self._executar(
-            "INSERT INTO categorias_despesa (nome) VALUES (:nome) ON CONFLICT DO NOTHING",
+            "INSERT INTO categorias_despesa (nome) "
+            "SELECT :nome WHERE NOT EXISTS (SELECT 1 FROM categorias_despesa WHERE lower(nome) = lower(:nome)) "
+            "ON CONFLICT DO NOTHING",
             {"nome": nome},
         )
         if inserida.rowcount == 0:

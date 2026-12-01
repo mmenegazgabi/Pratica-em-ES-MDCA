@@ -91,7 +91,14 @@ export async function mostrar(container, { parametros = {}, sessao, navegar }) {
     urlComprovante = null;
   };
 
-  const nomeDoPrograma = (l) => orcamentos.find((o) => o.id === l.orcamento_id)?.projeto_nome || l.projeto_id || "";
+  const nomeDoPrograma = (l) => orcamentos.find((o) => o.id === l.orcamento_id)?.projeto_nome || "";
+
+  // "Conciliada" + o item do extrato (descrição e data) quando ele está na lista carregada;
+  // o id interno do item nunca aparece.
+  const textoDaConciliacao = (referencia, lancamentoId) => {
+    const item = extrato.find((i) => (referencia && i.id === referencia) || (lancamentoId && i.conciliado_com === lancamentoId));
+    return item ? ` ${item.descricao} · ${formatarDataCurta(item.data)}` : "";
+  };
 
   async function carregar() {
     // O voluntário não vê números de orçamento (US-08): nem pede os orçamentos.
@@ -244,7 +251,7 @@ export async function mostrar(container, { parametros = {}, sessao, navegar }) {
         "form",
         { method: "dialog", novalidate: true },
         el("h2", { id: "aprovar-titulo", style: "font-size:15px;margin:0 0 4px" }, "Aprovar despesa"),
-        el("p", { style: "color:var(--texto-suave);font-size:12px;margin:0 0 12px" }, `${formatarMoeda(meta.valor)} de ${nomeDoPrograma(meta)} serão debitados do saldo do orçamento.`),
+        el("p", { style: "color:var(--texto-suave);font-size:12px;margin:0 0 12px" }, `${formatarMoeda(meta.valor)} ${nomeDoPrograma(meta) ? `de ${nomeDoPrograma(meta)}` : "do programa"} serão debitados do saldo do orçamento.`),
         el("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:14px" }, cancelar, confirmar),
       ),
     );
@@ -455,7 +462,7 @@ export async function mostrar(container, { parametros = {}, sessao, navegar }) {
         ? el("p", { style: "font-size:12px;margin:12px 0 0;color:var(--texto-suave)" }, el("strong", {}, "Rejeitada antes: "), detalhe.motivos_rejeicao_anteriores.join(" · "))
         : null,
       (detalhe || meta).conciliado
-        ? el("p", { style: "margin:12px 0 0;font-size:12px" }, el("span", { class: "etiqueta etiqueta--conciliado" }, "Conciliada"), detalhe?.referencia_extrato ? ` ${detalhe.referencia_extrato}` : "")
+        ? el("p", { style: "margin:12px 0 0;font-size:12px" }, el("span", { class: "etiqueta etiqueta--conciliado" }, "Conciliada"), textoDaConciliacao(detalhe?.referencia_extrato, meta.id))
         : null,
       erro ? el("p", { role: "alert", style: "color:var(--perigo-texto);font-size:12px;margin:12px 0 0" }, erro) : null,
       detalhe && situacao === "pendente"
@@ -469,7 +476,7 @@ export async function mostrar(container, { parametros = {}, sessao, navegar }) {
     const { meta, erro, ocupado, itemId } = painel;
     let conciliacao;
     if (meta.conciliado) {
-      conciliacao = el("p", { style: "margin:12px 0 0;font-size:12px" }, el("span", { class: "etiqueta etiqueta--conciliado" }, "Conciliada"), meta.referencia_extrato ? ` ${meta.referencia_extrato}` : "");
+      conciliacao = el("p", { style: "margin:12px 0 0;font-size:12px" }, el("span", { class: "etiqueta etiqueta--conciliado" }, "Conciliada"), textoDaConciliacao(meta.referencia_extrato, meta.id));
     } else {
       const candidatos = itensDoExtratoComMesmoValor(meta, extrato);
       const escolhido = candidatos.find((i) => i.id === itemId) || null;

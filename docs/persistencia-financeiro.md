@@ -13,16 +13,16 @@ Financeiro usa o mesmo cadastro de programas.
 | Dado do Financeiro | Tabela |
 |---|---|
 | Projetos | `projetos` — o cadastro canônico de programas, **o mesmo da Gestão** |
-| Orçamentos | `orcamentos` (valor, vigência e a lista ordenada de categorias) |
-| Valor orçado por categoria | `orcamento_categorias` (só as categorias com limite) |
+| Orçamentos | `orcamentos` (valor e vigência; sem categorias) |
+| Categorias de despesa | `categorias_despesa` (uma lista só, da instituição; `GET /categorias`) |
 | Lançamentos (despesas) | `lancamentos` |
 | Notificações in-app | `notificacoes` (nova) |
 | Rascunhos de lançamento | `rascunhos_lancamento` (nova) |
 | Extrato bancário importado | `extrato_itens` (nova, `e4b8c1d7f2a9`) |
 | Arquivos dos comprovantes | bucket R2 (sem mudança) |
 
-- `orcamentos.categorias` **continua necessária**: guarda todas as categorias do
-  orçamento e a ordem delas. `orcamento_categorias` só tem as que têm valor orçado.
+- `orcamentos.categorias` ficou vazia nos orçamentos novos e `orcamento_categorias` não é
+  mais mantida: a categoria de cada despesa vem da lista `categorias_despesa`.
 - O saldo não é gravado: é recalculado a partir dos lançamentos aprovados toda vez que o
   orçamento é lido, em centavos.
 - `lancamentos.comprovante_chave` guarda a chave do arquivo no R2;
@@ -147,3 +147,28 @@ pulados localmente; no CI a falta do banco é erro. Os jobs `backend-financeiro`
 `backend-gestao` e `backend-infra` sobem um Postgres próprio.
 
 `MDCA_SEMENTES_PARIDADE=300` roda 300 cenários de paridade em vez dos 8 do CI.
+
+## Notas de implantação do redesign
+
+- **Só para frente.** Depois da migração `a1d3c5e7f9b2`, os orçamentos criados não têm
+  categorias e `orcamento_categorias` deixa de ser mantida. Voltar o código e a migração
+  faz o código antigo recusar despesas novas (ele exige categoria dentro do orçamento).
+- **Contrato.** Clientes que mandam `categorias` ou `categorias_despesa` em
+  `POST /orcamentos` ou `PATCH /orcamentos/{id}` agora recebem 422.
+- **Orçamentos antigos que se sobrepõem.** Rode antes do deploy e envie o resultado à
+  Coordenação. Esses orçamentos ainda podem ter o `valor` editado, mas não a vigência:
+
+  ```sql
+  SELECT a.projeto_id,
+         a.id AS orcamento_a, a.periodo_inicio AS inicio_a, a.periodo_fim AS fim_a,
+         b.id AS orcamento_b, b.periodo_inicio AS inicio_b, b.periodo_fim AS fim_b
+  FROM orcamentos a
+  JOIN orcamentos b
+    ON a.projeto_id = b.projeto_id
+   AND a.id < b.id
+   AND a.periodo_inicio <= b.periodo_fim
+   AND b.periodo_inicio <= a.periodo_fim
+  ORDER BY a.projeto_id, a.periodo_inicio;
+  ```
+- **`GET /dashboard/projetos`** continua somando todos os orçamentos de cada projeto;
+  nenhuma tela o usa mais.

@@ -6,7 +6,7 @@
 // Rede primeiro: com conexão, sempre a versão publicada mais recente (e o cache é
 // atualizado); sem conexão, a última versão guardada.
 
-const VERSAO = "mdca-gestao-v6";
+const VERSAO = "mdca-gestao-v7";
 
 // O teste tests/pwa.test.js confere que todo arquivo .js do app está nesta lista.
 // (Script clássico, sem import/export: nem todo navegador aceita service worker módulo.)
@@ -22,6 +22,8 @@ const ARQUIVOS = [
   // Menu único da plataforma e os ícones dele: importados pelo app.js.
   "../Shared/menu-plataforma.js",
   "../Financeiro/base/icones.js",
+  // Diálogo de orçamento: importado pela tela do programa (telas/programa.js).
+  "../Financeiro/telas/orcamento-dialogo.js",
   // Auditoria única: regras da tela (telas/auditoria.js).
   "../Shared/auditoria-dados.js",
   "../Shared/plataforma.js",

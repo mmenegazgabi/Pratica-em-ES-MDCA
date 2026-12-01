@@ -179,6 +179,7 @@ def _programa(conexao, dados) -> str:
 def _orcamento_e_lancamentos(conexao, programa_id: str, dados, com_lancamentos: bool) -> None:
     import sqlalchemy as sa
 
+    from Financeiro.categorias import CategoriaInvalida
     from Financeiro.moeda import formatar_reais
     from Financeiro.orcamento import Lancamento, Orcamento, StatusLancamento
     from Financeiro.persistencia import RepositorioBanco
@@ -186,17 +187,22 @@ def _orcamento_e_lancamentos(conexao, programa_id: str, dados, com_lancamentos: 
     if conexao.execute(sa.text("SELECT 1 FROM orcamentos WHERE projeto_id = :p LIMIT 1"), {"p": programa_id}).first():
         print(f"  orçamento de {dados['nome']}: já existia (nada mudou)")
         return
-    total, categorias = dados["orcamento"]
+    total, categorias = dados["orcamento"]  # as categorias só alimentam a lista da instituição
     orcamento = Orcamento(
         id=f"demo-orcamento-{programa_id.removeprefix('demo-')}",
         projeto_id=programa_id,
         valor_total=total,
         data_inicio=date(2026, 1, 1),
         data_fim=date(2026, 12, 31),
-        categorias_despesa=list(categorias),
-        valores_categorias=dict(categorias),
     )
     repositorio = RepositorioBanco(conexao)
+    # O orçamento não divide mais o dinheiro por categoria; as categorias dos lançamentos
+    # de demonstração vêm da lista da instituição, então entram nela (as que já existem ficam).
+    for categoria in dict.fromkeys([c for _, c, *_ in LANCAMENTOS] + list(categorias)):
+        try:
+            repositorio.incluir_categoria(categoria)
+        except CategoriaInvalida:
+            pass
     repositorio.inserir_orcamento(orcamento)
     if com_lancamentos:
         for numero, (valor, categoria, descricao, dia, destino) in enumerate(LANCAMENTOS, start=1):
