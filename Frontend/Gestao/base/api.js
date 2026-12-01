@@ -425,3 +425,15 @@ export const registrarAcaoDeAlerta = (id, dados) => requisitar(`${alerta(id)}/ac
 
 export const encerrarAlerta = (id, justificativa) =>
   requisitar(`${alerta(id)}/encerramento`, { metodo: "POST", dados: { justificativa } });
+
+// --- Importação de cadastros (T-84 · US-14; tela da T-85) ----------------------------
+
+/** arquivo: { nome_arquivo, conteudo } — o resultado de cada linha, sem gravar nada. */
+export const previaDeImportacao = (arquivo) => requisitar("/gestao/importacoes/previa", { metodo: "POST", dados: arquivo });
+
+/** arquivo: { nome_arquivo, conteudo } — grava os cadastros e devolve o resultado da carga. */
+export const importarCadastros = (arquivo) => requisitar("/gestao/importacoes", { metodo: "POST", dados: arquivo });
+
+export const listarImportacoes = () => requisitar("/gestao/importacoes");
+
+export const obterImportacao = (id) => requisitar(`/gestao/importacoes/${encodeURIComponent(id)}`);

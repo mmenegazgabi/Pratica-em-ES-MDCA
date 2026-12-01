@@ -27,7 +27,7 @@ test("administrador vê todos os itens, inclusive Usuários e acessos", () => {
     "Visão integrada",
     "Usuários e acessos",
     "Auditoria",
-    "Importação e piloto",
+    "Importação",
   ]);
 });
 

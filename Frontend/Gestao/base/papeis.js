@@ -65,7 +65,7 @@ export const MENU = [
   ["Programas e público", [["Visão geral", ["inicio"]], ["Programas e turmas", ["programas", "turmas", "projetos"]], ["Pessoas e famílias", ["pessoas"]]]],
   ["Execução e atendimento", [["Atividades e frequência", ["atividades", "sincronizacao"]], ["Acompanhamento técnico", ["alertas", "atendimentos", "rede"]], ["Aprendizagem", ["aprendizagem"]]]],
   ["Resultados", [["Indicadores e relatórios", ["indicadores", "relatorios"]], ["Visão integrada", ["integracao"]]]],
-  ["Auditoria e implantação", [["Usuários e acessos", ["usuarios"]], ["Auditoria", ["auditoria"]], ["Importação e piloto", ["importacao"]]]],
+  ["Auditoria e implantação", [["Usuários e acessos", ["usuarios"]], ["Auditoria", ["auditoria"]], ["Importação", ["importacao"]]]],
 ];
 
 // Abas que ligam telas irmãs agrupadas no mesmo item do menu.
