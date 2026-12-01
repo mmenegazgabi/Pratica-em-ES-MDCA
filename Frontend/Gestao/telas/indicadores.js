@@ -103,23 +103,30 @@ export function mesVizinho(mes, passo) {
 
 export function mostrarIndicadores(container, { hoje = new Date(), ...substitutos } = {}) {
   const chamadas = { ...API_PADRAO, ...substitutos };
-  let mes = mesAtual(hoje);
+  const limite = mesAtual(hoje);
+  let mes = limite;
   const rotuloDoMes = el("b", { "aria-live": "polite" });
   const resultado = el("div", { class: "indicadores-resultado" });
 
   function consultar() {
     const descrito = mesDescrito(`${mes}-01`);
     rotuloDoMes.textContent = descrito[0].toUpperCase() + descrito.slice(1);
-    carregarNaTela(resultado, () => chamadas.obterIndicadores({ programaId: "", inicio: `${mes}-01` }), painel);
+    proximo.disabled = mes >= limite;
+    // Cada consulta escreve no seu próprio bloco; o bloco antigo sai da tela e a resposta
+    // atrasada (ou o erro tardio) não sobrescreve o mês mais novo.
+    const bloco = el("div", {});
+    resultado.replaceChildren(bloco);
+    carregarNaTela(bloco, () => chamadas.obterIndicadores({ programaId: "", inicio: `${mes}-01` }), painel);
   }
   const seta = (rotulo, simbolo, passo) =>
     el("button", { type: "button", class: "indicadores-seta", "aria-label": rotulo, onclick: () => { mes = mesVizinho(mes, passo); consultar(); } }, simbolo);
+  const proximo = seta("Próximo mês", "›", 1);
 
   const topo = el(
     "div",
     { class: "indicadores-topo" },
     el("h1", { tabindex: "-1" }, "Indicadores"),
-    el("div", { class: "indicadores-mes" }, seta("Mês anterior", "‹", -1), rotuloDoMes, seta("Próximo mês", "›", 1)),
+    el("div", { class: "indicadores-mes" }, seta("Mês anterior", "‹", -1), rotuloDoMes, proximo),
   );
   const tela = el("div", { class: "stack" }, topo, resultado);
   container.replaceChildren(tela);

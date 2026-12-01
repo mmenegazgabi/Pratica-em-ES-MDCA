@@ -157,11 +157,39 @@ test("test_setas_mudam_o_mes", async () => {
   assert.match(texto(), /Período fechado: 01\/08\/2026 a 30\/08\/2026/);
 
   await clicar("Próximo mês");
-  await clicar("Próximo mês");
-  assert.deepEqual(consultas.at(-1), { programaId: "", inicio: "2026-10-01" });
-  // Virada de ano.
-  for (let i = 0; i < 9; i++) await clicar("Próximo mês");
-  assert.deepEqual(consultas.at(-1), { programaId: "", inicio: "2027-07-01" });
+  assert.deepEqual(consultas.at(-1), { programaId: "", inicio: "2026-09-01" });
+  // Não passa do mês atual.
+  assert.equal(container.querySelector('[aria-label="Próximo mês"]').disabled, true);
+});
+
+test("voltar atravessa a virada de ano (2027-01 para 2026-12)", async () => {
+  await abrir({ hoje: new Date(2027, 0, 10) });
+  container.querySelector('[aria-label="Mês anterior"]').click();
+  for (let i = 0; i < 4; i++) await esperar();
+
+  assert.deepEqual(consultas.at(-1), { programaId: "", inicio: "2026-12-01" });
+  assert.match(texto(), /Dezembro de 2026/);
+});
+
+test("resposta atrasada do mês anterior não sobrescreve o mês mais novo", async () => {
+  const pendentes = {};
+  const lenta = {
+    obterIndicadores: (filtros) => {
+      consultas.push(filtros);
+      if (filtros.inicio === "2026-08-01") return new Promise((r) => { pendentes.agosto = () => r(resposta(filtros)); });
+      return Promise.resolve(resposta(filtros));
+    },
+  };
+  await abrir(lenta);
+  container.querySelector('[aria-label="Mês anterior"]').click(); // agosto: não responde ainda
+  container.querySelector('[aria-label="Próximo mês"]').click(); // setembro de novo
+  for (let i = 0; i < 4; i++) await esperar();
+  pendentes.agosto();
+  for (let i = 0; i < 4; i++) await esperar();
+
+  assert.match(texto(), /Setembro de 2026/);
+  assert.match(texto(), /Período fechado: 01\/09\/2026 a 30\/09\/2026/);
+  assert.doesNotMatch(texto(), /01\/08\/2026/);
 });
 
 test("test_sem_emoji", async () => {
