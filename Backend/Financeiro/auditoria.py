@@ -66,6 +66,7 @@ ROTULOS_DA_GESTAO = {
     "contrato_aprendizagem_cadastrado": "Cadastrou contrato de aprendizagem",
     "contrato_aprendizagem_editado": "Editou contrato de aprendizagem",
     "jornada_aprendizagem_registrada": "Registrou horas de aprendizagem",
+    "importacao_realizada": "Importou cadastros",
     ACESSO_NEGADO: "Acesso negado",
 }
 ROTULOS_DA_PLATAFORMA = {

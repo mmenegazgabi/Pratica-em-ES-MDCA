@@ -20,6 +20,7 @@ Gestao/
   usuarios.py     # usuários e papéis da plataforma (só consulta)
   rede.py         # rede de proteção: visitas, encaminhamentos e providências (US-08)
   aprendizagem.py # aprendizagem profissional: contratos, empresas parceiras e jornadas (US-09)
+  importacao.py   # importação de cadastros (CSV) com conferência e pendências (US-14)
   routers/        # rotas FastAPI, todas com prefixo /gestao
     __init__.py   # junta todos os routers de Gestão num só
   tests/          # testes do módulo, rodados pelo job backend-gestao do CI
@@ -201,6 +202,36 @@ Regras:
 - Cadastro, edição e registro de horas ficam na auditoria, com a descrição "Contrato de
   aprendizagem · Programa", sem nome de pessoa.
 - Os critérios da US-09 (T-71) estão em `tests/test_gestao_us09_criterios.py`.
+
+### Importação de cadastros (US-14)
+
+Carga em lote dos cadastros ativos para a migração inicial (tabelas `importacoes` e
+`importacoes_linhas`, T-84). Só a coordenação e a administração.
+
+| Rota | O que faz |
+|---|---|
+| `POST /gestao/importacoes/previa` | `nome_arquivo` e `conteudo` (o texto do CSV). Devolve o resultado de cada linha e os totais, sem gravar nada |
+| `POST /gestao/importacoes` | O mesmo corpo. Grava os cadastros, a carga e o resultado de cada linha, e confere uma amostra com a origem |
+| `GET /gestao/importacoes` | Histórico de cargas, com os totais |
+| `GET /gestao/importacoes/{id}` | Uma carga com todas as linhas, a amostra conferida e as divergências |
+
+Regras:
+
+- Colunas: `nome`, `nascimento`, `responsavel`, `familia` e `programa` (vírgula ou ponto e
+  vírgula; cabeçalho com ou sem acento). Data em AAAA-MM-DD ou DD/MM/AAAA; programa pelo
+  nome, pelo identificador ou pelo id. Até 5000 linhas por carga.
+- **Não importado:** sem nome, sem nascimento válido (o cadastro exige a data), nascimento
+  no futuro, programa inexistente ou linha repetida no arquivo.
+- **Já cadastrado:** mesma pessoa (nome e nascimento) no banco. Reimportar o mesmo arquivo
+  não duplica ninguém.
+- **Importado com pendência:** sem família ou, para menor de idade, sem responsável legal.
+  A pessoa entra com a situação `pendente` e a pendência na observação; as outras linhas
+  seguem normalmente.
+- Linhas com a mesma família no arquivo ficam no mesmo núcleo familiar.
+- Os totais batem com a origem (CHECK no banco: cada linha tem um resultado só). Até 10
+  cadastros criados, espalhados pela carga, são lidos de novo e comparados com a origem
+  (`confere` ou `divergente`).
+- Os critérios da US-14 (T-86) estão em `tests/test_gestao_us14_criterios.py`.
 
 ## Acesso às rotas de programa (provisório até a T-33)
 

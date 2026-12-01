@@ -87,7 +87,7 @@ def _limpar(motor) -> None:
     with motor.begin() as conexao:
         conexao.execute(
             sa.text(
-                "TRUNCATE projetos, usuarios, log_auditoria, nucleos_familiares, responsaveis, empresas_parceiras CASCADE"
+                "TRUNCATE projetos, usuarios, log_auditoria, nucleos_familiares, responsaveis, empresas_parceiras, importacoes CASCADE"
             )
         )
 
