@@ -38,6 +38,17 @@ programa, a coordenação e a administração.
 
 Alertas de infrequência e busca ativa (US-06): consultam e acompanham a assistência
 social vinculada ao programa, a coordenação e a administração (como no protótipo).
+
+Atendimentos técnicos (US-07): a equipe técnica do programa (assistência social e
+psicologia) registra e lê os registros da equipe técnica; o registro restrito (todo
+psicológico) abre só para quem o registrou e para a administração. A coordenação vê só a
+lista, sem o conteúdo.
+
+Aprendizagem profissional (US-09): a coordenação e a administração cadastram contratos,
+registram horas e recebem o aviso de término; a direção consulta todos os programas e a
+assistência social, os programas em que tem vínculo.
+
+Importação de cadastros (US-14): só a coordenação e a administração.
 """
 
 from dataclasses import dataclass
@@ -88,6 +99,34 @@ PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS = {"administracao", "coordenacao"}
 SEM_ACESSO_A_REDE = "Seu perfil não tem acesso à rede de proteção deste programa."
 SEM_PERMISSAO_PARA_REGISTRAR_NA_REDE = "Seu perfil consulta a rede de proteção, mas não registra."
 SEM_ACESSO_AO_SIGILO_REFORCADO = "Registro com sigilo reforçado: só a assistência social do programa abre."
+
+# Atendimentos técnicos (US-07), como no protótipo:
+# - a equipe técnica vinculada ao programa (assistência social e psicologia) vê a lista,
+#   registra (cada papel o seu tipo) e lê os registros da equipe técnica;
+# - o registro restrito (todo psicológico, e o social marcado assim) abre só para o
+#   profissional que o registrou: o psicólogo vê só os próprios registros;
+# - a administração lê tudo; a coordenação vê só a lista, sem o conteúdo;
+# - educadores e direção não acessam.
+PAPEIS_DA_EQUIPE_TECNICA = {"assistente_social", "psicologo"}
+PAPEIS_QUE_LEEM_TODOS_OS_ATENDIMENTOS = {"administracao"}
+PAPEIS_QUE_LISTAM_OS_ATENDIMENTOS_DE_TODOS = {"administracao", "coordenacao"}
+# O tipo de atendimento que cada papel registra.
+TIPO_DE_ATENDIMENTO_DO_PAPEL = {"assistente_social": "social", "psicologo": "psicologico"}
+SEM_ACESSO_A_ATENDIMENTOS = "Seu perfil não tem acesso aos atendimentos técnicos deste programa."
+SEM_ACESSO_AO_CONTEUDO_DO_ATENDIMENTO = "Atendimento restrito: só o profissional responsável abre o conteúdo."
+SEM_PERMISSAO_PARA_REGISTRAR_ATENDIMENTO = "Seu perfil não registra este tipo de atendimento neste programa."
+SEM_PERMISSAO_PARA_EDITAR_ATENDIMENTO = "Só a equipe técnica do programa edita atendimentos."
+
+# Aprendizagem profissional (US-09): como no protótipo, a coordenação cadastra e edita os
+# contratos e registra as horas, e recebe o aviso de término (60 dias); a administração
+# também. A direção consulta todos os programas, e a assistência social consulta os
+# programas em que tem vínculo. Educadores e psicólogos não acessam.
+PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM = {"assistente_social"}
+SEM_ACESSO_A_APRENDIZAGEM = "Seu perfil não acompanha a aprendizagem deste programa."
+SEM_PERMISSAO_PARA_GERENCIAR_APRENDIZAGEM = "Seu perfil consulta a aprendizagem, mas não cadastra contratos nem registra horas."
+
+# Importação de cadastros (US-14): como no protótipo, só a coordenação (e a administração).
+SEM_PERMISSAO_PARA_IMPORTAR = "Só a coordenação importa cadastros."
 
 
 @dataclass(frozen=True)
@@ -692,3 +731,178 @@ def programas_que_acompanham_a_rede(
     if globais & PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS:
         return None
     return _programas_com_vinculo_de_papel(conexao, usuario_id, PAPEIS_QUE_ACOMPANHAM_A_REDE, hoje)
+
+
+@dataclass(frozen=True)
+class PermissaoNosAtendimentos:
+    """O que o usuário pode nos atendimentos técnicos de um programa (US-07)."""
+
+    usuario_id: str
+    programa_id: str
+    # Vê a lista (que o registro existe).
+    lista: bool
+    # Papéis da equipe técnica que tem no programa (registra e lê o nível equipe técnica).
+    tecnicos: frozenset
+    # Lê qualquer registro, inclusive os restritos de outros profissionais.
+    le_todos: bool
+
+    @property
+    def tipos_que_registra(self) -> Set[str]:
+        return {TIPO_DE_ATENDIMENTO_DO_PAPEL[p] for p in self.tecnicos}
+
+    def le(self, nivel_sigilo: str, profissional_id: str) -> bool:
+        """Lê o conteúdo de um registro com esse nível e esse profissional responsável."""
+        if self.le_todos:
+            return True
+        if not self.tecnicos:
+            return False
+        return nivel_sigilo == "equipe_tecnica" or profissional_id == self.usuario_id
+
+    def edita(self, nivel_sigilo: str, profissional_id: str) -> bool:
+        """Edita (nova versão): quem lê e é da equipe técnica do programa."""
+        return bool(self.tecnicos) and self.le(nivel_sigilo, profissional_id)
+
+
+def permissao_nos_atendimentos(
+    conexao: Connection, usuario_id: str, programa_id: str, *, hoje: Optional[date] = None
+) -> PermissaoNosAtendimentos:
+    """Sem registrar nada: só para decidir o que mostrar (lista, trajetória)."""
+    papeis = papeis_do_usuario(conexao, usuario_id, programa_id, hoje or date.today())
+    if papeis is None:
+        return PermissaoNosAtendimentos(usuario_id, programa_id, False, frozenset(), False)
+    globais, no_programa = papeis
+    tecnicos = frozenset(no_programa & PAPEIS_DA_EQUIPE_TECNICA)
+    le_todos = bool(globais & PAPEIS_QUE_LEEM_TODOS_OS_ATENDIMENTOS)
+    lista = le_todos or bool(tecnicos) or bool(globais & PAPEIS_QUE_LISTAM_OS_ATENDIMENTOS_DE_TODOS)
+    return PermissaoNosAtendimentos(usuario_id, programa_id, lista, tecnicos, le_todos)
+
+
+def _negar_atendimento(conexao, usuario_id, *, alvo_id, programa_id, operacao, detalhe, requisicao):
+    _registrar_negacao(
+        conexao,
+        usuario_id,
+        alvo_tipo="atendimento" if alvo_id else "programa",
+        alvo_id=alvo_id or programa_id,
+        operacao=operacao,
+        descricao="Tentativa de acessar atendimento técnico sem permissão",
+        requisicao=requisicao,
+    )
+    raise HTTPException(status_code=403, detail=detalhe)
+
+
+def verificar_acesso_aos_atendimentos(
+    conexao: Connection,
+    usuario_id: str,
+    programa_id: str,
+    *,
+    registrar_tipo: Optional[str] = None,
+    abrir: Optional[Tuple[str, str]] = None,
+    editar: bool = False,
+    alvo_id: Optional[str] = None,
+    requisicao: Optional[Request] = None,
+    hoje: Optional[date] = None,
+) -> PermissaoNosAtendimentos:
+    """Lista, registro de um tipo, abertura ou edição de um registro (``abrir`` = nível e profissional)."""
+    if not programa_existe(conexao, programa_id):
+        raise HTTPException(status_code=404, detail=PROGRAMA_NAO_ENCONTRADO)
+    permissao = permissao_nos_atendimentos(conexao, usuario_id, programa_id, hoje=hoje)
+    negar = lambda operacao, detalhe: _negar_atendimento(  # noqa: E731
+        conexao, usuario_id, alvo_id=alvo_id, programa_id=programa_id, operacao=operacao, detalhe=detalhe, requisicao=requisicao
+    )
+    if not permissao.lista:
+        negar("consultar_atendimentos", SEM_ACESSO_A_ATENDIMENTOS)
+    if registrar_tipo is not None and registrar_tipo not in permissao.tipos_que_registra:
+        negar("registrar_atendimento", SEM_PERMISSAO_PARA_REGISTRAR_ATENDIMENTO)
+    if abrir is not None:
+        if not permissao.le(*abrir):
+            negar("editar_atendimento" if editar else "abrir_atendimento", SEM_ACESSO_AO_CONTEUDO_DO_ATENDIMENTO)
+        if editar and not permissao.edita(*abrir):
+            negar("editar_atendimento", SEM_PERMISSAO_PARA_EDITAR_ATENDIMENTO)
+    return permissao
+
+
+def programas_com_atendimentos_visiveis(
+    conexao: Connection, usuario_id: str, hoje: Optional[date] = None
+) -> Optional[List[str]]:
+    """Programas cuja lista de atendimentos o usuário vê; ``None`` quando são todos."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id)
+    if globais is None:
+        return []
+    if globais & PAPEIS_QUE_LISTAM_OS_ATENDIMENTOS_DE_TODOS:
+        return None
+    return _programas_com_vinculo_de_papel(conexao, usuario_id, PAPEIS_DA_EQUIPE_TECNICA, hoje)
+
+
+def verificar_acesso_a_aprendizagem(
+    conexao: Connection,
+    usuario_id: str,
+    programa_id: str,
+    *,
+    gerenciar: bool = False,
+    alvo_id: Optional[str] = None,
+    requisicao: Optional[Request] = None,
+    hoje: Optional[date] = None,
+) -> Acesso:
+    """Quem consulta e quem cadastra contratos e registra horas da aprendizagem (US-09)."""
+    if not programa_existe(conexao, programa_id):
+        raise HTTPException(status_code=404, detail=PROGRAMA_NAO_ENCONTRADO)
+    papeis = papeis_do_usuario(conexao, usuario_id, programa_id, hoje or date.today())
+    if papeis is None:
+        consulta = gerencia = False
+    else:
+        globais, no_programa = papeis
+        gerencia = bool(globais & PAPEIS_QUE_GERENCIAM_TODOS)
+        consulta = (
+            gerencia
+            or bool(globais & PAPEIS_QUE_CONSULTAM_TODOS)
+            or bool(no_programa & PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM)
+        )
+    if not (gerencia if gerenciar else consulta):
+        operacao = "gerenciar_aprendizagem" if gerenciar else "consultar_aprendizagem"
+        _registrar_negacao(
+            conexao,
+            usuario_id,
+            alvo_tipo="contrato_aprendizagem" if alvo_id else "programa",
+            alvo_id=alvo_id or programa_id,
+            operacao=operacao,
+            descricao="Tentativa de acessar a aprendizagem sem permissão",
+            requisicao=requisicao,
+        )
+        detalhe = SEM_PERMISSAO_PARA_GERENCIAR_APRENDIZAGEM if gerenciar and consulta else SEM_ACESSO_A_APRENDIZAGEM
+        raise HTTPException(status_code=403, detail=detalhe)
+    return Acesso(usuario_id=usuario_id, programa_id=programa_id, pode_gerenciar=gerencia)
+
+
+def programas_com_aprendizagem_visivel(
+    conexao: Connection, usuario_id: str, hoje: Optional[date] = None
+) -> Optional[List[str]]:
+    """Programas cuja aprendizagem o usuário consulta; ``None`` quando são todos."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id)
+    if globais is None:
+        return []
+    if globais & PAPEIS_QUE_CONSULTAM_TODOS:
+        return None
+    return _programas_com_vinculo_de_papel(conexao, usuario_id, PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM, hoje)
+
+
+def recebe_avisos_da_aprendizagem(conexao: Connection, usuario_id: str) -> bool:
+    """O aviso de término de contrato é da coordenação (e da administração)."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id)
+    return bool(globais and globais & PAPEIS_QUE_GERENCIAM_TODOS)
+
+
+def verificar_importacao(conexao: Connection, usuario_id: str, *, requisicao: Optional[Request] = None) -> None:
+    """Importar e consultar as cargas de cadastros é da coordenação e da administração (US-14)."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id)
+    if globais and globais & PAPEIS_QUE_GERENCIAM_TODOS:
+        return
+    _registrar_negacao(
+        conexao,
+        usuario_id,
+        alvo_tipo="importacao",
+        alvo_id=None,
+        operacao="importar_cadastros",
+        descricao="Tentativa de importar cadastros sem permissão",
+        requisicao=requisicao,
+    )
+    raise HTTPException(status_code=403, detail=SEM_PERMISSAO_PARA_IMPORTAR)

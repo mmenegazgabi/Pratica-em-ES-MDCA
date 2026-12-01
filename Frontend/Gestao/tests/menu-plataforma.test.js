@@ -99,7 +99,7 @@ test("rótulos e ícones de cada item", () => {
     relatorios: ["Relatórios", "baixar"],
     auditoria: ["Auditoria", "auditoria"],
     aprendizagem: ["Aprendizagem", rotulos.aprendizagem[1]],
-    importacao: ["Importação e piloto", rotulos.importacao[1]],
+    importacao: ["Importação", rotulos.importacao[1]],
   });
   assert.equal(item("administracao", "contas").icone, "perfil");
 });

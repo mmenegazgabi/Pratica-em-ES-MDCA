@@ -479,3 +479,92 @@ export const exportarRelatorio = ({ formato = "pdf", ...pedido }) =>
 
 /** Emissões (mais recentes primeiro), dos programas que a pessoa consulta. */
 export const listarEmissoes = (programaId = "") => requisitar(`${RELATORIO_TECNICO}/emissoes${consultaDe({ programa_id: programaId })}`);
+
+// --- Atendimentos técnicos (T-63 · US-07; telas da T-64) ----------------------------
+
+/** filtros: { programaId, pessoaId } — sem o relato; `conteudo_restrito` no que não abre. */
+export function listarAtendimentos({ programaId = "", pessoaId = "" } = {}) {
+  const busca = new URLSearchParams();
+  if (programaId) busca.set("programa_id", programaId);
+  if (pessoaId) busca.set("pessoa_id", pessoaId);
+  const consulta = busca.toString();
+  return requisitar(`/gestao/atendimentos${consulta ? `?${consulta}` : ""}`);
+}
+
+const atendimento = (id) => `/gestao/atendimentos/${encodeURIComponent(id)}`;
+
+/** Versão atual, histórico de versões e `pode_editar` (a consulta vai para a auditoria). */
+export const obterAtendimento = (id) => requisitar(atendimento(id));
+
+/** dados: { pessoa_id, tipo, nivel_sigilo?, data, modalidade, participantes, relato, providencias }. */
+export const registrarAtendimento = (dados) => requisitar("/gestao/atendimentos", { metodo: "POST", dados });
+
+/** Edição: uma versão nova e completa { data, modalidade, participantes, relato, providencias }. */
+export const editarAtendimento = (id, dados) => requisitar(`${atendimento(id)}/versoes`, { metodo: "POST", dados });
+
+// --- Rede de proteção (T-66 · US-08; tela da T-67) -------------------------------------
+
+/** filtros: { programaId, pessoaId, situacao } (situacao: registrado, aguardando_retorno, retorno_vencido ou concluido). */
+export function listarRegistrosDaRede({ programaId = "", pessoaId = "", situacao = "" } = {}) {
+  const busca = new URLSearchParams();
+  if (programaId) busca.set("programa_id", programaId);
+  if (pessoaId) busca.set("pessoa_id", pessoaId);
+  if (situacao) busca.set("situacao", situacao);
+  const consulta = busca.toString();
+  return requisitar(`/gestao/rede${consulta ? `?${consulta}` : ""}`);
+}
+
+const registroDaRede = (id) => `/gestao/rede/${encodeURIComponent(id)}`;
+
+/** Registros da própria pessoa com o retorno vencido (o aviso do sino). */
+export const listarAvisosDaRede = () => requisitar("/gestao/rede/avisos");
+
+export const obterRegistroDaRede = (id) => requisitar(registroDaRede(id));
+
+/** dados: { pessoa_id, tipo, data, prazo_retorno, destino, participantes, relato, providencias }. */
+export const registrarNaRede = (dados) => requisitar("/gestao/rede", { metodo: "POST", dados });
+
+/** dados: { data, relato } — conclui o acompanhamento (uma vez só). */
+export const registrarRetornoDaRede = (id, dados) => requisitar(`${registroDaRede(id)}/retorno`, { metodo: "POST", dados });
+
+// --- Aprendizagem profissional (T-69 · US-09; tela da T-70) -------------------------
+
+/** filtros: { programaId, pessoaId, situacao } (situacao: a_iniciar, vigente ou encerrado). */
+export function listarContratos({ programaId = "", pessoaId = "", situacao = "" } = {}) {
+  const busca = new URLSearchParams();
+  if (programaId) busca.set("programa_id", programaId);
+  if (pessoaId) busca.set("pessoa_id", pessoaId);
+  if (situacao) busca.set("situacao", situacao);
+  const consulta = busca.toString();
+  return requisitar(`/gestao/aprendizagem/contratos${consulta ? `?${consulta}` : ""}`);
+}
+
+const contratoDeAprendizagem = (id) => `/gestao/aprendizagem/contratos/${encodeURIComponent(id)}`;
+
+export const obterContrato = (id) => requisitar(contratoDeAprendizagem(id));
+
+/** dados: { pessoa_id, empresa, supervisor, funcao, inicio, fim, horas_semanais, horas_teoricas_previstas, horas_praticas_previstas }. */
+export const cadastrarContrato = (dados) => requisitar("/gestao/aprendizagem/contratos", { metodo: "POST", dados });
+
+/** dados: os mesmos do cadastro, sem pessoa_id (todos de novo). */
+export const editarContrato = (id, dados) => requisitar(contratoDeAprendizagem(id), { metodo: "PATCH", dados });
+
+/** dados: { data, horas_teoricas, horas_praticas, observacao } — devolve o painel atualizado. */
+export const registrarJornada = (id, dados) => requisitar(`${contratoDeAprendizagem(id)}/jornadas`, { metodo: "POST", dados });
+
+/** Contratos a até 60 dias do fim (o aviso de término da coordenação). */
+export const listarAvisosDaAprendizagem = () => requisitar("/gestao/aprendizagem/avisos");
+
+export const listarEmpresasParceiras = () => requisitar("/gestao/aprendizagem/empresas");
+
+// --- Importação de cadastros (T-84 · US-14; tela da T-85) ----------------------------
+
+/** arquivo: { nome_arquivo, conteudo } — o resultado de cada linha, sem gravar nada. */
+export const previaDeImportacao = (arquivo) => requisitar("/gestao/importacoes/previa", { metodo: "POST", dados: arquivo });
+
+/** arquivo: { nome_arquivo, conteudo } — grava os cadastros e devolve o resultado da carga. */
+export const importarCadastros = (arquivo) => requisitar("/gestao/importacoes", { metodo: "POST", dados: arquivo });
+
+export const listarImportacoes = () => requisitar("/gestao/importacoes");
+
+export const obterImportacao = (id) => requisitar(`/gestao/importacoes/${encodeURIComponent(id)}`);

@@ -188,6 +188,36 @@ relato na descrição.
 Na trajetória da pessoa, quem vê o cadastro vê que houve o acompanhamento da rede; a
 situação, as providências e o retorno só aparecem para quem pode abrir aquele registro.
 
+### Aprendizagem profissional (US-09)
+
+Contratos de aprendizagem com empresa parceira, horas teóricas e práticas e o aviso de
+término. Como no protótipo, quem cuida dos contratos é a coordenação.
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Listar e abrir contratos, com o painel de horas | Todos | — | Programa | — | Todos | Todos |
+| Cadastrar e editar contrato e registrar horas | Todos | — | — | — | — | Todos |
+| Receber o aviso de término (60 dias) | Todos | — | — | — | — | Todos |
+
+Rotas: `GET`/`POST /gestao/aprendizagem/contratos`, `GET`/`PATCH …/contratos/{id}`,
+`POST …/contratos/{id}/jornadas`, `GET /gestao/aprendizagem/avisos` e
+`GET /gestao/aprendizagem/empresas`. O cadastro e a edição do contrato e o registro de
+horas ficam na auditoria (`contrato_aprendizagem_cadastrado`,
+`contrato_aprendizagem_editado`, `jornada_aprendizagem_registrada`), sem nome de pessoa na
+descrição.
+
+### Importação de cadastros (US-14)
+
+Carga em lote dos cadastros ativos (CSV), com prévia, pendências e conferência com a origem.
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Conferir um arquivo (prévia), importar e consultar as cargas | Todos | — | — | — | — | Todos |
+
+Rotas: `POST /gestao/importacoes/previa`, `GET`/`POST /gestao/importacoes` e
+`GET /gestao/importacoes/{id}`. A importação fica na auditoria (`importacao_realizada`), com
+o nome do arquivo e os totais, sem nomes de pessoas.
+
 ### Programas e plano de ação (US-02)
 
 | Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
@@ -201,15 +231,33 @@ Rotas: `/gestao/programas`, `/gestao/programas/{id}` e as sub-rotas do plano de 
 consultar. Cadastrar um programa novo fica com a coordenação e a administração,
 porque ainda não há programa para estar vinculado.
 
-### Ainda sem rota na API
+### Atendimentos técnicos (US-07)
 
-Atendimentos técnicos (social e psicológico) ainda não têm API (as tabelas dos
-atendimentos já existem, T-62). A consulta à trilha de auditoria já tem (`GET /auditoria`,
-tela **Auditoria**): Coordenação, Direção e Administração veem tudo; a Psicologia vê só
-os próprios registros; detalhes em [permissoes-financeiro.md](permissoes-financeiro.md). A permissão de
-cada um entra nesta matriz junto com a US correspondente. Por enquanto, as telas
-dessas funcionalidades são só demonstração, com o menu por perfil em
-[`Frontend/Gestao/base/papeis.js`](../Frontend/Gestao/base/papeis.js).
+Atendimentos sociais e psicológicos, com versões: cada edição é uma versão nova e a
+anterior fica no histórico com autor e horário. **Todo atendimento psicológico é restrito**
+ao profissional que o registrou; o social fica com a equipe técnica, a não ser que quem
+registra o marque como restrito.
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Listar (que o registro existe, sem relato) | Todos | — | Programa | Programa | — | Todos |
+| Abrir um registro da equipe técnica | — | — | Programa | Programa | — | Todos |
+| Abrir um registro restrito | — | — | Só o próprio | Só o próprio | — | Todos |
+| Registrar atendimento | — | — | Programa (social) | Programa (psicológico) | — | — |
+| Editar (nova versão) | — | — | Programa, se lê | Programa, se lê | — | — |
+
+Rotas: `GET`/`POST /gestao/atendimentos`, `GET /gestao/atendimentos/{id}` e
+`POST …/{id}/versoes`. Na lista, o registro que a pessoa não pode
+abrir vem com `conteudo_restrito: true`. A abertura, o registro e cada edição ficam na
+auditoria (`consulta_atendimento`, `atendimento_registrado`, `atendimento_editado`), com a
+descrição "Atendimento · Programa", sem relato nem nome. Na trajetória da pessoa, quem não
+lê o registro vê só "Registro técnico restrito", sem conteúdo nem link.
+
+### Trilha de auditoria
+
+A consulta à trilha (`GET /auditoria`, tela **Auditoria**) é do Financeiro: Coordenação,
+Direção e Administração veem tudo; a Psicologia vê só os próprios registros; detalhes em
+[permissoes-financeiro.md](permissoes-financeiro.md).
 
 ## Regras gerais
 
@@ -232,22 +280,28 @@ código.
 
 ```python
 PAPEIS_COM_TODAS_AS_PESSOAS = {"administracao", "coordenacao"}
+PAPEIS_DA_EQUIPE_TECNICA = {"assistente_social", "psicologo"}
 PAPEIS_QUE_ACOMPANHAM_ALERTAS = {"assistente_social"}
 PAPEIS_QUE_ACOMPANHAM_A_REDE = {"assistente_social"}
 PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS = {"administracao"}
 PAPEIS_QUE_CADASTRAM_PESSOAS = {"assistente_social"}
 PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_CADASTRAM_PROGRAMAS = {"administracao", "coordenacao"}
+PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM = {"assistente_social"}
 PAPEIS_QUE_CONSULTAM_TODOS = {"administracao", "coordenacao", "direcao"}
 PAPEIS_QUE_EMITEM_RELATORIOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_EMITEM_SO_RELATORIOS_EXTERNOS = {"direcao"}
 PAPEIS_QUE_GERENCIAM_TODOS = {"administracao", "coordenacao"}
+PAPEIS_QUE_LEEM_TODOS_OS_ATENDIMENTOS = {"administracao"}
+PAPEIS_QUE_LISTAM_OS_ATENDIMENTOS_DE_TODOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_REGISTRAM_ATIVIDADES = {"educador"}
 PAPEIS_QUE_VEEM_FINANCEIRO_DE_TODOS = {"administracao", "coordenacao", "direcao"}
 ```
 
-Os conjuntos `PAPEIS_QUE_ACOMPANHAM_ALERTAS`, `PAPEIS_QUE_ACOMPANHAM_A_REDE`,
-`PAPEIS_QUE_CADASTRAM_PESSOAS` e `PAPEIS_QUE_REGISTRAM_ATIVIDADES` valem só para vínculos;
+Os conjuntos `PAPEIS_DA_EQUIPE_TECNICA`, `PAPEIS_QUE_ACOMPANHAM_ALERTAS`,
+`PAPEIS_QUE_ACOMPANHAM_A_REDE`, `PAPEIS_QUE_CADASTRAM_PESSOAS`,
+`PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM` e
+`PAPEIS_QUE_REGISTRAM_ATIVIDADES` valem só para vínculos;
 na rede, os papéis da conta entram por `PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS` e
 `PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS`; a coordenação e a
 administração chegam a essas ações pelos papéis da conta (`PAPEIS_QUE_GERENCIAM_TODOS` e

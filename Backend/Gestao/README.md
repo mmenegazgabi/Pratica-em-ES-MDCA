@@ -19,6 +19,9 @@ Gestao/
   relatorio_tecnico.py  # relatório técnico do programa (US-11), desenhado por Shared/relatorios.py
   usuarios.py     # usuários e papéis da plataforma (só consulta)
   rede.py         # rede de proteção: visitas, encaminhamentos e providências (US-08)
+  atendimentos.py # atendimentos técnicos com sigilo por padrão e versões (US-07)
+  aprendizagem.py # aprendizagem profissional: contratos, empresas parceiras e jornadas (US-09)
+  importacao.py   # importação de cadastros (CSV) com conferência e pendências (US-14)
   routers/        # rotas FastAPI, todas com prefixo /gestao
     __init__.py   # junta todos os routers de Gestão num só
   tests/          # testes do módulo, rodados pelo job backend-gestao do CI
@@ -165,6 +168,122 @@ Regras:
   na resposta).
 - `situacao` é calculada no dia: `concluido` (há retorno), `retorno_vencido` (prazo
   passou sem retorno), `aguardando_retorno` (ainda no prazo) ou `registrado` (sem prazo).
+  O prazo vale até o fim do dia: o registro vence no dia seguinte.
+- A tela é a Rede de proteção da Gestão (`Frontend/Gestao/telas/rede.js`, T-67). O
+  retorno vencido fica em destaque na lista, e `GET /gestao/rede/avisos` alimenta as
+  notificações e a Visão geral de quem registrou.
+- Os critérios da US-08 (T-68) estão em `tests/test_gestao_us08_criterios.py`.
+
+### Aprendizagem profissional (US-09)
+
+Contratos de aprendizagem com empresa parceira e o registro das horas teóricas e práticas
+(tabelas `empresas_parceiras`, `contratos_aprendizagem` e `jornadas_aprendizagem`, T-69).
+Quem pode está em `docs/permissoes-gestao.md`: a coordenação e a administração cadastram,
+editam e registram horas; a direção consulta todos os programas e a assistência social,
+os programas em que tem vínculo.
+
+| Rota | O que faz |
+|---|---|
+| `GET /gestao/aprendizagem/contratos` | Contratos dos programas que a pessoa consulta, com o painel de horas. Os que terminam antes vêm primeiro e os encerrados por último. Filtros: `programa_id`, `pessoa_id` e `situacao` (`a_iniciar`, `vigente`, `encerrado`) |
+| `POST /gestao/aprendizagem/contratos` | Cadastra: `pessoa_id`, `empresa` (nome), `supervisor`, `funcao`, `inicio`, `fim`, `horas_semanais`, `horas_teoricas_previstas` e `horas_praticas_previstas`, todos obrigatórios |
+| `GET /gestao/aprendizagem/contratos/{id}` | Contrato com o painel e as jornadas, da mais recente para a mais antiga |
+| `PATCH /gestao/aprendizagem/contratos/{id}` | Troca os dados do contrato (todos os campos de novo; a pessoa e o programa não mudam) |
+| `POST /gestao/aprendizagem/contratos/{id}/jornadas` | Horas realizadas numa data: `data`, `horas_teoricas`, `horas_praticas` e `observacao` opcional. Devolve o painel atualizado |
+| `GET /gestao/aprendizagem/avisos` | Contratos a até 60 dias do fim (o aviso de término, só para a coordenação e a administração) |
+| `GET /gestao/aprendizagem/empresas` | Empresas parceiras já cadastradas |
+
+Regras:
+
+- Campo obrigatório faltando ou só com espaços responde **400** (`campos_obrigatorios`,
+  com a lista em `campos`); fim igual ou antes do início e horas zeradas também.
+- A empresa é informada pelo nome e reaproveitada quando já existe, sem diferenciar
+  maiúsculas nem espaços nas pontas.
+- O contrato fica no programa que a pessoa tem na hora do cadastro.
+- Cada jornada tem horas teóricas e/ou práticas (no máximo 24 no dia), numa data dentro
+  da vigência e nunca no futuro.
+- Painel: `previstas`, `realizadas` (soma das jornadas) e `pendentes` (o que falta, nunca
+  negativo), em `teoricas` e `praticas`.
+- `situacao` é calculada no dia. `aviso_de_termino` vale do dia em que faltam 60 dias até
+  o último dia do contrato (61 dias: ainda não).
+- Cadastro, edição e registro de horas ficam na auditoria, com a descrição "Contrato de
+  aprendizagem · Programa", sem nome de pessoa.
+- Os critérios da US-09 (T-71) estão em `tests/test_gestao_us09_criterios.py`.
+
+### Auditoria (US-13)
+
+Tudo vai para a trilha única (`log_auditoria`), por `Gestao/auditoria.py`, na mesma
+transação da ação: se ela falhar, o evento também não fica. A consulta é a tela única de
+Auditoria (`GET /auditoria`), com filtros por módulo, pessoa, ação e período.
+
+- **Consultas a dados sensíveis:** cadastro e trajetória de uma pessoa, chamada de um
+  encontro e alerta de infrequência. Listas não entram, só a abertura de um registro.
+- **Alterações:** programas, plano de ação, equipe, espaços, pessoas, responsáveis,
+  documentos, autorizações, turmas, matrículas, lista de espera, encontros e evidências.
+  O reenvio de um encontro ou evidência pela fila offline não duplica o evento.
+- **Também:** acessos negados, downloads, alertas automáticos e relatórios emitidos.
+- **Cada evento** guarda quem fez, quando, a ação, o item (`alvo_tipo` e `alvo_id`) e o
+  programa. O detalhe mostra o tipo e o programa (ex.: "Pessoa atendida · Semear"), sem
+  nome de pessoa atendida.
+- **Rótulos da tela** ("Consultou cadastro de pessoa atendida"): ficam em `ROTULOS`, em
+  `Gestao/auditoria.py`. O `Financeiro/auditoria.py` lê de lá. Um teste confere que toda
+  ação gravada pela Gestão tem rótulo.
+
+### Atendimentos técnicos (US-07)
+
+Atendimentos sociais e psicológicos com sigilo por padrão e versões (tabelas
+`atendimentos` e `atendimentos_versoes`, T-62; API da T-63). Quem pode está em
+`docs/permissoes-gestao.md`.
+
+| Rota | O que faz |
+|---|---|
+| `GET /gestao/atendimentos` | Atendimentos dos programas que a pessoa vê, os mais recentes primeiro, sem o relato. Filtros: `programa_id` e `pessoa_id`. O que a pessoa não pode abrir vem com `conteudo_restrito: true` |
+| `POST /gestao/atendimentos` | Registra (versão 1): `pessoa_id`, `tipo` (`social` ou `psicologico`, o do papel de quem registra), `data`, `relato`, e opcionais `modalidade` (`individual`, `familiar`, `em_grupo`), `participantes`, `providencias` e `nivel_sigilo` (só o social escolhe) |
+| `GET /gestao/atendimentos/{id}` | Registro com a versão atual (`atual`), o histórico (`versoes`, da mais recente para a mais antiga, com autor e horário) e `pode_editar`. A consulta vai para a auditoria |
+| `POST /gestao/atendimentos/{id}/versoes` | Edição confirmada: uma versão nova e completa (`data`, `relato`, `modalidade`, `participantes`, `providencias`) |
+
+Regras:
+
+- O psicológico é sempre `restrito`: só o profissional que registrou (e a administração)
+  lê o conteúdo. O psicólogo vê só os próprios registros. Pedir `equipe_tecnica` num
+  psicológico responde **400**.
+- O social é `equipe_tecnica` por padrão: a assistência social e a psicologia do programa
+  leem. Marcado como `restrito`, só quem registrou lê.
+- O atendimento guarda o programa e o núcleo familiar que a pessoa tem na hora.
+- As versões nunca mudam (o banco barra UPDATE e DELETE); duas edições ao mesmo tempo
+  respondem **409** para a segunda.
+- Os atendimentos entram na trajetória da pessoa; quem não lê o registro vê só "Registro
+  técnico restrito".
+- Os critérios da US-07 (T-65) estão em `tests/test_gestao_us07_criterios.py`.
+
+### Importação de cadastros (US-14)
+
+Carga em lote dos cadastros ativos para a migração inicial (tabelas `importacoes` e
+`importacoes_linhas`, T-84). Só a coordenação e a administração.
+
+| Rota | O que faz |
+|---|---|
+| `POST /gestao/importacoes/previa` | `nome_arquivo` e `conteudo` (o texto do CSV). Devolve o resultado de cada linha e os totais, sem gravar nada |
+| `POST /gestao/importacoes` | O mesmo corpo. Grava os cadastros, a carga e o resultado de cada linha, e confere uma amostra com a origem |
+| `GET /gestao/importacoes` | Histórico de cargas, com os totais |
+| `GET /gestao/importacoes/{id}` | Uma carga com todas as linhas, a amostra conferida e as divergências |
+
+Regras:
+
+- Colunas: `nome`, `nascimento`, `responsavel`, `familia` e `programa` (vírgula ou ponto e
+  vírgula; cabeçalho com ou sem acento). Data em AAAA-MM-DD ou DD/MM/AAAA; programa pelo
+  nome, pelo identificador ou pelo id. Até 5000 linhas por carga.
+- **Não importado:** sem nome, sem nascimento válido (o cadastro exige a data), nascimento
+  no futuro, programa inexistente ou linha repetida no arquivo.
+- **Já cadastrado:** mesma pessoa (nome e nascimento) no banco. Reimportar o mesmo arquivo
+  não duplica ninguém.
+- **Importado com pendência:** sem família ou, para menor de idade, sem responsável legal.
+  A pessoa entra com a situação `pendente` e a pendência na observação; as outras linhas
+  seguem normalmente.
+- Linhas com a mesma família no arquivo ficam no mesmo núcleo familiar.
+- Os totais batem com a origem (CHECK no banco: cada linha tem um resultado só). Até 10
+  cadastros criados, espalhados pela carga, são lidos de novo e comparados com a origem
+  (`confere` ou `divergente`).
+- Os critérios da US-14 (T-86) estão em `tests/test_gestao_us14_criterios.py`.
 
 ## Acesso às rotas de programa (provisório até a T-33)
 

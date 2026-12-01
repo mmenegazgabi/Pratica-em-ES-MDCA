@@ -24,6 +24,7 @@ from Gestao.acesso import (
     exigir_cadastro_na_pessoa,
     exigir_consulta_a_pessoa,
     permissao_na_rede,
+    permissao_nos_atendimentos,
     programas_com_pessoas_visiveis,
     verificar_acesso_a_pessoas,
 )
@@ -181,6 +182,7 @@ class EventoSaida(_Saida):
     atividade_id: Optional[str] = None
     # Rede de proteção (T-66): o registro, só quando quem consulta pode abri-lo.
     registro_rede_id: Optional[str] = None
+    atendimento_id: Optional[str] = None
 
 
 class UsoDeImagemSaida(BaseModel):
@@ -266,6 +268,14 @@ def cadastrar_pessoa(
         )
     except ErroDeCadastro as erro:
         raise _http(erro) from erro
+    auditoria.registrar_evento(
+        conexao,
+        usuario_id=usuario_id,
+        acao=auditoria.PESSOA_CADASTRADA,
+        alvo_tipo="pessoa",
+        alvo_id=pessoa.id,
+        programa_id=dados.programa_id,
+    )
     if duplicados:
         auditoria.registrar(
             conexao,
@@ -283,10 +293,20 @@ def cadastrar_pessoa(
 @router.get("/pessoas/{pessoa_id}", response_model=PessoaSaida)
 def obter_pessoa(
     pessoa_id: str,
-    _acesso: AcessoAPessoas = Depends(exigir_consulta_a_pessoa),
+    acesso: AcessoAPessoas = Depends(exigir_consulta_a_pessoa),
     conexao: Connection = Depends(obter_conexao),
 ):
-    return pessoas.obter(conexao, pessoa_id)
+    pessoa = pessoas.obter(conexao, pessoa_id)
+    auditoria.registrar_evento(
+        conexao,
+        usuario_id=acesso.usuario_id,
+        acao=auditoria.CONSULTA_PESSOA,
+        alvo_tipo="pessoa",
+        alvo_id=pessoa_id,
+        programa_id=acesso.programa_id,
+    )
+    conexao.commit()
+    return pessoa
 
 
 @router.get("/pessoas/{pessoa_id}/trajetoria", response_model=List[EventoSaida])
@@ -298,27 +318,50 @@ def obter_trajetoria(
     """Linha do tempo da pessoa, do mais recente para o mais antigo (T-49).
 
     Inclui os alertas de infrequência e a busca ativa (T-60); o resultado das ações só vai
-    para quem acompanha os alertas do programa. Inclui também a rede de proteção (T-66),
-    com o conteúdo de cada registro só para quem pode lê-lo.
+    para quem acompanha os alertas do programa. Inclui também a rede de proteção (T-66) e
+    os atendimentos técnicos (T-63), com o conteúdo de cada registro só para quem pode lê-lo.
     """
     ve = acompanha_alertas(conexao, acesso.usuario_id, acesso.programa_id)
     rede = permissao_na_rede(conexao, acesso.usuario_id, acesso.programa_id)
-    return trajetoria.trajetoria(
-        conexao, pessoa_id, ve_acompanhamento=ve, niveis_da_rede_visiveis=rede.niveis_visiveis
+    atendimentos = permissao_nos_atendimentos(conexao, acesso.usuario_id, acesso.programa_id)
+    eventos = trajetoria.trajetoria(
+        conexao,
+        pessoa_id,
+        ve_acompanhamento=ve,
+        niveis_da_rede_visiveis=rede.niveis_visiveis,
+        le_atendimento=atendimentos.le,
     )
+    auditoria.registrar_evento(
+        conexao,
+        usuario_id=acesso.usuario_id,
+        acao=auditoria.CONSULTA_TRAJETORIA,
+        alvo_tipo="pessoa",
+        alvo_id=pessoa_id,
+        programa_id=acesso.programa_id,
+    )
+    conexao.commit()
+    return eventos
 
 
 @router.post("/pessoas/{pessoa_id}/responsaveis", response_model=PessoaSaida, status_code=201)
 def incluir_responsavel(
     pessoa_id: str,
     dados: ResponsavelEntrada,
-    _acesso: AcessoAPessoas = Depends(exigir_cadastro_na_pessoa),
+    acesso: AcessoAPessoas = Depends(exigir_cadastro_na_pessoa),
     conexao: Connection = Depends(obter_conexao),
 ):
     try:
         pessoa = pessoas.incluir_responsavel(conexao, pessoa_id, dados.para_dominio())
     except ErroDeCadastro as erro:
         raise _http(erro) from erro
+    auditoria.registrar_evento(
+        conexao,
+        usuario_id=acesso.usuario_id,
+        acao=auditoria.RESPONSAVEL_INCLUIDO,
+        alvo_tipo="pessoa",
+        alvo_id=pessoa_id,
+        programa_id=acesso.programa_id,
+    )
     conexao.commit()
     return pessoa
 
@@ -366,6 +409,15 @@ async def registrar_documento(
         )
     except ErroDeCadastro as erro:
         raise _http(erro) from erro
+    auditoria.registrar_evento(
+        conexao,
+        usuario_id=acesso.usuario_id,
+        acao=auditoria.DOCUMENTO_ENVIADO,
+        alvo_tipo="documento_pessoa",
+        alvo_id=documento.id,
+        programa_id=acesso.programa_id,
+        detalhes={"pessoa_id": pessoa_id, "tipo": tipo},
+    )
     conexao.commit()
     return documento
 
@@ -425,6 +477,15 @@ def registrar_autorizacao(
         )
     except ErroDeCadastro as erro:
         raise _http(erro) from erro
+    auditoria.registrar_evento(
+        conexao,
+        usuario_id=acesso.usuario_id,
+        acao=auditoria.AUTORIZACAO_REGISTRADA,
+        alvo_tipo="autorizacao",
+        alvo_id=autorizacao.id,
+        programa_id=acesso.programa_id,
+        detalhes={"pessoa_id": pessoa_id, "tipo": autorizacao.tipo},
+    )
     conexao.commit()
     return autorizacao
 
