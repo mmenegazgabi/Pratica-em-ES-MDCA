@@ -110,14 +110,6 @@ class AtendimentoSaida(_Saida):
     pode_editar: Optional[bool] = None
 
 
-class AcessoSaida(BaseModel):
-    ocorrido_em: datetime
-    usuario_id: Optional[str]
-    usuario: Optional[str]
-    acao: str
-    acao_nome: str
-
-
 # --- Apoio ---------------------------------------------------------------------
 
 
@@ -266,18 +258,3 @@ def editar_atendimento(
     )
     conexao.commit()
     return _detalhe(atendimento, permissao)
-
-
-@router.get("/atendimentos/{atendimento_id}/acessos", response_model=List[AcessoSaida])
-def acessos_ao_atendimento(
-    atendimento_id: str,
-    requisicao: Request,
-    usuario_id: str = Depends(exigir_usuario),
-    conexao: Connection = Depends(obter_conexao),
-) -> List[dict]:
-    """Quem consultou, registrou, editou ou tentou abrir este atendimento (só para quem lê o registro)."""
-    programa_id, nivel, profissional = _sigilo(conexao, atendimento_id)
-    verificar_acesso_aos_atendimentos(
-        conexao, usuario_id, programa_id, abrir=(nivel, profissional), alvo_id=atendimento_id, requisicao=requisicao
-    )
-    return [{**a, "acao_nome": auditoria.ROTULOS.get(a["acao"], a["acao"])} for a in atendimentos.acessos(conexao, atendimento_id)]

@@ -242,22 +242,6 @@ def listar(
     return resultado
 
 
-def acessos(conexao: Connection, atendimento_id: str) -> List[dict]:
-    """Consultas, registro, edições e tentativas negadas deste atendimento (da trilha)."""
-    linhas = conexao.execute(
-        sa.text(
-            """
-            SELECT l.ocorrido_em, l.usuario_id, u.nome AS usuario, l.acao
-            FROM log_auditoria l LEFT JOIN usuarios u ON u.id = l.usuario_id
-            WHERE l.alvo_tipo = 'atendimento' AND l.alvo_id = :id
-            ORDER BY l.ocorrido_em DESC, l.id DESC
-            """
-        ),
-        {"id": atendimento_id},
-    )
-    return [dict(linha._mapping) for linha in linhas]
-
-
 # --- Alterações ------------------------------------------------------------------
 
 

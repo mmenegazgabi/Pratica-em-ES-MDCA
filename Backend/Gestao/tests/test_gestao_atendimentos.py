@@ -1,7 +1,7 @@
 """Atendimentos técnicos com sigilo por padrão e versões (T-63 · US-07).
 
-Registro, sigilo pelo tipo, versões, lista, acesso por papel, trilha de auditoria, lista
-de acessos e trajetória. Os três critérios da T-65 (perfil não autorizado no registro
+Registro, sigilo pelo tipo, versões, lista, acesso por papel, trilha de auditoria e
+trajetória. Os três critérios da T-65 (perfil não autorizado no registro
 psicológico, o profissional lendo o próprio registro e a edição que preserva a versão
 anterior) estão também, um a um, em ``test_gestao_us07_criterios.py``.
 """
@@ -187,7 +187,6 @@ def test_pessoa_ou_atendimento_inexistente_responde_404(cliente, cabecalhos, pro
     assert cliente.post(ATENDIMENTOS, json=corpo(pessoa_id="pe-x"), headers=como(cabecalhos)).status_code == 404
     assert cliente.get(f"{ATENDIMENTOS}/a-x", headers=como(cabecalhos)).status_code == 404
     assert editar(cliente, cabecalhos, "a-x").status_code == 404
-    assert cliente.get(f"{ATENDIMENTOS}/a-x/acessos", headers=como(cabecalhos)).status_code == 404
 
 
 # --- Versões ----------------------------------------------------------------------
@@ -298,7 +297,7 @@ def test_lista_por_pessoa(cliente, cabecalhos, programa):
     assert [x["id"] for x in lista] == [a["id"]]
 
 
-# --- Trilha e lista de acessos -----------------------------------------------------------
+# --- Trilha de auditoria ------------------------------------------------------------------
 
 
 def test_registro_consulta_e_edicao_vao_para_a_trilha_sem_conteudo(cliente, cabecalhos, programa):
@@ -327,27 +326,6 @@ def test_acoes_dos_atendimentos_tem_rotulo_na_tela_de_auditoria():
 
     for acao in ("consulta_atendimento", "atendimento_registrado", "atendimento_editado"):
         assert rotulo(acao, "gestao") != acao
-
-
-def test_lista_de_acessos_mostra_quem_consultou_editou_e_tentou_abrir(cliente, cabecalhos, programa):
-    a = psicologico(cliente, cabecalhos)
-    cliente.get(f"{ATENDIMENTOS}/{a['id']}", headers=como(cabecalhos, "paula"))
-    cliente.get(f"{ATENDIMENTOS}/{a['id']}", headers=como(cabecalhos, "admin"))
-
-    acessos = cliente.get(f"{ATENDIMENTOS}/{a['id']}/acessos", headers=como(cabecalhos, "rafael")).json()
-
-    assert [(x["usuario"], x["acao"], x["acao_nome"]) for x in acessos] == [
-        ("Administração", "consulta_atendimento", "Consultou atendimento técnico"),
-        ("Paula Antunes", "acesso_negado", "Acesso negado"),
-        ("Rafael Nunes", "atendimento_registrado", "Registrou atendimento técnico"),
-    ]
-
-
-def test_lista_de_acessos_e_so_de_quem_abre_o_registro(cliente, cabecalhos, programa):
-    a = psicologico(cliente, cabecalhos)
-
-    for usuario in ("paula", "patricia", "ana"):
-        assert cliente.get(f"{ATENDIMENTOS}/{a['id']}/acessos", headers=como(cabecalhos, usuario)).status_code == 403, usuario
 
 
 # --- Trajetória da pessoa ---------------------------------------------------------------

@@ -211,13 +211,13 @@ registra o marque como restrito.
 | Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
 |---|---|---|---|---|---|---|
 | Listar (que o registro existe, sem relato) | Todos | — | Programa | Programa | — | Todos |
-| Abrir um registro da equipe técnica e ver os acessos | — | — | Programa | Programa | — | Todos |
-| Abrir um registro restrito e ver os acessos | — | — | Só o próprio | Só o próprio | — | Todos |
+| Abrir um registro da equipe técnica | — | — | Programa | Programa | — | Todos |
+| Abrir um registro restrito | — | — | Só o próprio | Só o próprio | — | Todos |
 | Registrar atendimento | — | — | Programa (social) | Programa (psicológico) | — | — |
 | Editar (nova versão) | — | — | Programa, se lê | Programa, se lê | — | — |
 
-Rotas: `GET`/`POST /gestao/atendimentos`, `GET /gestao/atendimentos/{id}`,
-`POST …/{id}/versoes` e `GET …/{id}/acessos`. Na lista, o registro que a pessoa não pode
+Rotas: `GET`/`POST /gestao/atendimentos`, `GET /gestao/atendimentos/{id}` e
+`POST …/{id}/versoes`. Na lista, o registro que a pessoa não pode
 abrir vem com `conteudo_restrito: true`. A abertura, o registro e cada edição ficam na
 auditoria (`consulta_atendimento`, `atendimento_registrado`, `atendimento_editado`), com a
 descrição "Atendimento · Programa", sem relato nem nome. Na trajetória da pessoa, quem não
