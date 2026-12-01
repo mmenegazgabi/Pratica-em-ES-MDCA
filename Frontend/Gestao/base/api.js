@@ -450,3 +450,33 @@ export const registrarNaRede = (dados) => requisitar("/gestao/rede", { metodo: "
 
 /** dados: { data, relato } — conclui o acompanhamento (uma vez só). */
 export const registrarRetornoDaRede = (id, dados) => requisitar(`${registroDaRede(id)}/retorno`, { metodo: "POST", dados });
+
+// --- Aprendizagem profissional (T-69 · US-09; tela da T-70) -------------------------
+
+/** filtros: { programaId, pessoaId, situacao } (situacao: a_iniciar, vigente ou encerrado). */
+export function listarContratos({ programaId = "", pessoaId = "", situacao = "" } = {}) {
+  const busca = new URLSearchParams();
+  if (programaId) busca.set("programa_id", programaId);
+  if (pessoaId) busca.set("pessoa_id", pessoaId);
+  if (situacao) busca.set("situacao", situacao);
+  const consulta = busca.toString();
+  return requisitar(`/gestao/aprendizagem/contratos${consulta ? `?${consulta}` : ""}`);
+}
+
+const contratoDeAprendizagem = (id) => `/gestao/aprendizagem/contratos/${encodeURIComponent(id)}`;
+
+export const obterContrato = (id) => requisitar(contratoDeAprendizagem(id));
+
+/** dados: { pessoa_id, empresa, supervisor, funcao, inicio, fim, horas_semanais, horas_teoricas_previstas, horas_praticas_previstas }. */
+export const cadastrarContrato = (dados) => requisitar("/gestao/aprendizagem/contratos", { metodo: "POST", dados });
+
+/** dados: os mesmos do cadastro, sem pessoa_id (todos de novo). */
+export const editarContrato = (id, dados) => requisitar(contratoDeAprendizagem(id), { metodo: "PATCH", dados });
+
+/** dados: { data, horas_teoricas, horas_praticas, observacao } — devolve o painel atualizado. */
+export const registrarJornada = (id, dados) => requisitar(`${contratoDeAprendizagem(id)}/jornadas`, { metodo: "POST", dados });
+
+/** Contratos a até 60 dias do fim (o aviso de término da coordenação). */
+export const listarAvisosDaAprendizagem = () => requisitar("/gestao/aprendizagem/avisos");
+
+export const listarEmpresasParceiras = () => requisitar("/gestao/aprendizagem/empresas");

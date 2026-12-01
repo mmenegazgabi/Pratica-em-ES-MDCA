@@ -810,3 +810,10 @@ tr.linha-vencida td:first-child { box-shadow: inset 3px 0 0 var(--rejeitado-text
 .texto-do-registro { white-space: pre-line; font-size: 13px; margin: 0; }
 .rede-busca { min-width: 220px; }
 @media (max-width: 580px) { .rede-busca { min-width: 0; } }
+
+/* Aprendizagem (T-70): o contrato a até 60 dias do fim fica em destaque na lista. */
+tr.linha-termino td { background: var(--pendente-fundo); }
+tr.linha-termino td:first-child { box-shadow: inset 3px 0 0 var(--pendente-texto); }
+.texto-termino { color: var(--pendente-texto); font-weight: 500; }
+.busca-larga { min-width: 220px; }
+@media (max-width: 580px) { .busca-larga { min-width: 0; } }

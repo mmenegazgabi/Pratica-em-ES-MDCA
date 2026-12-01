@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { DA_REDE, comoAviso, comoAvisoDaRede, criarAvisos } = await import("../base/avisos.js");
+const { DA_APRENDIZAGEM, DA_REDE, comoAviso, comoAvisoDaAprendizagem, comoAvisoDaRede, criarAvisos } = await import("../base/avisos.js");
 
 const alerta = (id, extra = {}) => ({
   id,
@@ -170,4 +170,45 @@ test("os avisos da rede ficam só com os retornos vencidos e somem quando o reto
   await avisos.atualizar({ perfil: "social", forcar: true });
   assert.deepEqual(avisos.abertos(), []);
   assert.equal(redesenhos, 2);
+});
+
+// --- Aprendizagem (T-70) -----------------------------------------------------------
+
+const contratoPertoDoFim = (id, extra = {}) => ({
+  id,
+  programa_id: "p-2",
+  pessoa_id: "pe-bia",
+  pessoa: "Beatriz Lima",
+  empresa: "Cooperativa Amanhã",
+  fim: "2026-12-31",
+  dias_para_terminar: 30,
+  aviso_de_termino: true,
+  ...extra,
+});
+
+test("o contrato perto do fim vira aviso com a empresa e a data, levando ao percurso", () => {
+  assert.deepEqual(comoAvisoDaAprendizagem(contratoPertoDoFim("c-1")), {
+    id: "c-1",
+    title: "Contrato próximo do encerramento",
+    description: "O contrato de Beatriz (Cooperativa Amanhã) termina em 31/12/2026.",
+    type: "Aprendizagem",
+    status: "Em aberto",
+    person: "pe-bia",
+    programa: "p-2",
+    date: "2026-12-31",
+    link: "/aprendizagem/c-1",
+    origem: "api",
+  });
+});
+
+test("os avisos da aprendizagem ficam só com os contratos a até 60 dias do fim", async () => {
+  const avisos = criarAvisos({
+    ...DA_APRENDIZAGEM,
+    listar: async () => [contratoPertoDoFim("c-1"), contratoPertoDoFim("c-2", { dias_para_terminar: 61, aviso_de_termino: false })],
+    podeAcompanhar: () => true,
+  });
+
+  await avisos.atualizar({ perfil: "coord" });
+
+  assert.deepEqual(avisos.abertos().map((a) => a.link), ["/aprendizagem/c-1"]);
 });

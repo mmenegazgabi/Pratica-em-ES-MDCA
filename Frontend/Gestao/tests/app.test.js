@@ -31,6 +31,8 @@ const RESPOSTAS = [
   [/\/gestao\/pendencias/, { periodo: { inicio: "2026-11-01", fim: "2026-11-30", fechado: false }, totais: { chamadas_sem_registro: 2, encontros_sem_evidencia: 1, autorizacoes_de_imagem_vencidas: 0, total: 3 }, programas: [] }],
   [/\/gestao\/rede\/avisos$/, [{ id: "r-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", tipo_nome: "Encaminhamento", destino: "CRAS de referência", prazo_retorno: "2026-11-27", situacao: "retorno_vencido", retorno_vencido: true }]],
   [/\/gestao\/rede(\?|$)/, [{ id: "r-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", familia: "Oliveira", tipo: "encaminhamento", tipo_nome: "Encaminhamento", data: "2026-11-01", prazo_retorno: "2026-11-27", situacao: "retorno_vencido", situacao_nome: "Retorno vencido", retorno_vencido: true, conteudo_restrito: false, destino: "CRAS de referência" }]],
+  [/\/gestao\/aprendizagem\/avisos$/, [{ id: "c-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", empresa: "Cooperativa Amanhã", fim: "2026-12-31", dias_para_terminar: 30, aviso_de_termino: true }]],
+  [/\/gestao\/aprendizagem\/contratos(\?|$)/, [{ id: "c-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", empresa: "Cooperativa Amanhã", supervisor: "Paulo Ribeiro", funcao: "Aprendiz de atendimento", inicio: "2026-02-01", fim: "2026-12-31", horas_semanais: 20, teoricas: { previstas: 400, realizadas: 300, pendentes: 100 }, praticas: { previstas: 800, realizadas: 600, pendentes: 200 }, situacao: "vigente", situacao_nome: "Vigente", dias_para_terminar: 30, aviso_de_termino: true }]],
   [/\/gestao\/pessoas$/, [{ id: "pe-lara", nome: "Lara Oliveira", data_nascimento: "2013-05-12", programa_id: "p-1", programa: "Semear", nucleo_familiar: { id: "f-1", nome: "Oliveira" }, responsaveis: [], situacao: "ativo", autorizacao_imagem: "vigente" }]],
 ];
 globalThis.fetch = async (url, opcoes = {}) => {
@@ -340,4 +342,45 @@ test("na administração, o retorno vencido da rede vai para as notificações, 
   await irPara("#/rede");
   await esperar();
   assert.ok($('#main a[href="#/rede/novo"]'));
+});
+
+test("Aprendizagem carrega pela API e o contrato perto do fim vai para as notificações da coordenação (T-70)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:coord"]').click();
+  await esperar();
+  await irPara("#/inicio");
+  await esperar();
+
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/aprendizagem/avisos")));
+  const doContrato = [...document.querySelectorAll("#main .priority-item")].filter((a) => /Contrato próximo do encerramento/.test(a.textContent));
+  assert.equal(doContrato.length, 1);
+  assert.match(doContrato[0].textContent, /O contrato de Lara \(Cooperativa Amanhã\) termina em 31\/12\/2026/);
+  assert.equal(doContrato[0].querySelector("a").getAttribute("href"), "#/aprendizagem/c-9");
+
+  chamadas.length = 0;
+  await irPara("#/aprendizagem");
+  await esperar();
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/aprendizagem/contratos")));
+  assert.equal($("#tela-api tbody tr").className, "linha-termino");
+  assert.ok($('#main a[href="#/aprendizagem/novo"]'));
+  assert.equal($(".demo-banner"), null);
+
+  await irPara("#/aprendizagem/c1");
+  assert.ok($(".demo-banner"));
+  assert.equal($("#tela-api"), null);
+});
+
+test("a direção consulta a Aprendizagem sem cadastrar e sem os avisos de término (T-70)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:director"]').click();
+  await esperar();
+  chamadas.length = 0;
+  await irPara("#/aprendizagem");
+  await esperar();
+
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/aprendizagem/contratos")));
+  assert.equal($('#main a[href="#/aprendizagem/novo"]'), null);
+  assert.ok(!chamadas.some((c) => c.url.endsWith("/gestao/aprendizagem/avisos")));
+  await irPara("#/aprendizagem/novo");
+  assert.equal($("#main h1").textContent, "Acesso restrito");
 });

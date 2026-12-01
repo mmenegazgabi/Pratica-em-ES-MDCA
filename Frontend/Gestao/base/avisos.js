@@ -3,7 +3,9 @@
 // - alertas de infrequência abertos (T-90 · US-06), da API da T-59, cada um levando ao
 //   acompanhamento da T-60 (#/alertas/{id});
 // - retornos vencidos da rede de proteção (T-67 · US-08), de GET /gestao/rede/avisos, que
-//   só traz os registros de quem os registrou, cada um levando ao registro (#/rede/{id}).
+//   só traz os registros de quem os registrou, cada um levando ao registro (#/rede/{id});
+// - contratos de aprendizagem a até 60 dias do fim (T-70 · US-09), de
+//   GET /gestao/aprendizagem/avisos, para a coordenação, cada um levando ao percurso.
 //
 // A tela é desenhada de forma síncrona (render do protótipo), então os avisos ficam
 // guardados aqui: `abertos()` devolve o que já chegou e `atualizar()` busca de novo em
@@ -41,10 +43,31 @@ export const comoAvisoDaRede = (r) => ({
   origem: "api",
 });
 
+/** Contrato a até 60 dias do fim no formato dos avisos (o aviso de término da US-09). */
+export const comoAvisoDaAprendizagem = (c) => ({
+  id: c.id,
+  title: "Contrato próximo do encerramento",
+  description: `O contrato de ${String(c.pessoa || "").split(" ")[0]}${c.empresa ? ` (${c.empresa})` : ""} termina em ${dataBr(c.fim)}.`,
+  type: "Aprendizagem",
+  status: "Em aberto",
+  person: c.pessoa_id,
+  programa: c.programa_id,
+  date: String(c.fim || "").slice(0, 10),
+  link: `/aprendizagem/${c.id}`,
+  origem: "api",
+});
+
 const DOS_ALERTAS = {
   converter: comoAviso,
   manter: (a) => a.situacao === "aberto",
   assinatura: (a) => `${a.id}:${a.faltas_consecutivas}`,
+};
+
+/** Opções de `criarAvisos` para os contratos de aprendizagem perto do fim. */
+export const DA_APRENDIZAGEM = {
+  converter: comoAvisoDaAprendizagem,
+  manter: (c) => c.aviso_de_termino === true,
+  assinatura: (c) => `${c.id}:${c.fim}`,
 };
 
 /** Opções de `criarAvisos` para os retornos vencidos da rede de proteção. */
