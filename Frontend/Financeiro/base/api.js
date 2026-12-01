@@ -101,13 +101,8 @@ function consulta(filtros = {}) {
 
 const rota = (id) => encodeURIComponent(id);
 
-export const listarProjetos = () => requisitar("/projetos");
-export const criarProjeto = (nome) => requisitar("/projetos", comJson("POST", { nome }));
-/** status: "encerrado" ou "ativo" (coordenação e direção). */
-export const alterarStatusProjeto = (id, status) => requisitar(`/projetos/${rota(id)}/status`, comJson("PATCH", { status }));
-
-/** Orçado, realizado e saldo de cada projeto (só direção). */
-export const resumoDosProjetos = (filtros = {}) => requisitar(`/dashboard/projetos${consulta(filtros)}`);
+// Projetos (lista, status) e o painel da Direção saíram daqui: a tela do programa fica na
+// Gestão e chama a API do Financeiro por Gestao/base/api.js.
 
 /**
  * Relatório oficial de prestação de contas (PDF ou XLSX) como Blob.

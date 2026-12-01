@@ -219,6 +219,17 @@ export const listarDespesas = (papel, filtros = {}) => requisitarFinanceiro(`/la
 /** Programas como o Financeiro os vê, com a situação (ativo ou encerrado). */
 export const listarProjetosDoFinanceiro = (papel) => requisitarFinanceiro("/projetos", { papel });
 
+/** Encerra ("encerrado") ou reabre ("ativo") o programa, pela rota de status do Financeiro. */
+export const alterarStatusDoPrograma = (papel, programaId, status) =>
+  requisitarFinanceiro(`/projetos/${encodeURIComponent(programaId)}/status`, { papel, metodo: "PATCH", dados: { status } });
+
+/** Novo orçamento do programa: { projeto_id, valor_total, data_inicio, data_fim } (sem categorias). */
+export const criarOrcamento = (papel, dados) => requisitarFinanceiro("/orcamentos", { papel, metodo: "POST", dados });
+
+/** Edição do orçamento: valor total e vigência. */
+export const editarOrcamento = (papel, orcamentoId, dados) =>
+  requisitarFinanceiro(`/orcamentos/${encodeURIComponent(orcamentoId)}`, { papel, metodo: "PATCH", dados });
+
 /** Prestação de contas (PDF ou XLSX) como Blob. */
 export const baixarPrestacaoDeContas = (papel, { projeto_id, data_inicio, data_fim, formato } = {}) =>
   requisitarFinanceiro(`/relatorios/prestacao-contas${consultaDe({ projeto_id, data_inicio, data_fim, formato })}`, { papel, arquivo: true });
@@ -282,16 +293,6 @@ export const registrarRealizado = (programaId, metaId, dados) =>
 
 /** { programa_id, metas: [{ meta_id, descricao, unidade, acao_id, acao, objetivo_id, objetivo, planejado, realizado, percentual }] } */
 export const obterPainel = (programaId) => requisitar(`${programa(programaId)}/painel`);
-
-// Visão integrada da execução física e financeira (T-78 · US-12).
-/** filtros: { inicio?, fim? } em AAAA-MM-DD; a parte financeira vem null para quem não a vê. */
-export function obterVisaoIntegrada(programaId, { inicio = "", fim = "" } = {}) {
-  const busca = new URLSearchParams();
-  if (inicio) busca.set("inicio", inicio);
-  if (fim) busca.set("fim", fim);
-  const consulta = busca.toString();
-  return requisitar(`${programa(programaId)}/visao-integrada${consulta ? `?${consulta}` : ""}`);
-}
 
 // Indicadores agregados por programa e período (T-72 · US-10).
 /**

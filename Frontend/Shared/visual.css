@@ -41,3 +41,17 @@
 .inicio__conta { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
 .inicio__conta small { font-size: 12px; color: var(--texto-suave); }
 @media (max-width: 640px) { .inicio__programa { grid-template-columns: 1fr; gap: 6px; } }
+
+/* Tela de um programa (§7.2): cabeçalho com as ações, metas e dinheiro lado a lado, links embaixo. */
+.programa__topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.programa__topo h1 { margin: 0; }
+.programa__situacao { display: block; margin-top: 4px; font-size: 13px; color: var(--texto-suave); }
+.programa__metas, .programa__despesas { display: flex; flex-direction: column; }
+.programa__meta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.programa__meta-nome { font-weight: 500; color: var(--texto); }
+.programa__despesa { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); font-size: 13px; color: var(--texto); }
+.programa__despesa small { display: block; font-size: 12px; color: var(--texto-suave); }
+.programa__valor { white-space: nowrap; }
+.programa__colunas .orcamento__texto { font-size: 22px; font-weight: 600; color: var(--texto); }
+.programa__links { display: flex; flex-wrap: wrap; gap: 18px; }
+@media (max-width: 640px) { .programa__meta { grid-template-columns: 1fr; gap: 6px; } }

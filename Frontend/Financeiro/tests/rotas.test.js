@@ -15,10 +15,10 @@ test("lançamentos lê os filtros da consulta", () => {
   });
 });
 
-test("projetos e detalhe do projeto", () => {
-  assert.deepEqual(lerRota("#/projetos"), { tela: "projetos", parametros: {} });
-  assert.deepEqual(lerRota("#/projetos/o1"), { tela: "projeto", parametros: { id: "o1" } });
-  assert.deepEqual(lerRota("#/projetos/a%20b"), { tela: "projeto", parametros: { id: "a b" } });
+test("projetos, projeto e painel viram Programas (na Gestão)", () => {
+  for (const hash of ["#/projetos", "#/projetos/o1", "#/painel?inicio=2026-03-01&situacao=ativo"]) {
+    assert.deepEqual(lerRota(hash), { tela: "programas", parametros: {} }, hash);
+  }
 });
 
 test("escolha de papel e rota desconhecida", () => {
@@ -27,12 +27,11 @@ test("escolha de papel e rota desconhecida", () => {
   assert.deepEqual(lerRota("#/qualquer-coisa"), { tela: "inicio", parametros: {} });
 });
 
-test("direção não abre lançamentos; coordenação abre o projeto", () => {
+test("direção não abre lançamentos; projetos e painel não são mais telas do Financeiro", () => {
   assert.equal(rotaPermitida("lancamentos", "direcao"), false);
-  assert.equal(rotaPermitida("projetos", "direcao"), true);
-  assert.equal(rotaPermitida("projeto", "direcao"), true);
-  assert.equal(rotaPermitida("projeto", "coordenacao"), true);
-  assert.equal(rotaPermitida("projeto", "voluntario_financeiro"), false);
+  for (const papel of ["coordenacao", "direcao", "voluntario_financeiro", "educador"]) {
+    for (const tela of ["projetos", "projeto", "painel", "programas"]) assert.equal(rotaPermitida(tela, papel), false, `${tela} ${papel}`);
+  }
   assert.equal(rotaPermitida("lancamentos", "voluntario_financeiro"), true);
   assert.equal(rotaPermitida("inicio", "educador"), false);
   assert.equal(rotaPermitida("papel", "educador"), true);
@@ -50,12 +49,4 @@ test("telas novas: conciliação, relatórios e auditoria por papel", () => {
   // A Auditoria saiu do Financeiro: é uma tela só, na Gestão (o app leva #/auditoria para lá).
   assert.equal(rotaPermitida("auditoria", "coordenacao"), false);
   assert.equal(rotaPermitida("auditoria", "voluntario_financeiro"), false);
-});
-
-test("painel da Diretoria (US-07): rota com filtros e só para a Direção", () => {
-  assert.deepEqual(lerRota("#/painel?inicio=2026-03-01&situacao=ativo"), { tela: "painel", parametros: { inicio: "2026-03-01", situacao: "ativo" } });
-  assert.equal(rotaPermitida("painel", "direcao"), true);
-  for (const papel of ["coordenacao", "voluntario_financeiro", "educador"]) {
-    assert.equal(rotaPermitida("painel", papel), false, papel);
-  }
 });

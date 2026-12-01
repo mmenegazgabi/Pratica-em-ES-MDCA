@@ -11,6 +11,9 @@ import { menuDaPlataforma, sincronizarPapel } from "../Shared/menu-plataforma.js
 
 const INICIO_DA_PLATAFORMA = "../";
 const AUDITORIA_UNICA = "../Gestao/#/auditoria";
+// Projetos, Projeto e Painel viraram Programas, na Gestão. A Direção não tem Programas no
+// menu: a lista dela é o Início.
+const PROGRAMAS_NA_GESTAO = { coordenacao: "../Gestao/#/programas", direcao: "../Gestao/#/inicio" };
 
 export { definirContador } from "./base/contador.js";
 
@@ -45,8 +48,7 @@ export function iniciar(raiz, { redirecionar = (destino) => window.location.assi
 
   /** Itens do menu único da plataforma (Shared/menu-plataforma.js) para o papel em uso. */
   function itensDoMenu(sessao, tela) {
-    const atual = tela === "projeto" ? "projetos" : tela;
-    return menuDaPlataforma(sessao.papel, { modulo: "financeiro", atual, contadores: { despesas: valorDoContador() } });
+    return menuDaPlataforma(sessao.papel, { modulo: "financeiro", atual: tela, contadores: { despesas: valorDoContador() } });
   }
 
   function barraLateral(sessao, itens, variosPapeis) {
@@ -137,6 +139,7 @@ export function iniciar(raiz, { redirecionar = (destino) => window.location.assi
     if (sessao.papel === "educador") return redirecionar("lancamento/");
     // A Auditoria é uma tela só, na Gestão (com os três módulos); links antigos vão para lá.
     if (tela === "auditoria") return redirecionar(AUDITORIA_UNICA);
+    if (tela === "programas" && PROGRAMAS_NA_GESTAO[sessao.papel]) return redirecionar(PROGRAMAS_NA_GESTAO[sessao.papel]);
     if (tela === "papel" || !rotaPermitida(tela, sessao.papel)) return navegar("#/inicio");
 
     const container = el("main", { class: "principal" }, el("p", { class: "carregando", role: "status" }, "Carregando…"));

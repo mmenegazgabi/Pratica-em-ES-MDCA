@@ -44,49 +44,52 @@ test("mostra Carregando enquanto a API não responde", async () => {
   assert.equal(container.querySelector('[role="status"]'), null);
 });
 
-test("lista os programas na ordem da API, com nome, identificador e vigência", async () => {
+test("lista os programas ativos na ordem da API, uma linha por programa", async () => {
   await mostrarProgramas(container, {
     buscar: async () => [
-      { id: "p-2", nome: "Casa de Convivência", identificador: "CASA", vigencia_inicio: "2026-02-02", vigencia_fim: "2026-12-18" },
-      { id: "p-1", nome: "Semear", identificador: null, vigencia_inicio: null, vigencia_fim: null },
+      { id: "p-2", nome: "Casa de Convivência", status: "ativo" },
+      { id: "p-1", nome: "Semear" },
     ],
+    obterIndicadores: async () => ({ programas: [{ programa_id: "p-2", numeros: { percentual_medio_das_metas: 40 } }] }),
   });
 
-  const linhas = [...container.querySelectorAll("tbody tr")].map((tr) => [...tr.cells].map((c) => c.textContent));
-  // Programa antigo, criado só com nome, aparece sem identificador nem vigência.
-  assert.deepEqual(linhas, [
-    ["Casa de Convivência", "CASA", "02/02/2026 a 18/12/2026", "Equipe e espaços"],
-    ["Semear", "—", "—", "Equipe e espaços"],
-  ]);
+  const linhas = [...container.querySelectorAll("a.inicio__programa")].map((a) => a.textContent);
+  // Programa antigo, sem situação, conta como ativo.
+  assert.deepEqual(linhas, ["Casa de Convivência40% das metas", "SemearSem metas cadastradas"]);
 });
 
-test("cada programa abre o seu detalhe e a sua Equipe e espaços, com o id codificado", async () => {
-  await mostrarProgramas(container, { buscar: async () => [{ id: "p 1/x", nome: "Semear" }] });
+test("cada programa abre a sua tela, com o id codificado", async () => {
+  await mostrarProgramas(container, { buscar: async () => [{ id: "p 1/x", nome: "Semear" }], obterIndicadores: async () => ({ programas: [] }) });
 
-  const links = [...container.querySelectorAll("tbody a")].map((a) => a.getAttribute("href"));
-  assert.deepEqual(links, ["#/programas/p%201%2Fx", "#/programas/p%201%2Fx/equipe"]);
+  const links = [...container.querySelectorAll("a.inicio__programa")].map((a) => a.getAttribute("href"));
+  assert.deepEqual(links, ["#/programas/p%201%2Fx"]);
 });
 
-test("o botão de novo programa só aparece para quem cadastra", async () => {
-  await mostrarProgramas(container, { buscar: async () => [] });
+test("o destaque Novo programa só aparece para a coordenação", async () => {
+  await mostrarProgramas(container, { papel: "educador", buscar: async () => [] });
   assert.equal(container.querySelector('a[href="#/programas/novo"]'), null);
 
-  await mostrarProgramas(container, { podeCadastrar: true, buscar: async () => [] });
-  assert.ok(container.querySelector('a[href="#/programas/novo"]'));
+  await mostrarProgramas(container, { papel: "coordenacao", buscar: async () => [] });
+  assert.ok(container.querySelector('a.btn.primary[href="#/programas/novo"]'));
+});
+
+test("sem os indicadores, a lista continua com os nomes", async () => {
+  await mostrarProgramas(container, { buscar: async () => [{ id: "p-1", nome: "Semear" }], obterIndicadores: async () => Promise.reject(new Error("x")) });
+  assert.equal(container.querySelector("a.inicio__programa").textContent, "Semear");
 });
 
 test("nome vindo da API entra como texto, nunca como HTML", async () => {
-  await mostrarProgramas(container, { buscar: async () => [{ id: "p-1", nome: '<img src=x onerror="alert(1)">' }] });
+  await mostrarProgramas(container, { buscar: async () => [{ id: "p-1", nome: '<img src=x onerror="alert(1)">' }], obterIndicadores: async () => ({ programas: [] }) });
 
   assert.equal(container.querySelector("img"), null);
-  assert.equal(container.querySelector("tbody td").textContent, '<img src=x onerror="alert(1)">');
+  assert.equal(container.querySelector(".inicio__programa-nome").textContent, '<img src=x onerror="alert(1)">');
 });
 
 test("sem programas mostra o estado vazio", async () => {
   await mostrarProgramas(container, { buscar: async () => [] });
 
   assert.match(texto(), /Nenhum programa cadastrado/);
-  assert.equal(container.querySelector("table"), null);
+  assert.equal(container.querySelector("a.inicio__programa"), null);
 });
 
 test("sem sessão do login único, manda entrar pela plataforma, sem pedir código", async () => {
@@ -182,5 +185,5 @@ test("resposta que chega depois de sair da tela não mexe em nada", async () => 
   resposta.resolver([{ id: "p-1", nome: "Semear" }]);
   await pronto;
 
-  assert.equal(container.querySelector("table"), null);
+  assert.equal(container.querySelector("a.inicio__programa"), null);
 });

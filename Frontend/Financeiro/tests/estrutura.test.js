@@ -56,9 +56,16 @@ test("papel único entra direto no Início, com o nome do banco e o papel", asyn
   assert.equal(botao("Trocar perfil"), undefined);
 });
 
-test("Projetos carrega a tela", async () => {
+test("Projetos e Painel levam à Gestão: a Direção ao Início, a Coordenação a Programas", async () => {
+  redirecionamentos.length = 0;
   await irPara("#/projetos");
-  assert.match(raiz.querySelector(".principal").textContent, /Projetos/);
+  await irPara("#/painel");
+  assert.deepEqual(redirecionamentos, ["../Gestao/#/inicio", "../Gestao/#/inicio"]);
+  sessaoDeTeste({ papeis: ["coordenacao"], nome: "Luana Ferraz" });
+  redirecionamentos.length = 0;
+  await irPara("#/projetos/o1");
+  assert.deepEqual(redirecionamentos, ["../Gestao/#/programas"]);
+  sessaoDeTeste({ papeis: ["direcao"], nome: "Jane Almeida" });
 });
 
 test("rota fora do menu volta ao Início", async () => {
@@ -70,10 +77,12 @@ test("a barra lateral traz o logo do MDCA", () => {
   assert.ok(raiz.querySelector(".lateral__marca svg.logo"));
 });
 
-test("detalhe do projeto ainda abre, sem item marcado (Programas fica na Gestão)", async () => {
-  await irPara("#/projetos/o1");
-  assert.ok(raiz.querySelector(".principal"));
-  assert.equal(ativo(), null);
+test("voluntário em #/projetos volta ao Início (não tem tela de programa)", async () => {
+  sessaoDeTeste({ papeis: ["voluntario_financeiro"] });
+  redirecionamentos.length = 0;
+  await irPara("#/projetos");
+  assert.equal(window.location.hash, "#/inicio");
+  assert.deepEqual(redirecionamentos, []);
 });
 
 test("contador aparece em Despesas e some em zero", async () => {

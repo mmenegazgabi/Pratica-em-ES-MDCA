@@ -179,15 +179,9 @@ test("nomeDoArquivo lê filename com e sem aspas e filename*", () => {
   assert.equal(modulo.nomeDoArquivo("attachment"), null);
 });
 
-test("status do projeto, painel da direção e extrato", async () => {
-  await modulo.alterarStatusProjeto("p/1", "encerrado");
-  await modulo.resumoDosProjetos();
+test("extrato em aberto", async () => {
   await modulo.listarExtrato(true);
-  assert.equal(chamadas[0].url, `${API_PADRAO}/projetos/p%2F1/status`);
-  assert.equal(chamadas[0].method, "PATCH");
-  assert.equal(chamadas[0].body, JSON.stringify({ status: "encerrado" }));
-  assert.equal(chamadas[1].url, `${API_PADRAO}/dashboard/projetos`);
-  assert.equal(chamadas[2].url, `${API_PADRAO}/extrato?em_aberto=true`);
+  assert.equal(chamadas[0].url, `${API_PADRAO}/extrato?em_aberto=true`);
 });
 
 test("importarExtrato envia o CSV no campo arquivo, em multipart", async () => {

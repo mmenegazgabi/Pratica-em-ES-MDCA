@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 
 import { aprovadosEmAberto, diasEmAberto, mensagemDaImportacao, mesmoValor, valorDoExtrato, valoresDiferentes } from "../telas/conciliacao-dados.js";
 import { lancamentosDoPeriodo, nomePadraoDoRelatorio, resumoDoPeriodo, validarPeriodo } from "../telas/relatorios-dados.js";
-import { categoriasDoOrcamento } from "../telas/projetos-dados.js";
 
 const AGORA = new Date("2026-10-27T15:00:00Z");
 
@@ -84,24 +83,3 @@ describe("relatórios", () => {
   });
 });
 
-describe("categorias do orçamento", () => {
-  test("com valor por categoria (US-01) usa limite, percentual e alerta do backend", () => {
-    const orcamento = {
-      categorias_despesa: ["Uniformes", "Lanche"],
-      categorias: [
-        { nome: "Uniformes", valor_orcado: 4000, realizado: 3840, percentual_consumido: 96, nivel_alerta: "atencao" },
-        { nome: "Lanche", valor_orcado: null, realizado: 0, percentual_consumido: null, nivel_alerta: null },
-      ],
-    };
-    assert.deepEqual(categoriasDoOrcamento(orcamento, []), [
-      { categoria: "Uniformes", gasto: 3840, limite: 4000, percentual: 96, nivel: "atencao" },
-      { categoria: "Lanche", gasto: 0, limite: null, percentual: null, nivel: null },
-    ]);
-  });
-
-  test("sem categorias detalhadas, cai no gasto dos aprovados", () => {
-    const orcamento = { id: "o1", categorias_despesa: ["A"] };
-    const lancamentos = [{ orcamento_id: "o1", status: "aprovado", categoria: "A", valor: 10 }];
-    assert.deepEqual(categoriasDoOrcamento(orcamento, lancamentos), [{ categoria: "A", gasto: 10, limite: null, percentual: null, nivel: null }]);
-  });
-});

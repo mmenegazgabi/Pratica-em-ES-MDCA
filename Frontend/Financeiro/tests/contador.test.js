@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 
-const dom = new JSDOM('<!DOCTYPE html><body><div id="app-teste"></div></body>', { url: "http://localhost/Financeiro/#/projetos" });
+const dom = new JSDOM('<!DOCTYPE html><body><div id="app-teste"></div></body>', { url: "http://localhost/Financeiro/#/relatorios" });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage });
 
 const PENDENTES = [
@@ -21,7 +21,7 @@ const { sessaoDeTeste } = await import("./ajuda-sessao.js");
 sessaoDeTeste({ papeis: ["coordenacao"], nome: "Luana Ferraz" });
 const { iniciar } = await import("../app.js");
 
-test("abrindo direto em Projetos, o contador de Despesas mostra as pendências", async () => {
+test("abrindo direto em Relatórios, o contador de Despesas mostra as pendências", async () => {
   const raiz = document.getElementById("app-teste");
   iniciar(raiz, { redirecionar: () => {} });
   await new Promise((r) => setTimeout(r, 50));
