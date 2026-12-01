@@ -153,14 +153,14 @@ function linhaDaAgenda(programaId, e, naFila, { podeRegistrar, hoje }) {
 /**
  * A chamada do encontro: "Registrada ›" (abre o encontro), a situação na fila do aparelho,
  * "Agendada" no futuro, ou "Hoje" / chip "Pendente" (atrasado) com "Fazer chamada" para
- * quem registra. `destaque`: "Fazer chamada" como botão (o educador, no celular); nos
- * demais casos é um link simples, sem destaque.
+ * quem registra. `botao`: "Fazer chamada" como botão (o educador, no celular): "principal"
+ * (verde cheio, um só por tela) ou "contorno"; sem ele, é um link simples, sem destaque.
  */
-function chamadaDoEncontro({ e, situacao, fazer, detalhe }, hoje, { destaque = false } = {}) {
+function chamadaDoEncontro({ e, situacao, fazer, detalhe }, hoje, { botao = "" } = {}) {
   if (detalhe) return el("a", { class: "agenda-registrada", href: detalhe }, "Registrada ›");
   if (situacao.registrado) return badge(situacao.texto, situacao.tom);
   if (e.data > hoje) return el("span", { class: "muted" }, "Agendada");
-  if (fazer && destaque) return el("a", { class: "btn primary small", href: fazer }, "Fazer chamada");
+  if (fazer && botao) return el("a", { class: botao === "principal" ? "btn primary small" : "btn btn--sec small", href: fazer }, "Fazer chamada");
   return el(
     "span",
     { class: "agenda-chamada" },
@@ -188,6 +188,10 @@ function agendaEmDoisFormatos(programaId, encontros, naFila, { podeRegistrar, ho
       ),
     ),
   );
+  // Uma ação principal por tela: a chamada de hoje, ou, sem ela, a atrasada mais antiga.
+  const pendentes = linhas.filter((l) => l.fazer);
+  const principal = pendentes.find((l) => l.e.data === hoje) || [...pendentes].sort((a, b) => a.e.data.localeCompare(b.e.data))[0];
+  const botaoDa = (linha) => (!educador ? "" : linha === principal ? "principal" : "contorno");
   const dias = [...new Set(linhas.map((l) => l.e.data))];
   const listaDoCelular = dias.map((dia) =>
     el(
@@ -206,7 +210,7 @@ function agendaEmDoisFormatos(programaId, encontros, naFila, { podeRegistrar, ho
               el("strong", {}, linha.e.turma),
               el("small", {}, `${linha.horario} · ${linha.e.espaco}${linha.e.previsto ? "" : " · fora da agenda da turma"}`),
             ),
-            chamadaDoEncontro(linha, hoje, { destaque: educador }),
+            chamadaDoEncontro(linha, hoje, { botao: botaoDa(linha) }),
           ),
         ),
     ),
@@ -219,13 +223,24 @@ function agendaEmDoisFormatos(programaId, encontros, naFila, { podeRegistrar, ho
   );
 }
 
-/** Aviso amarelo só quando há chamadas no aparelho esperando envio; leva à fila. */
-function avisoDaFila(naFila) {
-  const esperando = naFila.filter((i) => i.tipo === "atividade" && i.situacao !== SITUACAO.ENVIADO).length;
-  if (!esperando) return null;
-  const caixa = avisoAmarelo(`${esperando} chamada(s) salva(s) no celular, esperando internet`);
-  caixa.append(" · ", el("a", { href: "#/sincronizacao" }, "Ver fila"));
-  return caixa;
+/**
+ * Avisos amarelos da fila do aparelho, só quando há o que avisar, com o link para a fila:
+ * chamadas esperando envio (pendentes ou com falha de conexão, que é tentada de novo
+ * sozinha) e chamadas recusadas pelo servidor (precisam de alguém na fila).
+ */
+function avisosDaFila(naFila) {
+  const chamadas = naFila.filter((i) => i.tipo === "atividade");
+  const esperando = chamadas.filter((i) => i.situacao === SITUACAO.PENDENTE || (i.situacao === SITUACAO.ERRO && i.repetir)).length;
+  const recusadas = chamadas.filter((i) => i.situacao === SITUACAO.ERRO && !i.repetir).length;
+  const comLink = (texto, rotulo) => {
+    const caixa = avisoAmarelo(texto);
+    caixa.append(" · ", el("a", { href: "#/sincronizacao" }, rotulo));
+    return caixa;
+  };
+  return [
+    esperando ? comLink(`${esperando} chamada(s) salva(s) no celular, esperando internet`, "Ver fila") : null,
+    recusadas ? comLink(`${recusadas} chamada(s) não foram aceitas pelo servidor`, "Ver detalhes") : null,
+  ];
 }
 
 /**
@@ -261,7 +276,7 @@ export function mostrarAgenda(container, { programaInicial = "", podeRegistrar =
           "div",
           { class: "stack" },
           avisoDeCopia(copiaDe, "a agenda"),
-          avisoDaFila(naFila),
+          avisosDaFila(naFila),
           encontros.length
             ? el("section", { class: "card" }, agendaEmDoisFormatos(id, encontros, naFila, { podeRegistrar, hoje, educador }))
             : cartao("Agenda", "", vazio("Nenhum encontro nesta semana", "As turmas do programa não têm encontros previstos neste período.")),
@@ -317,6 +332,8 @@ export function matriculadosNaData(turma, data) {
   return [...vistos.entries()].map(([pessoa_id, pessoa]) => ({ pessoa_id, pessoa })).sort((a, b) => a.pessoa.localeCompare(b.pessoa, "pt-BR"));
 }
 
+const DATA_NO_FUTURO = "A data do encontro não pode estar no futuro.";
+
 /**
  * O primeiro problema que impede salvar a chamada (ou ""), na ordem da página: data,
  * quem veio (todos marcados, motivo da justificada) e o que aconteceu.
@@ -324,7 +341,7 @@ export function matriculadosNaData(turma, data) {
  */
 export function validarChamada({ data, conteudo, presencas, pessoas }, hoje) {
   if (!data) return "Informe a data do encontro.";
-  if (data > hoje) return "A data do encontro não pode estar no futuro.";
+  if (data > hoje) return DATA_NO_FUTURO;
   if (!pessoas.length) return "Nenhuma pessoa estava matriculada na turma nessa data.";
   const semMarcacao = pessoas.filter((p) => !presencas.get(p.pessoa_id)?.opcao);
   if (semMarcacao.length) return `Selecione a presença de todos: falta ${semMarcacao.map((p) => p.pessoa).join(", ")}.`;
@@ -493,6 +510,8 @@ export function mostrarRegistro(
     }
 
     montarArquivos();
+    // Data no futuro: avisa já ao abrir, antes de a pessoa preencher tudo.
+    if (data > hoje) mostrarErro(DATA_NO_FUTURO);
     const quando = data === hoje ? "Hoje" : `${diaDaSemana(data)} ${dataBr(data)}`;
     return el(
       "div",

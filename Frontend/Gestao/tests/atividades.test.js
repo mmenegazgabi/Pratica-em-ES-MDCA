@@ -285,6 +285,57 @@ test("test_agenda_educador_fazer_chamada_so_hoje_e_atrasado", async () => {
   assert.equal(registrada.classList.contains("btn"), false);
 });
 
+test("educador: só um Fazer chamada em destaque, o de hoje; os atrasados em contorno", async () => {
+  await abrirAgenda([encontro("2026-10-05"), encontro("2026-10-06"), encontro("2026-10-07")], { papel: "educador" });
+
+  const principais = [...container.querySelectorAll(".btn.primary")];
+  assert.equal(principais.length, 1);
+  assert.equal(principais[0].getAttribute("href"), "#/atividades/p-1/registro/t-1?data=2026-10-07");
+  const contorno = [...container.querySelectorAll(".so-celular a.btn.btn--sec")].map((a) => [texto(a), a.getAttribute("href")]);
+  assert.deepEqual(contorno, [
+    ["Fazer chamada", "#/atividades/p-1/registro/t-1?data=2026-10-05"],
+    ["Fazer chamada", "#/atividades/p-1/registro/t-1?data=2026-10-06"],
+  ]);
+});
+
+test("educador sem chamada hoje: o destaque vai para o atrasado mais antigo", async () => {
+  await abrirAgenda([encontro("2026-10-05"), encontro("2026-10-06"), encontro("2026-10-07", { atividades: ["a-1"] })], { papel: "educador" });
+
+  const principais = [...container.querySelectorAll(".btn.primary")];
+  assert.equal(principais.length, 1);
+  assert.equal(principais[0].getAttribute("href"), "#/atividades/p-1/registro/t-1?data=2026-10-05");
+});
+
+test("fila com recusa do servidor: aviso próprio, separado do esperando internet", async () => {
+  await fila.adicionarRegistro({ programaId: "p-1", turmaId: "t-1", turma: "Oficina de arte", data: "2026-10-05", conteudo: "x", presencas: [] });
+  respostasDaApi = [new ErroApi(ERROS.FALHA, 400, "Há pessoas na chamada sem matrícula na turma nessa data.")];
+  await fila.sincronizar();
+
+  await abrirAgenda([encontro("2026-10-07")], { papel: "educador" });
+  let avisosNaTela = [...container.querySelectorAll(".aviso-atencao")].map((a) => texto(a));
+  assert.deepEqual(avisosNaTela, ["1 chamada(s) não foram aceitas pelo servidor · Ver detalhes"]);
+  assert.ok(container.querySelector('.aviso-atencao a[href="#/sincronizacao"]'));
+
+  container.replaceChildren();
+  await fila.adicionarRegistro({ programaId: "p-1", turmaId: "t-1", turma: "Oficina de arte", data: "2026-10-06", conteudo: "x", presencas: [] });
+  await abrirAgenda([encontro("2026-10-07")], { papel: "educador" });
+  avisosNaTela = [...container.querySelectorAll(".aviso-atencao")].map((a) => texto(a));
+  assert.deepEqual(avisosNaTela, [
+    "1 chamada(s) salva(s) no celular, esperando internet · Ver fila",
+    "1 chamada(s) não foram aceitas pelo servidor · Ver detalhes",
+  ]);
+});
+
+test("falha de conexão no envio continua como esperando internet", async () => {
+  await fila.adicionarRegistro({ programaId: "p-1", turmaId: "t-1", turma: "Oficina de arte", data: "2026-10-05", conteudo: "x", presencas: [] });
+  respostasDaApi = [new ErroApi(ERROS.REDE)];
+  await fila.sincronizar();
+
+  await abrirAgenda([encontro("2026-10-07")], { papel: "educador" });
+
+  assert.deepEqual([...container.querySelectorAll(".aviso-atencao")].map((a) => texto(a)), ["1 chamada(s) salva(s) no celular, esperando internet · Ver fila"]);
+});
+
 test("test_aviso_de_fila_so_com_itens", async () => {
   await abrirAgenda([encontro("2026-10-07")], { papel: "educador" });
   assert.equal(container.querySelector(".aviso-atencao"), null);
@@ -391,6 +442,22 @@ test("salvar confere o que falta e não grava", async () => {
   await salvar();
   assert.match(texto(), /Informe o conteúdo e as ocorrências do encontro/);
   assert.equal((await fila.listar()).length, 0);
+});
+
+test("data no futuro: o aviso aparece ao abrir e salvar continua recusando", async () => {
+  await abrirRegistro({ data: "2026-10-09" });
+
+  assert.match(texto(container.querySelector("#registro-erro")), /A data do encontro não pode estar no futuro\./);
+  preencherTudo();
+  await salvar();
+  assert.match(texto(container.querySelector("#registro-erro")), /A data do encontro não pode estar no futuro\./);
+  assert.equal((await fila.listar()).length, 0);
+});
+
+test("data de hoje: nenhum aviso ao abrir", async () => {
+  await abrirRegistro();
+
+  assert.equal(texto(container.querySelector("#registro-erro")), "");
 });
 
 test("a chamada usa quem estava matriculado na data do encontro", async () => {
