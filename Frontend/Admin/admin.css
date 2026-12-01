@@ -9,10 +9,11 @@
 .admin__ajuda { color: var(--texto-suave); font-size: 12px; margin: 8px 0 0; }
 .admin__busca { margin: 14px 0 10px; }
 .admin__busca .busca { width: 100%; max-width: 340px; }
-.admin__nome { font-weight: 600; }
+.admin__nome-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--verde); cursor: pointer; text-align: left; }
+.admin__nome-link:hover { text-decoration: underline; }
 .admin__email { color: var(--texto-suave); font-size: 12px; }
 .admin__acao { text-align: right; white-space: nowrap; }
-.chip { display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 11px; border-radius: 999px; background: var(--fundo-suave); border: 1px solid var(--borda); }
+.admin .chip { display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 11px; border-radius: 999px; background: var(--fundo-suave); border: 1px solid var(--borda); }
 .admin__situacao--aguardando_primeiro_acesso { color: var(--pendente-texto); }
 .admin__situacao--desativado { color: var(--texto-suave); }
 .admin .dialogo { width: 420px; max-width: calc(100vw - 32px); }

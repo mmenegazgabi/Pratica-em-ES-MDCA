@@ -334,7 +334,7 @@ export async function iniciar(raiz, { redirecionar = (destino) => window.locatio
       el(
         "td",
         {},
-        el("div", { class: "admin__nome" }, p.nome),
+        el("button", { type: "button", class: "admin__nome-link", onclick: () => abrir(dialogoEdicao(p)) }, p.nome),
         el("div", { class: "admin__email" }, p.email || ""),
       ),
       el(
@@ -346,9 +346,11 @@ export async function iniciar(raiz, { redirecionar = (destino) => window.locatio
       el(
         "td",
         { class: "admin__acao" },
-        aguardando
-          ? el("button", { type: "button", class: "btn btn--sec btn--pequeno", onclick: (evento) => gerarCodigo(p, evento.currentTarget) }, "Gerar código")
-          : el("button", { type: "button", class: "btn btn--sec btn--pequeno", onclick: () => abrir(dialogoEdicao(p)) }, "Editar"),
+        el(
+          "button",
+          { type: "button", class: "btn btn--sec btn--pequeno", onclick: (evento) => (aguardando ? gerarCodigo(p, evento.currentTarget) : abrir(dialogoEdicao(p))) },
+          aguardando ? "Gerar código" : "Editar",
+        ),
       ),
     );
   }

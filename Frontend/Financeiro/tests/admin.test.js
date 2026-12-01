@@ -339,10 +339,22 @@ test("Editar mostra o e-mail e só o envia quando muda", async () => {
   assert.match(raiz.querySelector("dialog").textContent, /Já existe uma pessoa com este e-mail\./);
 });
 
+test("clicar no nome de quem aguarda o primeiro acesso abre a edição", async () => {
+  sessaoDe(ADMIN);
+  await abrir();
+  const nome = linhas()[1].querySelector(".admin__nome-link");
+  assert.equal(nome.textContent, "Beto Novo");
+  assert.equal(nome.getAttribute("type"), "button");
+  nome.click();
+  const dlg = raiz.querySelector("dialog");
+  assert.equal(dlg.getAttribute("aria-label"), "Editar pessoa");
+  assert.equal(dlg.querySelector('input[name="email"]').value, "beto@mdca.org.br");
+});
+
 test("Editar não aceita e-mail apagado", async () => {
   sessaoDe(ADMIN);
   await abrir();
-  botao("Editar", linhas()[0]).click();
+  linhas()[1].querySelector(".admin__nome-link").click();
   const dlg = raiz.querySelector("dialog");
   dlg.querySelector('input[name="email"]').value = " ";
   chamadas = [];
@@ -433,8 +445,8 @@ test("busca por nome ou e-mail filtra a lista carregada enquanto se digita", asy
 test("uma ação por linha: Gerar código se aguardando, senão Editar", async () => {
   sessaoDe(ADMIN);
   await abrir();
-  for (const l of linhas()) assert.equal(l.querySelectorAll("button").length, 1);
-  assert.deepEqual(linhas().map((l) => l.querySelector("button").textContent), ["Editar", "Gerar código", "Editar"]);
+  for (const l of linhas()) assert.equal(l.querySelectorAll(".btn").length, 1);
+  assert.deepEqual(linhas().map((l) => l.querySelector(".btn").textContent), ["Editar", "Gerar código", "Editar"]);
 });
 
 test("situação ativo não aparece; as outras aparecem como chip; e-mail abaixo do nome", async () => {
