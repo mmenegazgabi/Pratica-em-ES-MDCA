@@ -816,7 +816,13 @@ h5, h6 { font-size: 11px; font-weight: 600; }
 /* Auditoria única (telas/auditoria.js) */
 .auditoria-filtros .filter-control{min-height:38px}
 .auditoria-filtros #auditoria-busca{min-width:240px}
-.auditoria-quando{white-space:nowrap;font-variant-numeric:tabular-nums}
+.auditoria-chips{display:flex;gap:8px;flex-wrap:wrap}
+.auditoria-chip[aria-pressed="true"]{background:var(--fundo-selecionado);border-color:var(--verde);font-weight:600}
+.auditoria-lista{list-style:none;margin:0;padding:0}
+.auditoria-linha{display:flex;gap:16px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid var(--borda)}
+.auditoria-texto{flex:1;min-width:0}
+.auditoria-detalhe{font-size:12px}
+.auditoria-quando{white-space:nowrap;font-variant-numeric:tabular-nums;min-width:88px}
 .auditoria-paginas{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 16px}
 .auditoria-paginas .muted{margin-right:auto;font-size:12px}
 
