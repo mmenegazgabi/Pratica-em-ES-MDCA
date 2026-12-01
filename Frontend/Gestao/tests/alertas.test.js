@@ -126,14 +126,14 @@ test("valida a ação e o encerramento", () => {
 test("test_lista_so_abertos_por_padrao: pede só os abertos e o seletor troca para encerrados", async () => {
   await mostrarAlertas(container, api());
   await esperar();
-  assert.deepEqual(chamadas("listarAlertas").at(-1), [{ programaId: "", situacao: "aberto" }]);
+  assert.deepEqual(chamadas("listarAlertas").at(-1), [{ situacao: "aberto" }]);
   const situacao = container.querySelector('[name="situacao"]');
   assert.deepEqual([...situacao.options].map((o) => o.textContent), ["Abertos", "Encerrados"]);
   assert.equal(situacao.value, "aberto");
   situacao.value = "encerrado";
   situacao.dispatchEvent(new window.Event("change"));
   await esperar();
-  assert.deepEqual(chamadas("listarAlertas").at(-1), [{ programaId: "", situacao: "encerrado" }]);
+  assert.deepEqual(chamadas("listarAlertas").at(-1), [{ situacao: "encerrado" }]);
 });
 
 test("test_linha_resumida: pessoa e 'N faltas seguidas · turma', a linha toda leva ao detalhe", async () => {
@@ -144,13 +144,9 @@ test("test_linha_resumida: pessoa e 'N faltas seguidas · turma', a linha toda l
   assert.equal(texto(itens[0]), "Lara Oliveira 3 faltas seguidas · Oficina de arte ›");
   assert.equal(itens[0].getAttribute("href"), "#/alertas/al-1");
   assert.equal(container.querySelector("table"), null);
+  assert.equal(container.querySelector('[name="programa"]'), null);
+  assert.equal(chamadas("listarProgramas").length, 0);
   assert.doesNotMatch(texto(container.querySelector(".alerta-lista")), /Em aberto|Semear|desde/);
-});
-
-test("filtra por programa", async () => {
-  await mostrarAlertas(container, { programaInicial: "p-1", ...api() });
-  await esperar();
-  assert.deepEqual(chamadas("listarAlertas").at(-1), [{ programaId: "p-1", situacao: "aberto" }]);
 });
 
 test("a busca filtra por pessoa ou turma, sem acento e sem diferenciar maiúsculas", async () => {

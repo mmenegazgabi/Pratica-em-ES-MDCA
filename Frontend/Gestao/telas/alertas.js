@@ -37,8 +37,10 @@ const rotaDoAlerta = (id) => `#/alertas/${encodeURIComponent(id)}`;
 const vazio = (titulo, texto) => el("div", { class: "empty" }, el("h2", {}, titulo), el("p", {}, texto));
 const aviso = (texto, tom = "") => el("div", { class: `info-box ${tom}`.trim(), role: tom === "amber" ? "alert" : null }, el("span", {}, texto));
 
+const textoDaSequencia = (a) => `${a.faltas_consecutivas} ${a.faltas_consecutivas === 1 ? "falta seguida" : "faltas seguidas"}`;
+
 /** "3 faltas seguidas (limite 3)" */
-export const textoDasFaltas = (a) => `${a.faltas_consecutivas} ${a.faltas_consecutivas === 1 ? "falta seguida" : "faltas seguidas"} (limite ${a.limite})`;
+export const textoDasFaltas = (a) => `${textoDaSequencia(a)} (limite ${a.limite})`;
 
 /** Problema que impede encerrar (ou vazio): a justificativa é obrigatória. */
 export const validarEncerramento = (justificativa) =>
@@ -56,7 +58,6 @@ const motivoDoErro = (erro) => (erro instanceof ErroApi ? erro.detalhe || erro.m
 
 // --- Lista ---------------------------------------------------------------------------
 
-const textoDaSequencia = (a) => `${a.faltas_consecutivas} ${a.faltas_consecutivas === 1 ? "falta seguida" : "faltas seguidas"}`;
 
 /** Uma linha por alerta: a pessoa e "N faltas seguidas · turma"; a linha toda abre o detalhe. */
 function linhaDoAlerta(a) {
@@ -81,8 +82,8 @@ export function filtrarAlertas(alertas, busca) {
   return alertas.filter((a) => [a.pessoa, a.titulo, a.turma].some((campo) => semAcento(campo).includes(termo)));
 }
 
-/** Alertas que a pessoa acompanha, com filtros de programa e situação e busca por nome. */
-export function mostrarAlertas(container, { programaInicial = "", ...substitutos } = {}) {
+/** Alertas que a pessoa acompanha, com filtro de situação e busca por nome. */
+export function mostrarAlertas(container, substitutos = {}) {
   const chamadas = { ...API_PADRAO, ...substitutos };
   const lista = el("div", {});
   // A API devolve todos os alertas do recorte; a busca filtra a lista já carregada.
@@ -94,7 +95,6 @@ export function mostrarAlertas(container, { programaInicial = "", ...substitutos
     "aria-label": "Buscar alerta pelo nome da pessoa ou da turma",
   });
   let carregados = [];
-  const programa = el("select", { name: "programa", class: "filter-control", "aria-label": "Programa" });
   const filtroSituacao = el(
     "select",
     { name: "situacao", class: "filter-control", "aria-label": "Situação do acompanhamento" },
@@ -118,7 +118,7 @@ export function mostrarAlertas(container, { programaInicial = "", ...substitutos
   function carregar() {
     return carregarNaTela(
       lista,
-      () => chamadas.listarAlertas({ programaId: programa.value, situacao: filtroSituacao.value }),
+      () => chamadas.listarAlertas({ situacao: filtroSituacao.value }),
       (alertas) => {
         carregados = alertas;
         return mostrarLista();
@@ -126,15 +126,10 @@ export function mostrarAlertas(container, { programaInicial = "", ...substitutos
     );
   }
 
-  programa.addEventListener("change", carregar);
   filtroSituacao.addEventListener("change", carregar);
   busca.addEventListener("input", () => lista.replaceChildren(mostrarLista()));
-  return carregarNaTela(container, () => chamadas.listarProgramas(), (programas) => {
-    programa.replaceChildren(el("option", { value: "" }, "Todos os programas"), ...programas.map((p) => el("option", { value: p.id }, p.nome)));
-    programa.value = programas.some((p) => p.id === programaInicial) ? programaInicial : "";
-    queueMicrotask(carregar);
-    return el("div", { class: "stack" }, el("div", { class: "toolbar" }, el("div", { class: "filters" }, programa, filtroSituacao, busca)), lista);
-  });
+  queueMicrotask(carregar);
+  container.replaceChildren(el("div", { class: "stack" }, el("div", { class: "toolbar" }, el("div", { class: "filters" }, filtroSituacao, busca)), lista));
 }
 
 // --- Detalhe -------------------------------------------------------------------------
