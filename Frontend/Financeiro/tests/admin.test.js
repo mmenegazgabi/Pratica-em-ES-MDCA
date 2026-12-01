@@ -227,14 +227,45 @@ test("Editar: desativar envia ativo=false e erro do backend aparece no diálogo"
   assert.match(raiz.querySelector("dialog").textContent, /Você não pode desativar a própria conta\./);
 });
 
-test("a lateral tem Voltar ao início e Sair", async () => {
+test("a lateral tem o menu único da administração, com Contas marcada, e Sair", async () => {
   sessaoDe(ADMIN);
   await abrir();
-  assert.equal(raiz.querySelector('.lateral a[href="../"]').textContent.includes("Voltar ao início"), true);
+  const itens = [...raiz.querySelectorAll(".lateral__item")];
+  assert.deepEqual(
+    itens.map((a) => [a.textContent, a.getAttribute("href")]),
+    [
+      ["Início", "../Gestao/#/inicio"],
+      ["Programas", "../Gestao/#/programas"],
+      ["Pessoas", "../Gestao/#/pessoas"],
+      ["Atividades", "../Gestao/#/atividades"],
+      ["Alertas", "../Gestao/#/alertas"],
+      ["Indicadores", "../Gestao/#/indicadores"],
+      ["Relatórios", "../Gestao/#/relatorios"],
+      ["Auditoria", "../Gestao/#/auditoria"],
+      ["Contas", "./"],
+      ["Aprendizagem", "../Gestao/#/aprendizagem"],
+      ["Importação e piloto", "../Gestao/#/importacao"],
+    ],
+  );
+  assert.ok(itens.every((a) => a.querySelector("svg.icone")));
+  assert.deepEqual(itens.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent), ["Contas"]);
+  assert.ok(raiz.querySelector(".lateral").classList.contains("lateral--unica"));
+  // Mesmo rodapé dos módulos: nome e papel em uso.
+  assert.match(raiz.querySelector(".lateral__usuario").textContent, /Ana Admin.*Administração/);
+  // Os itens da Gestão abrem com o papel de administração.
+  assert.equal(localStorage.getItem("mdca.gestao.papel"), "admin");
+  assert.equal(botao("Trocar papel"), undefined, "um papel só: nada para trocar");
   respostas = [[204]];
   botao("Sair").click();
   await esperar(20);
   assert.equal(localStorage.getItem("mdca.sessao"), null);
+  assert.equal(destino, "../");
+});
+
+test("com mais de um papel, Trocar papel volta à página inicial para escolher", async () => {
+  sessaoDe([...ADMIN, { id: "coordenacao", nome: "Coordenação" }]);
+  await abrir();
+  botao("Trocar papel").click();
   assert.equal(destino, "../");
 });
 

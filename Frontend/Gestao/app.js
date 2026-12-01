@@ -1,14 +1,14 @@
 /* MDCA · Gestão — aplicação construída a partir do protótipo da E2 (Design/Gestao).
  * As telas ligadas à API ficam em telas/ e fazem toda chamada HTTP pelo cliente de
  * base/api.js. As demais ainda usam os dados fictícios do protótipo e mostram o aviso
- * de demonstração até a US de cada uma. Perfis e menu vêm de base/papeis.js; aqui eles
+ * de demonstração até a US de cada uma. Perfis vêm de base/papeis.js e o menu, de
+ * Shared/menu-plataforma.js; aqui eles
  * só controlam a interface, quem protege os dados é a API.
  */
-import { ABAS, DESCRICOES, MENU, PAPEIS, lerPapel, menuDoPapel, perfilDaSessao, perfisDaSessao, pode, rotaPermitida, salvarPapel } from './base/papeis.js';
+import { ABAS, DESCRICOES, PAPEIS, lerPapel, perfilDaSessao, perfisDaSessao, pode, rotaPermitida, salvarPapel } from './base/papeis.js';
 import { mostrarCadastroDePrograma, mostrarEdicaoDePrograma, mostrarPrograma, mostrarProgramas } from './telas/programas.js';
 import { mostrarPlano } from './telas/plano.js';
 import { mostrarEquipe } from './telas/equipe.js';
-import { mostrarUsuarios } from './telas/usuarios.js';
 import { mostrarAuditoria } from './telas/auditoria.js';
 import { mostrarCadastroDePessoa, mostrarPessoa, mostrarPessoas } from './telas/pessoas.js';
 import { mostrarCadastroDeTurma, mostrarTurma, mostrarTurmas } from './telas/turmas.js';
@@ -22,7 +22,8 @@ import { apagarCopias } from './base/copia-local.js';
 import { encerrarSessao, enviarEvidencia, listarAlertas, listarProgramas, registrarAtividade, sessaoAtiva } from './base/api.js';
 import { criarAvisos } from './base/avisos.js';
 import { abrirFormulario, campo } from './base/formulario.js';
-import { menuUnificado, papelDaPlataforma, sincronizarPapel } from '../Shared/menu-unificado.js';
+import { menuDaPlataforma, papelDaPlataforma, sincronizarPapel } from '../Shared/menu-plataforma.js';
+import { icone } from '../Financeiro/base/icones.js';
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -171,9 +172,6 @@ function breadcrumbs(content, section, current) {
  return '<nav class="breadcrumbs" aria-label="Caminho da página"><a href="#/inicio">Início</a>'+(section==='inicio'?'': '<span aria-hidden="true">›</span>'+(sub?'<a href="#/'+esc(section)+'">'+esc(current)+'</a><span aria-hidden="true">›</span><span aria-current="page">'+esc(title)+'</span>':'<span aria-current="page">'+esc(current)+'</span>'))+'</nav>';
 }
 
-/* Menu lateral no padrão do Financeiro: grupos curtos; cada item reúne as rotas relacionadas e abre a primeira permitida ao perfil. */
-const navMenu=MENU;
-
 /* Abas que ligam telas irmãs agrupadas em um mesmo item do menu. */
 const sectionTabs=ABAS;
 function sectionNav(group,active){const items=sectionTabs[group].filter(([,s])=>permittedRoute(s));return items.length>1?'<div class="no-print">'+tabs(items.map(([name,s])=>[name,'/'+s,s]),active)+'</div>':''}
@@ -186,15 +184,12 @@ function mobilePreviewPage(){
 const sectionTitle=s=>navItems.find(x=>x[0]===s)?.[1]||({plataforma:'Início · módulos',projetos:'Programas',mobile:'Prévia para celular',auditoria:'Auditoria',importacao:'Importação e piloto',guia:'Guia do protótipo',integracao:'Visão integrada',sincronizacao:'Fila de sincronização',mapa:'Mapa de telas','acesso-negado':'Acesso restrito',usuarios:'Usuários e acessos'}[s])||'Gestão';
 /* Estrutura das telas igual à do Financeiro (T-00k): barra lateral .lateral e área .principal,
    com as classes de ../Financeiro/style.css. Adaptações da Gestão, montadas com as peças
-   do Financeiro: grupos do menu (ou o menu único, com as abas dos dois módulos) e o menu do perfil embaixo. */
-const ICONES_DO_MENU={inicio:'home',programas:'program',turmas:'program',projetos:'program',pessoas:'people',atividades:'calendar',sincronizacao:'calendar',alertas:'bell',atendimentos:'bell',rede:'bell',aprendizagem:'book',indicadores:'chart',relatorios:'chart',integracao:'grid',usuarios:'settings',auditoria:'shield',importacao:'upload'};
-function itemDoMenu(href,rotulo,icone,ativo,count){return '<a href="'+esc(href)+'" class="lateral__item"'+(ativo?' aria-current="page"':'')+'>'+icon(icone)+'<span>'+esc(rotulo)+'</span>'+(href==='#/inicio'?'<span class="lateral__contador" title="Alertas em aberto"'+(count?'':' hidden')+'>'+count+'</span>':'')+'</a>'}
-/* Menu único: com um papel que também existe no Financeiro, as abas dos dois módulos ficam
-   numa lista só, e o papel em uso aqui passa a valer lá (Shared/menu-unificado.js). */
-/* Com login, Usuários e acessos abre a página de Administração (cadastro de contas e papéis),
-   que fica fora dos módulos; não há mais tela de escolha de módulo para chegar até ela. */
-function hrefDoItem(secao){return secao==='usuarios'&&sessaoDoLogin?'../Admin/':'#/'+secao}
-function navigationMenu(section){const count=openAlerts().length;const papel=sessaoDoLogin?papelDaPlataforma(role):null;const unico=papel?menuUnificado(sessaoDoLogin,papel,{modulo:'gestao',atual:section}):null;if(unico){sincronizarPapel(papel,{para:'financeiro'});return unico.map(i=>itemDoMenu(i.href,i.rotulo,i.icone.gestao,i.ativo,count)).join('')}return menuDoPapel(role,section).map(({grupo,itens})=>'<div class="lateral__grupo">'+esc(grupo)+'</div>'+itens.map(i=>itemDoMenu(hrefDoItem(i.secao),i.rotulo,ICONES_DO_MENU[i.secao]||'file',i.ativo,count)).join('')).join('')}
+   do Financeiro: o menu único da plataforma e o menu do perfil embaixo. */
+/* Menu único da plataforma (Shared/menu-plataforma.js): a mesma lista nos três módulos, por papel.
+   O item de outro módulo leva direto para ele, e o papel em uso aqui passa a valer lá. */
+const TITULO_DO_CONTADOR={alertas:'Alertas em aberto',despesas:'Despesas pendentes'};
+function itemDoMenu(i){return '<a href="'+esc(i.href)+'" class="lateral__item"'+(i.ativo?' aria-current="page"':'')+'>'+icone(i.icone).outerHTML+'<span>'+esc(i.rotulo)+'</span>'+('contador' in i?'<span class="lateral__contador" title="'+esc(TITULO_DO_CONTADOR[i.id]||'')+'"'+(i.contador?'':' hidden')+'>'+i.contador+'</span>':'')+'</a>'}
+function navigationMenu(section){const papel=papelDaPlataforma(role);if(sessaoDoLogin)sincronizarPapel(papel,{para:'financeiro'});return menuDaPlataforma(papel,{modulo:'gestao',atual:section,contadores:{alertas:openAlerts().length}}).map(itemDoMenu).join('')}
 function shell(content,section,demo=true){
  const current=sectionTitle(section);
  const lateral='<aside class="lateral" id="lateral"><a href="../" class="lateral__marca" aria-label="MDCA · voltar à página inicial da plataforma">'+logo+'</a>'
@@ -227,7 +222,6 @@ function newProgramApiPage(){return can('manage')?head('Novo programa','Cadastro
 const peopleApiRoute=(s,id)=>s==='pessoas'&&(!id||id==='nova'||!person(id));
 function peopleApiPage(id){if(id==='nova')return can('people')?head('Uma nova pessoa','Cadastro de pessoas atendidas e vínculos familiares.',link('Voltar para pessoas','/pessoas'))+'<div id="tela-api"></div>':denied();if(id)return head('Pessoa atendida','',link('Voltar para pessoas','/pessoas'))+'<div id="tela-api"></div>';return head('Pessoas e famílias','Cada nome, uma história para acompanhar.',can('people')?link('+ Cadastrar pessoa','/pessoas/nova','primary'):'')+'<div id="tela-api"></div>'}
 function mountPeopleApi(id,tab){const tela=$('#tela-api');if(!tela)return;if(!id)return mostrarPessoas(tela);if(id==='nova')return mostrarCadastroDePessoa(tela,{aoConcluir:(p,pendencias)=>{toast(pendencias.length?'Pessoa cadastrada. Não foi possível gravar: '+pendencias.join('; ')+'.':'Pessoa cadastrada.');go('/pessoas/'+encodeURIComponent(p.id))}});mostrarPessoa(tela,id,{aba:tab||'trajetoria',podeCadastrar:can('people'),avisar:toast})}
-function usersApiPage(){return head('Usuários e acessos','Contas, perfis e programas de cada pessoa usuária da plataforma.')+'<div id="tela-api"></div>'}
 function showProgramName(id){listarProgramas().then(ps=>{const p=ps?.find(x=>x.id===id),sub=$('#main .subtitle');if(p&&sub)sub.textContent=p.nome}).catch(()=>{})}
 // Login único (T-35): com sessão, mostra quem entrou; sem ela, o usuário informado à mão.
 const personaButton=(id,rotulo)=>'<button type="button" data-action="persona:'+id+'" class="'+(id===role?'active':'')+'" aria-pressed="'+(id===role)+'">'+esc(rotulo)+'</button>';
@@ -312,7 +306,6 @@ function integratedContent(ps){return info('Consulta autorizada de execução f�
 function saudacao(){const h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}
 function dashboardApiPage(){const quando=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return head(saudacao()+', '+user().name.split(' ')[0]+'.','O cuidado acontece todos os dias. Acompanhe o que importa.',can('record')?link('+ Registrar atividade','/atividades','primary'):link('Ver indicadores','/indicadores','primary'),quando.charAt(0).toUpperCase()+quando.slice(1))+'<div id="tela-api"></div>'}
 function indicatorsApiPage(){return head('Indicadores que orientam','Uma visão do realizado para planejar os próximos passos.',can('report')?link('Gerar relatório','/relatorios/novo','primary'):'')+sectionNav('resultados','indicadores')+'<div id="tela-api"></div>'}
-function integrationApiPage(){return head('Um programa, duas perspectivas','Execução física da Gestão e financeira do Financeiro, no mesmo programa e período.')+'<div id="tela-api"></div>'}
 function integratedPage(){return head('Um programa, duas perspectivas','Resultados e recursos associados ao mesmo Programa/Projeto.')+filters()+'<section class="card"><div class="card-head"><div><h2>Execução física e financeira</h2><small>Somente consulta · valores ilustrativos do protótipo</small></div>'+badge('Acesso autorizado')+'</div><div class="card-body">'+integratedContent(scope(db.programs))+'</div></section>'}
 const reportSections=()=>['Objetivos, ações e resultados','Pessoas atendidas','Atividades e frequência','Indicadores','Evidências'].concat(can('finance')?['Execução física e financeira']:[]);
 function reportPrograms(){return programs().filter(p=>reportDraft.program==='all'||p.id===reportDraft.program)}
@@ -364,7 +357,7 @@ function mapPage(){const items=[
  ['06','Pessoas e famílias','/pessoas','social','Cadastros, responsáveis e autorizações.','US-03'],
  ['07','Cadastro da pessoa','/pessoas/nova','social','Dados, família, documentos, consentimentos e revisão.','US-03'],
  ['08','Trajetória da pessoa','/pessoas/u1','social','Linha do tempo e acompanhamento familiar.','US-03, 06, 07, 08'],
- ['09','Turmas','/turmas','coord','Horários, vagas e responsáveis.','US-04'],
+ ['09','Turmas','/programas/p1/turmas','coord','Horários, vagas e responsáveis.','US-04'],
  ['10','Matrículas e espera','/turmas/t1','coord','Matrículas, desligamentos e lista de espera.','US-04'],
  ['11','Atividades e frequência','/atividades','educator','Agenda e situação das chamadas.','US-05'],
  ['12','Registro em campo','/atividades/a1/registro/1','educator','Atividade, chamada, evidências e revisão.','US-05'],
@@ -375,7 +368,7 @@ function mapPage(){const items=[
  ['17','Aprendizagem profissional','/aprendizagem/c1','coord','Contrato, vigência e jornada teórica e prática.','US-09'],
  ['18','Indicadores','/indicadores','coord','Resultados agregados com filtros consistentes.','US-10'],
  ['19','Relatório técnico','/relatorios/novo','coord','Finalidade, pendências, seleção de evidências, prévia, exportação e histórico.','US-11, 12'],
- ['20','Visão integrada','/integracao','director','Resultados e recursos por identificador canônico.','US-12'],
+ ['20','Visão integrada','/programas/p1/integrada','director','Resultados e recursos por identificador canônico.','US-12'],
  ['21','Auditoria','/auditoria','coord','Eventos filtrados por usuário, período e operação; tentativas negadas registradas.','US-01, 13'],
  ['22','Importação e piloto','/importacao','coord','Carga com pendências, amostra conferida, divergências e piloto.','US-14'],
  ['23','Sincronização','/sincronizacao','educator','Fila dos registros feitos sem conexão.','US-05'],
@@ -392,7 +385,10 @@ let mapVisited=false;
 try{mapVisited=!previewMode&&sessionStorage.getItem('mdca-map-visited')==='1'}catch{}
 function mapReturn(){return !previewMode&&mapVisited?'<a class="map-return no-print" href="#/mapa">← Voltar ao mapa de telas</a>':''}
 
-function render(){const [s='inicio',id,tab,step]=route();if(semPerfilNaGestao){$('#app').innerHTML=noGestaoProfile();document.title='MDCA · Gestão';return}if(s==='login'&&sessaoDoLogin){go('/inicio');return}avisos.atualizar({forcar:s==='inicio'||s==='alertas',perfil:role});const programsApi=['programas','projetos'].includes(s)&&!id&&permittedRoute(s),teamApi=teamApiRoute(s,id,tab)&&permittedRoute(s),programClassesApi=programClassesApiRoute(s,id,tab)&&permittedRoute(s),programApi=programApiRoute(s,id,tab)&&permittedRoute(s),newProgramApi=s==='programas'&&id==='novo'&&permittedRoute(s),usersApi=s==='usuarios'&&permittedRoute(s),auditApi=s==='auditoria'&&permittedRoute(s),integrationApi=s==='integracao'&&permittedRoute(s),indicatorsApi=s==='indicadores'&&permittedRoute(s),dashboardApi=s==='inicio'&&permittedRoute(s),peopleApi=peopleApiRoute(s,id)&&permittedRoute(s),classesApi=classesApiRoute(s,id)&&permittedRoute(s),activitiesApi=activitiesApiRoute(s,id)&&permittedRoute(s),syncApi=s==='sincronizacao'&&permittedRoute(s),alertsApi=alertsApiRoute(s,id)&&permittedRoute(s),apiScreen=alertsApi||programsApi||teamApi||programClassesApi||programApi||newProgramApi||usersApi||auditApi||integrationApi||peopleApi||classesApi||activitiesApi||syncApi||indicatorsApi||dashboardApi;mapObserver?.disconnect();if(refreshAlerts())save();if(s==='mapa'&&!previewMode){mapVisited=true;try{sessionStorage.setItem('mdca-map-visited','1')}catch{}}if(s==='login'){$('#app').innerHTML=mapReturn()+login();document.title='MDCA · Login';return}let content;if(!permittedRoute(s))content=denied();else switch(s){
+/* Rotas que saíram do menu único: turmas só dentro do programa, a Visão integrada é aba do
+   programa e as contas ficam na Administração. replace: o Voltar do navegador não cai de novo aqui. */
+function redirecionarRotaAntiga(s,id){if(s==='usuarios'){location.replace('../Admin/');return true}if(s==='turmas'&&!id||s==='integracao'){location.replace('#/programas'+(s==='integracao'&&id?'/'+encodeURIComponent(id):''));return true}return false}
+function render(){const [s='inicio',id,tab,step]=route();if(semPerfilNaGestao){$('#app').innerHTML=noGestaoProfile();document.title='MDCA · Gestão';return}if(s==='login'&&sessaoDoLogin){go('/inicio');return}if(redirecionarRotaAntiga(s,id))return;avisos.atualizar({forcar:s==='inicio'||s==='alertas',perfil:role});const programsApi=['programas','projetos'].includes(s)&&!id&&permittedRoute(s),teamApi=teamApiRoute(s,id,tab)&&permittedRoute(s),programClassesApi=programClassesApiRoute(s,id,tab)&&permittedRoute(s),programApi=programApiRoute(s,id,tab)&&permittedRoute(s),newProgramApi=s==='programas'&&id==='novo'&&permittedRoute(s),auditApi=s==='auditoria'&&permittedRoute(s),indicatorsApi=s==='indicadores'&&permittedRoute(s),dashboardApi=s==='inicio'&&permittedRoute(s),peopleApi=peopleApiRoute(s,id)&&permittedRoute(s),classesApi=classesApiRoute(s,id)&&permittedRoute(s),activitiesApi=activitiesApiRoute(s,id)&&permittedRoute(s),syncApi=s==='sincronizacao'&&permittedRoute(s),alertsApi=alertsApiRoute(s,id)&&permittedRoute(s),apiScreen=alertsApi||programsApi||teamApi||programClassesApi||programApi||newProgramApi||auditApi||peopleApi||classesApi||activitiesApi||syncApi||indicatorsApi||dashboardApi;mapObserver?.disconnect();if(refreshAlerts())save();if(s==='mapa'&&!previewMode){mapVisited=true;try{sessionStorage.setItem('mdca-map-visited','1')}catch{}}if(s==='login'){$('#app').innerHTML=mapReturn()+login();document.title='MDCA · Login';return}let content;if(!permittedRoute(s))content=denied();else switch(s){
  case 'plataforma':content=platformPage();break;
   case 'mobile':content=mobilePreviewPage();break;
  case 'projetos':content=programsApiPage();break;
@@ -407,16 +403,14 @@ function render(){const [s='inicio',id,tab,step]=route();if(semPerfilNaGestao){$
  case 'aprendizagem':content=id==='novo'?contractForm():tab==='editar'?contractForm(id):id?contractDetail(id):contractsPage();break;
  case 'indicadores':content=indicatorsApiPage();break;
  case 'relatorios':content=reportPage(id);break;
- case 'integracao':content=integrationApiPage();break;
  case 'auditoria':content=auditApiPage();break;
  case 'importacao':content=importPage(id);break;
  case 'sincronizacao':content=syncApi?syncApiPage():syncPage();break;
- case 'usuarios':content=usersApiPage();break;
  case 'guia':content=guidePage();break;
  case 'mapa':content=mapPage();break;
  case 'acesso-negado':content=denied();break;
  default:content=head('Página não encontrada','Este endereço não faz parte do protótipo.',link('Voltar ao início','/inicio','primary'));
- }$('#app').innerHTML=s==='mapa'?'<main id="main" class="map-canvas">'+content+'</main>':mapReturn()+shell(content,s,!apiScreen);document.title='MDCA · '+($('#main h1')?.textContent||'Gestão');if(programsApi)mostrarProgramas($('#tela-api'),{podeCadastrar:can('manage')});if(newProgramApi&&$('#tela-api'))mostrarCadastroDePrograma($('#tela-api'),{ir:go,avisar:toast});if(programApi&&$('#tela-api')){showProgramName(id);const opcoes={podeGerenciar:can('manage'),avisar:toast};if(tab==='plano')mostrarPlano($('#tela-api'),id,opcoes);else if(tab==='editar')mostrarEdicaoDePrograma($('#tela-api'),id,{ir:go,avisar:toast});else if(tab==='integrada')mostrarVisaoIntegrada($('#tela-api'),{programaInicial:id});else mostrarPrograma($('#tela-api'),id,opcoes)}if(teamApi){showProgramName(id);mostrarEquipe($('#tela-api'),id,{podeGerenciar:can('manage'),avisar:toast})}if(programClassesApi){showProgramName(id);mostrarTurmas($('#tela-api'),{programaInicial:id,programaFixo:true,podeGerenciar:can('manage')})}if(usersApi)mostrarUsuarios($('#tela-api'));if(auditApi)mostrarAuditoria($('#tela-api'));if(peopleApi)mountPeopleApi(id,tab);if(classesApi)mountClassesApi(id,tab,step);if(activitiesApi)mountActivitiesApi(id,tab,step);if(alertsApi)mountAlertsApi(id);if(syncApi)mostrarSincronizacao($('#tela-api'),{fila:filaDeCampo,avisar:toast});if(integrationApi)mostrarVisaoIntegrada($('#tela-api'),{programaInicial:id||''});if(indicatorsApi)mostrarIndicadores($('#tela-api'));if(dashboardApi)mostrarVisaoGeral($('#tela-api'),{alertas:()=>openAlerts().map(a=>({...a,link:alertLink(a)})),podeRegistrar:can('record'),mostrarPendencias:can('report'),rotaPermitida:r=>permittedRoute(r.split('/')[1])});if(s==='atendimentos'&&id&&id!=='novo'&&!tab&&canReadRecord(find('records',id)))audit('Consulta','Atendimento '+id,find('records',id).program);if(s==='rede'&&id&&id!=='novo'&&canReadReferral(find('referrals',id)))audit('Consulta','Rede de proteção '+id,find('referrals',id).program);if(s==='mapa'){const fit=()=>$$('.map-preview').forEach(el=>el.style.setProperty('--scale',el.clientWidth/1320));fit();window.requestAnimationFrame(fit);mapObserver=new ResizeObserver(fit);$$('.map-preview').forEach(el=>mapObserver.observe(el))}
+ }$('#app').innerHTML=s==='mapa'?'<main id="main" class="map-canvas">'+content+'</main>':mapReturn()+shell(content,s,!apiScreen);document.title='MDCA · '+($('#main h1')?.textContent||'Gestão');if(programsApi)mostrarProgramas($('#tela-api'),{podeCadastrar:can('manage')});if(newProgramApi&&$('#tela-api'))mostrarCadastroDePrograma($('#tela-api'),{ir:go,avisar:toast});if(programApi&&$('#tela-api')){showProgramName(id);const opcoes={podeGerenciar:can('manage'),avisar:toast};if(tab==='plano')mostrarPlano($('#tela-api'),id,opcoes);else if(tab==='editar')mostrarEdicaoDePrograma($('#tela-api'),id,{ir:go,avisar:toast});else if(tab==='integrada')mostrarVisaoIntegrada($('#tela-api'),{programaInicial:id});else mostrarPrograma($('#tela-api'),id,opcoes)}if(teamApi){showProgramName(id);mostrarEquipe($('#tela-api'),id,{podeGerenciar:can('manage'),avisar:toast})}if(programClassesApi){showProgramName(id);mostrarTurmas($('#tela-api'),{programaInicial:id,programaFixo:true,podeGerenciar:can('manage')})}if(auditApi)mostrarAuditoria($('#tela-api'));if(peopleApi)mountPeopleApi(id,tab);if(classesApi)mountClassesApi(id,tab,step);if(activitiesApi)mountActivitiesApi(id,tab,step);if(alertsApi)mountAlertsApi(id);if(syncApi)mostrarSincronizacao($('#tela-api'),{fila:filaDeCampo,avisar:toast});if(indicatorsApi)mostrarIndicadores($('#tela-api'));if(dashboardApi)mostrarVisaoGeral($('#tela-api'),{alertas:()=>openAlerts().map(a=>({...a,link:alertLink(a)})),podeRegistrar:can('record'),mostrarPendencias:can('report'),rotaPermitida:r=>permittedRoute(r.split('/')[1])});if(s==='atendimentos'&&id&&id!=='novo'&&!tab&&canReadRecord(find('records',id)))audit('Consulta','Atendimento '+id,find('records',id).program);if(s==='rede'&&id&&id!=='novo'&&canReadReferral(find('referrals',id)))audit('Consulta','Rede de proteção '+id,find('referrals',id).program);if(s==='mapa'){const fit=()=>$$('.map-preview').forEach(el=>el.style.setProperty('--scale',el.clientWidth/1320));fit();window.requestAnimationFrame(fit);mapObserver=new ResizeObserver(fit);$$('.map-preview').forEach(el=>mapObserver.observe(el))}
 }
 function modalForm(title,id,fields,extra='',submit='Salvar'){dialog(title,'<form id="'+id+'">'+extra+'<div id="form-error" role="alert"></div><div class="form-grid">'+fields+'</div><div class="acoes-direita acoes-rodape actions">'+btn('Cancelar','close')+'<button class="btn primary" type="submit">'+submit+'</button></div></form>')}
 function setRole(next){if(sessaoDoLogin&&!perfisDoLogin.includes(next))return;role=next;salvarPapel(next);programFilter='all';activityDraft=null;personDraft=null;reportDraft=null;switchingRole=true;try{render()}finally{switchingRole=false}}

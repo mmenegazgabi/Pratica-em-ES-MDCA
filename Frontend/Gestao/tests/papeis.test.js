@@ -1,10 +1,8 @@
-// Menu por perfil: cada perfil vê só os itens do protótipo que pode acessar.
+// Perfis da Gestão: o que cada rota deixa abrir e o perfil da sessão.
+// O menu de cada papel é testado em menu-plataforma.test.js.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { PAPEIS, PAPEL_PADRAO, lerPapel, menuDoPapel, perfilDaSessao, perfisDaSessao, rotaPermitida, salvarPapel } from "../base/papeis.js";
-
-const rotulos = (papel) => menuDoPapel(papel).flatMap((g) => g.itens.map((i) => i.rotulo));
-const grupos = (papel) => menuDoPapel(papel).map((g) => g.grupo);
+import { PAPEL_PADRAO, lerPapel, perfilDaSessao, perfisDaSessao, rotaPermitida, salvarPapel } from "../base/papeis.js";
 
 beforeEach(() => {
   const dados = new Map();
@@ -15,58 +13,18 @@ beforeEach(() => {
   };
 });
 
-test("administrador vê todos os itens, inclusive Usuários e acessos", () => {
-  assert.deepEqual(rotulos("admin"), [
-    "Visão geral",
-    "Programas e turmas",
-    "Pessoas e famílias",
-    "Atividades e frequência",
-    "Acompanhamento técnico",
-    "Aprendizagem",
-    "Indicadores e relatórios",
-    "Visão integrada",
-    "Usuários e acessos",
-    "Auditoria",
-    "Importação e piloto",
-  ]);
-});
-
-test("só o administrador vê Usuários e acessos", () => {
-  for (const papel of Object.keys(PAPEIS).filter((p) => p !== "admin")) {
-    assert.equal(rotulos(papel).includes("Usuários e acessos"), false, papel);
-  }
-});
-
-test("coordenação vê tudo menos Usuários e acessos", () => {
-  assert.deepEqual(rotulos("coord"), rotulos("admin").filter((r) => r !== "Usuários e acessos"));
-});
-
-test("educadora vê só programas, pessoas, atividades e indicadores", () => {
-  assert.deepEqual(rotulos("educator"), ["Visão geral", "Programas e turmas", "Pessoas e famílias", "Atividades e frequência", "Indicadores e relatórios"]);
-  assert.deepEqual(grupos("educator"), ["Programas e público", "Execução e atendimento", "Resultados"]);
-});
-
-test("diretoria consulta resultados e a auditoria, sem cadastros de pessoas nem atendimento técnico", () => {
-  assert.deepEqual(rotulos("director"), ["Visão geral", "Programas e turmas", "Atividades e frequência", "Aprendizagem", "Indicadores e relatórios", "Visão integrada", "Auditoria"]);
-});
-
 test("Auditoria: coordenação, direção, psicologia e administração; os demais não", () => {
   for (const papel of ["coord", "director", "psych", "admin"]) assert.equal(rotaPermitida(papel, "auditoria"), true, papel);
   for (const papel of ["educator", "social"]) assert.equal(rotaPermitida(papel, "auditoria"), false, papel);
 });
 
-test("psicólogo abre Acompanhamento técnico direto em Atendimentos", () => {
-  const item = menuDoPapel("psych").flatMap((g) => g.itens).find((i) => i.rotulo === "Acompanhamento técnico");
-
-  assert.equal(item.secao, "atendimentos");
+test("psicólogo não abre Alertas: o menu dele leva a Atendimentos", () => {
   assert.equal(rotaPermitida("psych", "alertas"), false);
+  assert.equal(rotaPermitida("psych", "atendimentos"), true);
 });
 
-test("item ativo acompanha a seção atual, inclusive as rotas irmãs", () => {
-  const ativos = (secao) => menuDoPapel("coord", secao).flatMap((g) => g.itens).filter((i) => i.ativo).map((i) => i.rotulo);
-
-  assert.deepEqual(ativos("turmas"), ["Programas e turmas"]);
-  assert.deepEqual(ativos("rede"), ["Acompanhamento técnico"]);
+test("a Direção abre a tela de um programa, mesmo sem Programas no menu", () => {
+  assert.equal(rotaPermitida("director", "programas"), true);
 });
 
 test("perfil salvo neste aparelho; sem perfil ou inválido, vale a coordenação", () => {

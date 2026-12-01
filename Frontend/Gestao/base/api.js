@@ -138,8 +138,10 @@ export function usuarioSalvo() {
  * Chama a API e devolve o corpo JSON (ou `null` sem corpo).
  * Qualquer falha vira `ErroApi`: sem conexão, tempo esgotado ou status de erro.
  */
-export async function requisitar(caminho, { metodo = "GET", dados, formulario, arquivo = false, tempoLimite = TEMPO_LIMITE_MS } = {}) {
+export async function requisitar(caminho, { metodo = "GET", dados, formulario, arquivo = false, tempoLimite = TEMPO_LIMITE_MS, papel = "" } = {}) {
   const cabecalhos = { Accept: "application/json" };
+  // O Financeiro pede o papel em uso (requisitarFinanceiro); a Gestão lê os papéis pelo token.
+  if (papel) cabecalhos["X-Papel-Usuario"] = papel;
   const sessao = sessaoAtiva();
   // Sem sessão (nunca entrou ou expirou), nem chama a API: é preciso entrar de novo.
   if (!sessao) throw new ErroApi(ERROS.SESSAO_EXPIRADA, 401, "Entre na plataforma para continuar.");
@@ -187,6 +189,34 @@ export async function requisitar(caminho, { metodo = "GET", dados, formulario, a
   }
   return corpo;
 }
+
+/**
+ * Chamada à API do Financeiro pela Gestão (menu único): mesmo cliente e mesma sessão,
+ * com o papel em uso em `X-Papel-Usuario`, que o Financeiro exige.
+ */
+export function requisitarFinanceiro(caminho, { papel, metodo = "GET", dados, formulario, arquivo = false } = {}) {
+  return requisitar(caminho, { papel, metodo, dados, formulario, arquivo });
+}
+
+/** "?a=1&b=2" sem os filtros vazios; "" sem nenhum. */
+function consultaDe(filtros = {}) {
+  const parametros = new URLSearchParams();
+  for (const [chave, valor] of Object.entries(filtros)) {
+    if (valor !== undefined && valor !== null && valor !== "") parametros.set(chave, valor);
+  }
+  const texto = parametros.toString();
+  return texto ? `?${texto}` : "";
+}
+
+/** Orçamentos vigentes na data `hoje` ("AAAA-MM-DD"). */
+export const listarOrcamentosVigentes = (papel, hoje) => requisitarFinanceiro(`/orcamentos${consultaDe({ vigentes_em: hoje })}`, { papel });
+
+/** Despesas (lançamentos) do Financeiro, com os filtros da API. */
+export const listarDespesas = (papel, filtros = {}) => requisitarFinanceiro(`/lancamentos${consultaDe(filtros)}`, { papel });
+
+/** Prestação de contas (PDF ou XLSX) como Blob. */
+export const baixarPrestacaoDeContas = (papel, { projeto_id, data_inicio, data_fim, formato } = {}) =>
+  requisitarFinanceiro(`/relatorios/prestacao-contas${consultaDe({ projeto_id, data_inicio, data_fim, formato })}`, { papel, arquivo: true });
 
 export const listarProgramas = () => requisitar("/gestao/programas");
 

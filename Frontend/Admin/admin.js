@@ -1,6 +1,8 @@
 // Administração de pessoas e papéis (T-35). Mesmo padrão do Financeiro: iniciar(raiz, { redirecionar }).
 import { el, limpar } from "../Financeiro/base/dom.js";
 import { logo } from "../Financeiro/base/logo.js";
+import { icone } from "../Financeiro/base/icones.js";
+import { menuDaPlataforma, sincronizarPapel } from "../Shared/menu-plataforma.js";
 import { atualizarUsuario, encerrarSessaoLocal, lerSessao, sair, temPapel, urlDaApi } from "../Shared/plataforma.js";
 
 const SITUACOES = {
@@ -88,14 +90,23 @@ export async function iniciar(raiz, { redirecionar = (destino) => window.locatio
     redirecionar("../");
   }
 
+  /** Menu único da plataforma (Shared/menu-plataforma.js), com o rodapé de usuário dos módulos. */
   function lateral() {
+    // Os itens da Gestão abrem lá com o papel de administração.
+    sincronizarPapel("administracao", { para: "gestao" });
+    const itens = menuDaPlataforma("administracao", { modulo: "admin", atual: "contas" });
+    // Com mais de um papel, a página inicial mostra "Entrar como" para escolher outro.
+    const variosPapeis = (sessao.usuario.papeis || []).length > 1;
     return el(
       "aside",
-      { class: "lateral" },
-      el("div", { class: "lateral__marca" }, logo(), el("span", {}, "Administração")),
-      el("nav", { class: "lateral__menu", "aria-label": "Seções" },
-        el("a", { class: "lateral__item", href: "./", "aria-current": "page" }, "Pessoas e papéis"),
-        el("a", { class: "lateral__item", href: "../" }, "Voltar ao início"),
+      { class: "lateral lateral--unica" },
+      el("div", { class: "lateral__marca" }, logo()),
+      el(
+        "nav",
+        { class: "lateral__menu", "aria-label": "Seções" },
+        itens.map((item) =>
+          el("a", { class: "lateral__item", href: item.href, "aria-current": item.ativo ? "page" : false }, icone(item.icone), item.rotulo),
+        ),
       ),
       el(
         "div",
@@ -104,8 +115,9 @@ export async function iniciar(raiz, { redirecionar = (destino) => window.locatio
           "div",
           { class: "lateral__pessoa" },
           el("div", { class: "lateral__avatar" }, iniciais(sessao.usuario.nome)),
-          el("div", { class: "lateral__nome" }, sessao.usuario.nome, el("small", {}, sessao.usuario.email || "")),
+          el("div", { class: "lateral__nome" }, sessao.usuario.nome, el("small", {}, "Administração")),
         ),
+        variosPapeis ? el("button", { type: "button", class: "lateral__trocar", onclick: () => redirecionar("../") }, "Trocar papel") : null,
         el("button", { type: "button", class: "lateral__trocar", onclick: sairDaConta }, "Sair"),
       ),
     );

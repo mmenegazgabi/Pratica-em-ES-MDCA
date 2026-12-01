@@ -32,7 +32,8 @@ async function irPara(hash) {
   await esperar();
 }
 const rotulos = () => [...raiz.querySelectorAll('.lateral__item[href^="#/"]')].map((a) => a.textContent.replace(/\d+$/, ""));
-// Só as abas do Financeiro: no menu único as da Gestão vêm junto, com link para ../Gestao/.
+// Só os itens do próprio Financeiro: no menu único os da Gestão vêm junto, com link para ../Gestao/.
+const ativo = () => raiz.querySelector('.lateral__item[aria-current="page"]')?.textContent.replace(/\d+$/, "") ?? null;
 const botoes = () => [...raiz.querySelectorAll("button")].map((b) => b.textContent);
 const botao = (texto) => [...raiz.querySelectorAll("button")].find((b) => b.textContent === texto);
 
@@ -44,8 +45,9 @@ test("sem sessão da plataforma vai para a página inicial", () => {
 test("papel único entra direto no Início, com o nome do banco e o papel", async () => {
   sessaoDeTeste({ papeis: ["direcao"], nome: "Jane Almeida" });
   await irPara("#/inicio");
-  assert.deepEqual(rotulos(), ["Resumo financeiro", "Painel", "Projetos", "Prestação de contas"]);
-  assert.equal(raiz.querySelector('[aria-current="page"]').textContent.replace(/\d+$/, ""), "Resumo financeiro");
+  // A Direção não tem item do Financeiro no menu único: todos levam à Gestão.
+  assert.deepEqual(rotulos(), []);
+  assert.equal(raiz.querySelectorAll('.lateral__item[href^="../Gestao/#/"]').length, 6);
   const usuario = raiz.querySelector(".lateral__usuario").textContent;
   assert.match(usuario, /Jane Almeida/);
   assert.match(usuario, /Diretoria/);
@@ -62,21 +64,23 @@ test("Projetos carrega a tela", async () => {
 test("rota fora do menu volta ao Início", async () => {
   await irPara("#/lancamentos");
   assert.equal(window.location.hash, "#/inicio");
-  assert.equal(raiz.querySelector('[aria-current="page"]').textContent.replace(/\d+$/, ""), "Resumo financeiro");
 });
 
 test("a barra lateral traz o logo do MDCA", () => {
   assert.ok(raiz.querySelector(".lateral__marca svg.logo"));
 });
 
-test("detalhe do projeto marca Projetos como ativo", async () => {
+test("detalhe do projeto ainda abre, sem item marcado (Programas fica na Gestão)", async () => {
   await irPara("#/projetos/o1");
-  assert.equal(raiz.querySelector('[aria-current="page"]').textContent, "Projetos");
+  assert.ok(raiz.querySelector(".principal"));
+  assert.equal(ativo(), null);
 });
 
-test("contador aparece no Início e some em zero", async () => {
+test("contador aparece em Despesas e some em zero", async () => {
+  sessaoDeTeste({ papeis: ["voluntario_financeiro"] });
   await irPara("#/inicio");
   const selo = raiz.querySelector("[data-contador]");
+  assert.equal(selo.closest("a").textContent.replace(/\d+$/, ""), "Despesas");
   assert.equal(selo.hidden, true);
   definirContador(4);
   assert.equal(selo.textContent, "4");
@@ -94,9 +98,10 @@ test("dois papéis mostram 'Entrar como' e a escolha persiste", async () => {
   botao("Voluntário financeiro").click();
   await esperar();
   assert.equal(localStorage.getItem("mdca.financeiro.papel"), "voluntario_financeiro");
-  assert.deepEqual(rotulos(), ["Início", "Lançamentos", "Conciliação"]);
+  assert.deepEqual(rotulos(), ["Início", "Despesas"]);
   await irPara("#/conciliacao");
-  assert.deepEqual(rotulos(), ["Início", "Lançamentos", "Conciliação"]);
+  assert.deepEqual(rotulos(), ["Início", "Despesas"]);
+  assert.equal(ativo(), "Despesas");
 });
 
 test("Trocar papel abre 'Entrar como' e a nova escolha vale", async () => {
@@ -108,7 +113,7 @@ test("Trocar papel abre 'Entrar como' e a nova escolha vale", async () => {
   await esperar();
   assert.equal(window.location.hash, "#/inicio");
   assert.equal(localStorage.getItem("mdca.financeiro.papel"), "coordenacao");
-  assert.deepEqual(rotulos(), ["Resumo financeiro", "Lançamentos", "Projetos", "Prestação de contas"]);
+  assert.deepEqual(rotulos(), ["Despesas"]);
 });
 
 test("papel salvo que a pessoa perdeu é ignorado", async () => {

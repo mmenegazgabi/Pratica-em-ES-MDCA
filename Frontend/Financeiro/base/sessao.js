@@ -68,6 +68,9 @@ export function nomeDoAutor(autorId) {
     .join(" ");
 }
 
+// Telas que cada papel abre no Financeiro: só para a permissão de rota (base/rotas.js).
+// A barra lateral não sai mais daqui: ela é o menu único da plataforma
+// (Shared/menu-plataforma.js). As Tasks 9/18 tiram esta lista.
 const ITENS = {
   inicio: { id: "inicio", rotulo: "Início", icone: "inicio", rota: "#/inicio" },
   lancamentos: { id: "lancamentos", rotulo: "Lançamentos", icone: "lancamentos", rota: "#/lancamentos" },
