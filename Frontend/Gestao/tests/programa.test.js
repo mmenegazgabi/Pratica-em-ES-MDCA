@@ -90,6 +90,14 @@ function api({ programa = PROGRAMA, painel = PAINEL, orcamentos = [ORCAMENTO], d
 }
 
 const abrir = (papel, opcoes = {}) => mostrarTelaDoPrograma(container, "p-1", { papel, ...api(opcoes) });
+// Confirma o diálogo de Encerrar/Reabrir (base/formulario.js), conferindo o texto.
+async function confirmarDialogo(padrao) {
+  const dialogo = document.getElementById("dialog");
+  assert.match(texto(dialogo), padrao);
+  dialogo.querySelector("form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+  await esperar();
+  await esperar();
+}
 const h2s = () => botoes("h2").map((h) => h.textContent);
 const itensDoMais = () => botoes(".menu-mais__item").map((b) => b.textContent);
 
@@ -184,8 +192,7 @@ test("coordenação: Registrar realizado abre o diálogo do plano e registra na 
 test("coordenação encerra pelo ⋯ e a tela recarrega", async () => {
   await abrir("coordenacao");
   porTexto(".menu-mais__item", "Encerrar programa", container).click();
-  await esperar();
-  await esperar();
+  await confirmarDialogo(/Encerrar Esporte na Praça\? Ele sai das listas de programas ativos\. Dá para reabrir depois\./);
 
   const [, papel, id, status] = registro.find(([n]) => n === "alterarStatusDoPrograma");
   assert.deepEqual([papel, id, status], ["coordenacao", "p-1", "encerrado"]);
@@ -206,8 +213,7 @@ test("test_direcao_sem_destaque_com_um_contorno", async () => {
   assert.deepEqual(h2s(), ["Metas", "Restam do orçamento", "Últimas despesas aprovadas"]);
 
   contornos[0].click();
-  await esperar();
-  await esperar();
+  await confirmarDialogo(/Encerrar Esporte na Praça\?/);
   const [, papel, id, status] = registro.find(([n]) => n === "alterarStatusDoPrograma");
   assert.deepEqual([papel, id, status], ["direcao", "p-1", "encerrado"]);
 });
@@ -220,10 +226,52 @@ test("direção: programa encerrado mostra Encerrado e Reabrir programa", async 
   const [contorno] = botoes(".btn--sec");
   assert.equal(contorno.textContent, "Reabrir programa");
   contorno.click();
-  await esperar();
-  await esperar();
+  await confirmarDialogo(/Reabrir Esporte na Praça\? Ele volta para as listas de programas ativos\./);
   assert.equal(registro.find(([n]) => n === "alterarStatusDoPrograma")[3], "ativo");
   assert.deepEqual(avisos, ["Programa reaberto."]);
+});
+
+test("Cancelar no diálogo de encerrar não muda nada", async () => {
+  await abrir("direcao");
+  botoes(".btn--sec")[0].click();
+  const dialogo = document.getElementById("dialog");
+  porTexto("button", "Cancelar", dialogo).click();
+  await esperar();
+
+  assert.equal(registro.some(([n]) => n === "alterarStatusDoPrograma"), false);
+  assert.deepEqual(avisos, []);
+  assert.equal(dialogo.querySelector("form"), null);
+});
+
+test("falha ao encerrar fica no diálogo, sem aviso de sucesso", async () => {
+  const chamadas = api();
+  chamadas.alterarStatusDoPrograma = async () => {
+    const { ErroApi, ERROS } = await import("../base/api.js");
+    throw new ErroApi(ERROS.SEM_PERMISSAO, 403, "Sem permissão.");
+  };
+  await mostrarTelaDoPrograma(container, "p-1", { papel: "direcao", ...chamadas });
+  botoes(".btn--sec")[0].click();
+  await confirmarDialogo(/Encerrar/);
+  assert.match(texto(document.getElementById("dialog")), /Sem permissão\./);
+  assert.deepEqual(avisos, []);
+});
+
+test("administração: Registrar realizado e o ⋯ com as edições da Gestão, sem dinheiro", async () => {
+  await abrir("administracao");
+
+  assert.deepEqual(h2s(), ["Metas"]);
+  assert.doesNotMatch(texto(), /R\$|orçamento/i);
+  assert.equal(registro.some(([n]) => ["listarOrcamentosVigentes", "listarDespesas"].includes(n)), false);
+  assert.equal(botoes(".programa__meta button.text-link").filter((b) => b.textContent === "Registrar realizado").length, 3);
+  assert.deepEqual(itensDoMais(), ["Editar programa", "Editar plano e metas"]);
+  assert.equal(botoes(".btn:not(.btn--sec)").length, 0);
+  porTexto(".menu-mais__item", "Editar plano e metas", container).click();
+  assert.deepEqual(destinos, ["/programas/p-1/plano"]);
+});
+
+test("o título da página é o nome do programa", async () => {
+  await abrir("educador");
+  assert.equal(document.title, "MDCA · Esporte na Praça");
 });
 
 test("test_educador_ve_restam_sem_despesas", async () => {

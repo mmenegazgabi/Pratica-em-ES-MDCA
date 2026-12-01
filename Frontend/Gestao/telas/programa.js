@@ -9,14 +9,16 @@
 //   Financeiro não os aceita, então nem é chamada).
 // - Embaixo: Turmas · Equipe e espaços · Sobre o programa.
 // - Ações: Coordenação, o "⋯" (Editar programa, Editar plano e metas, Editar orçamento,
-//   Encerrar); Direção, um botão de contorno (Encerrar ou Reabrir). Nenhuma em destaque.
+//   Encerrar); Direção, um botão de contorno (Encerrar ou Reabrir); Administração, o "⋯"
+//   só com as edições da Gestão (sem Financeiro). Nenhuma em destaque. Encerrar e
+//   Reabrir pedem confirmação.
 //
 // O programa da Gestão e o projeto do Financeiro têm o mesmo id.
 
 import * as api from "../base/api.js";
 import { carregarNaTela } from "../base/estados.js";
 import { el, secao } from "../base/dom.js";
-import { hojeIso } from "../base/formulario.js";
+import { abrirFormulario, hojeIso } from "../base/formulario.js";
 import { abrirRegistroDeRealizado } from "./plano.js";
 import { abrirDialogoOrcamento } from "../../Financeiro/telas/orcamento-dialogo.js";
 import { formatarMoeda } from "../../Financeiro/base/formatar.js";
@@ -75,6 +77,8 @@ export function mostrarTelaDoPrograma(container, programaId, { papel, hoje = hoj
   const chamadas = { ...API_PADRAO, ...substitutos };
   const navegar = ir || ((destino) => (window.location.hash = destino));
   const coordenacao = papel === "coordenacao";
+  // Quem registra o realizado e edita o programa na Gestão (a Administração faz tudo da Gestão).
+  const gerenciaNaGestao = coordenacao || papel === "administracao";
   const veDinheiro = VEEM_DINHEIRO.includes(papel);
   const veDespesas = VEEM_DESPESAS.includes(papel);
 
@@ -110,16 +114,25 @@ export function mostrarTelaDoPrograma(container, programaId, { papel, hoje = hoj
     });
   }
 
-  async function alterarSituacao(programa) {
+  function alterarSituacao(programa) {
     const encerrar = programa.status !== "encerrado";
-    try {
-      await chamadas.alterarStatusDoPrograma(papel, programaId, encerrar ? "encerrado" : "ativo");
-    } catch (erro) {
-      avisar(erro?.detalhe || erro?.message || "Não foi possível alterar a situação do programa.");
-      return;
-    }
-    avisar(encerrar ? "Programa encerrado." : "Programa reaberto.");
-    await recarregar();
+    abrirFormulario({
+      titulo: encerrar ? "Encerrar programa" : "Reabrir programa",
+      aviso: el(
+        "p",
+        {},
+        encerrar
+          ? `Encerrar ${programa.nome}? Ele sai das listas de programas ativos. Dá para reabrir depois.`
+          : `Reabrir ${programa.nome}? Ele volta para as listas de programas ativos.`,
+      ),
+      campos: [],
+      botao: encerrar ? "Encerrar" : "Reabrir",
+      enviar: () => chamadas.alterarStatusDoPrograma(papel, programaId, encerrar ? "encerrado" : "ativo"),
+      aoConcluir: () => {
+        avisar(encerrar ? "Programa encerrado." : "Programa reaberto.");
+        recarregar();
+      },
+    });
   }
 
   function acoesDoPapel(programa, vigente) {
@@ -127,12 +140,16 @@ export function mostrarTelaDoPrograma(container, programaId, { papel, hoje = hoj
       rotulo: programa.status === "encerrado" ? "Reabrir programa" : "Encerrar programa",
       aoClicar: () => alterarSituacao(programa),
     };
+    const edicoes = [
+      { rotulo: "Editar programa", aoClicar: () => navegar(caminho(programaId, "/editar")) },
+      { rotulo: "Editar plano e metas", aoClicar: () => navegar(caminho(programaId, "/plano")) },
+    ];
     if (papel === "direcao") return acoes({ secundarias: [situacao] });
+    if (papel === "administracao") return acoes({ secundarias: edicoes });
     if (!coordenacao) return null;
     return acoes({
       secundarias: [
-        { rotulo: "Editar programa", aoClicar: () => navegar(caminho(programaId, "/editar")) },
-        { rotulo: "Editar plano e metas", aoClicar: () => navegar(caminho(programaId, "/plano")) },
+        ...edicoes,
         // Sem orçamento vigente, quem cria é o "Criar orçamento" da coluna de dinheiro.
         vigente ? { rotulo: "Editar orçamento", aoClicar: () => abrirOrcamento(vigente) } : null,
         situacao,
@@ -152,7 +169,7 @@ export function mostrarTelaDoPrograma(container, programaId, { papel, hoje = hoj
           { class: "programa__meta" },
           el("span", { class: "programa__meta-nome" }, meta.descricao),
           barraDeMeta(meta.percentual),
-          coordenacao
+          gerenciaNaGestao
             ? el(
                 "button",
                 {
@@ -194,6 +211,7 @@ export function mostrarTelaDoPrograma(container, programaId, { papel, hoje = hoj
   }
 
   function desenhar({ programa, painel, orcamentos, despesas }) {
+    if (programa?.nome) document.title = `MDCA · ${programa.nome}`;
     const vigente = Array.isArray(orcamentos) ? orcamentoVigente(orcamentos, programaId, hoje) : null;
     const dinheiro = veDinheiro
       ? el(
