@@ -798,3 +798,24 @@ h5, h6 { font-size: 11px; font-weight: 600; }
 .auditoria-quando{white-space:nowrap;font-variant-numeric:tabular-nums}
 .auditoria-paginas{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 16px}
 .auditoria-paginas .muted{margin-right:auto;font-size:12px}
+
+/* Turmas (§7.2): lista de uma linha por turma; participantes e fila de espera lado a lado. */
+.turma-lista, .turma-pessoas, .fila-lista { list-style: none; margin: 0; padding: 0; }
+.turma-linha { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--linha); }
+.turma-linha:last-child { border-bottom: 0; }
+.turma-linha small { display: block; color: var(--texto-suave); }
+.turma-vagas { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.turma-vagas--lotada { color: var(--texto-suave); }
+.turma-resumo { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.turma-colunas { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 22px; align-items: start; }
+.turma-pessoas li, .fila-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.turma-pessoas li:last-child, .fila-lista li:last-child { border-bottom: 0; }
+.turma-pessoas small { display: block; color: var(--texto-suave); }
+.fila-de-espera { background: var(--fundo-suave); border-radius: 8px; padding: 18px 20px; display: grid; gap: 10px; }
+.fila-de-espera h2 { margin: 0; }
+.fila-de-espera p { margin: 0; }
+.fila-lista li { justify-content: flex-start; }
+.fila-nome { flex: 1; }
+.posicao { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--fundo); border: 1px solid var(--linha); font-variant-numeric: tabular-nums; font-size: 13px; }
+.link-acao { justify-self: start; background: none; border: 0; padding: 0; color: var(--verde); text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 930px) { .turma-colunas { grid-template-columns: 1fr; } }

@@ -195,9 +195,8 @@ test("as Turmas de um programa real ficam dentro do programa, sem trocar de prog
   assert.equal($(".demo-banner"), null);
   assert.equal($("#main h1").textContent, "Turmas");
   assert.equal($("#main .tabs"), null);
-  // O programa já está definido pela página: o seletor fica escondido.
-  assert.equal($('#tela-api select[name="programa"]').value, "p-1");
-  assert.ok($('#tela-api select[name="programa"]').closest("[hidden]"));
+  // O programa já está definido pela página: não há seletor de programa.
+  assert.equal($('#tela-api select[name="programa"]'), null);
   assert.ok(chamadas.some((c) => c.url.includes("/gestao/programas/p-1/turmas")));
 });
 
@@ -228,8 +227,8 @@ test("Turmas carrega pela API por programa; turmas fictícias do protótipo segu
   await esperar();
 
   assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/programas/p-1/turmas")));
-  assert.equal($("#tela-api tbody a").textContent, "Oficina de arte");
-  assert.match($("#tela-api tbody").textContent, /2 de 2.*Turma lotada.*1 na espera/);
+  assert.equal($("#tela-api .turma-linha a").textContent, "Oficina de arte");
+  assert.match($("#tela-api .turma-linha").textContent, /Lotada · 1 na espera/);
   assert.equal($(".demo-banner"), null);
 
   await irPara("#/turmas/t1");
