@@ -93,7 +93,7 @@ test("rótulos e ícones de cada item", () => {
     programas: ["Programas", "projetos"],
     pessoas: ["Pessoas", "perfil"],
     atividades: ["Atividades", "calendario"],
-    alertas: ["Alertas", "sino"],
+    alertas: ["Acompanhamento", "sino"],
     despesas: ["Despesas", "lancamentos"],
     indicadores: ["Indicadores", "relatorios"],
     relatorios: ["Relatórios", "baixar"],

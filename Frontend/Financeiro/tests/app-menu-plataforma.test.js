@@ -40,7 +40,7 @@ test("coordenação: o menu da plataforma, com Despesas em #/despesas", async ()
   sessaoDeTeste({ papeis: ["coordenacao"] });
   const raiz = await abrir("#/despesas");
   assert.deepEqual(rotulos(raiz), [
-    "Início", "Programas", "Pessoas", "Atividades", "Alertas", "Despesas", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem", "Importação e piloto",
+    "Início", "Programas", "Pessoas", "Atividades", "Acompanhamento", "Despesas", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem", "Importação",
   ]);
   const href = (rotulo) => itens(raiz).find((a) => a.textContent.replace(/\d+$/, "") === rotulo).getAttribute("href");
   assert.equal(href("Início"), "../Gestao/#/inicio");
