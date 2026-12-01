@@ -38,6 +38,10 @@ const RESPOSTAS = [
   [/\/gestao\/indicadores/, { periodo: { inicio: "2026-11-01", fim: "2026-11-30", fechado: false }, totais: { pessoas_acompanhadas: 3, encontros_realizados: 4, presencas: 9, ausencias: 3, frequencia: 75, horas_de_atividades: 8, metas: 1, percentual_medio_das_metas: 63.3 }, programas: [{ programa_id: "p-1", nome: "Semear", identificador: "SEMEAR", numeros: { pessoas_acompanhadas: 3, encontros_realizados: 4, presencas: 9, ausencias: 3, frequencia: 75, horas_de_atividades: 8, metas: 1, percentual_medio_das_metas: 63.3 } }] }],
   [/\/gestao\/pendencias/, { periodo: { inicio: "2026-11-01", fim: "2026-11-30", fechado: false }, totais: { chamadas_sem_registro: 2, encontros_sem_evidencia: 1, autorizacoes_de_imagem_vencidas: 0, total: 3 }, programas: [] }],
   [/\/gestao\/atendimentos(\?|$)/, [{ id: "at-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", familia: "Família Oliveira", tipo: "psicologico", tipo_nome: "Psicológico", nivel_sigilo: "restrito", nivel_sigilo_nome: "Restrito", profissional_id: "rafael", profissional: "Rafael Nunes", data: "2026-11-28", modalidade: "individual", modalidade_nome: "Individual", total_de_versoes: 1, conteudo_restrito: true, atual: null, versoes: null }]],
+  [/\/gestao\/rede\/avisos$/, [{ id: "r-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", tipo_nome: "Encaminhamento", destino: "CRAS de referência", prazo_retorno: "2026-11-27", situacao: "retorno_vencido", retorno_vencido: true }]],
+  [/\/gestao\/rede(\?|$)/, [{ id: "r-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", familia: "Oliveira", tipo: "encaminhamento", tipo_nome: "Encaminhamento", data: "2026-11-01", prazo_retorno: "2026-11-27", situacao: "retorno_vencido", situacao_nome: "Retorno vencido", retorno_vencido: true, conteudo_restrito: false, destino: "CRAS de referência" }]],
+  [/\/gestao\/aprendizagem\/avisos$/, [{ id: "c-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", empresa: "Cooperativa Amanhã", fim: "2026-12-31", dias_para_terminar: 30, aviso_de_termino: true }]],
+  [/\/gestao\/aprendizagem\/contratos(\?|$)/, [{ id: "c-9", programa_id: "p-1", pessoa_id: "pe-lara", pessoa: "Lara Oliveira", empresa: "Cooperativa Amanhã", supervisor: "Paulo Ribeiro", funcao: "Aprendiz de atendimento", inicio: "2026-02-01", fim: "2026-12-31", horas_semanais: 20, teoricas: { previstas: 400, realizadas: 300, pendentes: 100 }, praticas: { previstas: 800, realizadas: 600, pendentes: 200 }, situacao: "vigente", situacao_nome: "Vigente", dias_para_terminar: 30, aviso_de_termino: true }]],
   [/\/gestao\/pessoas$/, [{ id: "pe-lara", nome: "Lara Oliveira", data_nascimento: "2013-05-12", programa_id: "p-1", programa: "Semear", nucleo_familiar: { id: "f-1", nome: "Oliveira" }, responsaveis: [], situacao: "ativo", autorizacao_imagem: "vigente" }]],
 ];
 globalThis.fetch = async (url, opcoes = {}) => {
@@ -68,7 +72,7 @@ test("abre no Início da coordenação, com o menu único da plataforma e sem o 
   assert.match($("#main h1").textContent, /^(Bom dia|Boa tarde|Boa noite), Ana$/);
   // Menu único (Shared/menu-plataforma.js): uma lista só, sem grupos, com os ícones do Financeiro.
   assert.equal(document.querySelectorAll(".lateral .lateral__grupo").length, 0);
-  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Alertas", "Despesas", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem", "Importação e piloto"]);
+  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Alertas", "Despesas", "Indicadores", "Relatórios", "Auditoria", "Aprendizagem", "Importação"]);
   assert.ok($('.lateral__item[href="#/inicio"] svg.icone'));
   assert.equal($('.lateral__item[aria-current="page"] span').textContent, "Início");
   assert.equal($(".demo-banner"), null);
@@ -335,7 +339,7 @@ test("na administração, o menu tem tudo da Gestão e Contas, sem Despesas", as
   $('[data-action="persona:admin"]').click();
   await esperar();
 
-  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Alertas", "Indicadores", "Relatórios", "Auditoria", "Contas", "Aprendizagem", "Importação e piloto"]);
+  assert.deepEqual(menu(), ["Início", "Programas", "Pessoas", "Atividades", "Alertas", "Indicadores", "Relatórios", "Auditoria", "Contas", "Aprendizagem", "Importação"]);
   assert.equal($('.lateral__item[href="../Admin/"] span').textContent, "Contas");
 });
 
@@ -359,4 +363,84 @@ test("Atendimentos carrega pela API: a coordenação vê só a lista, sem abrir 
   await irPara("#/atendimentos/r1");
   assert.ok($(".demo-banner"));
   assert.equal($("#tela-api"), null);
+});
+
+test("Rede de proteção carrega pela API; o registro fictício do protótipo segue na demonstração (T-67)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:coord"]').click();
+  await esperar();
+  chamadas.length = 0;
+  await irPara("#/rede");
+  await esperar();
+
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/rede")));
+  assert.equal($("#tela-api tbody tr").className, "linha-vencida");
+  assert.equal($(".demo-banner"), null);
+  // A coordenação consulta sem registrar: sem o botão de novo registro e sem os avisos da rede.
+  assert.equal($('#main a[href="#/rede/novo"]'), null);
+  assert.ok(!chamadas.some((c) => c.url.endsWith("/gestao/rede/avisos")));
+  await irPara("#/rede/novo");
+  assert.equal($("#main h1").textContent, "Acesso restrito");
+
+  await irPara("#/rede/e1");
+  assert.ok($(".demo-banner"));
+  assert.equal($("#tela-api"), null);
+});
+
+test("na administração, os retornos vencidos da rede vêm da API e a administração registra na rede (T-67)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:admin"]').click();
+  await esperar();
+  await irPara("#/inicio");
+  await esperar();
+
+  // Quem acompanha a rede busca os retornos vencidos (o contador do item Alertas da
+  // assistente social, spec §5); a administração não tem contador no menu.
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/rede/avisos")));
+
+  await irPara("#/rede");
+  await esperar();
+  assert.ok($('#main a[href="#/rede/novo"]'));
+});
+
+test("Aprendizagem carrega pela API e o contrato perto do fim vira contador no item Aprendizagem da coordenação (T-70)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:coord"]').click();
+  await esperar();
+  await irPara("#/inicio");
+  await esperar();
+
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/aprendizagem/avisos")));
+  // Pendência como contador no item de quem resolve (spec §5): o contrato conta em
+  // Aprendizagem, não em Alertas.
+  const contador = $('.lateral__item[href*="aprendizagem"] .lateral__contador');
+  assert.equal(contador.hidden, false);
+  assert.equal(contador.textContent, "1");
+
+  chamadas.length = 0;
+  await irPara("#/aprendizagem");
+  await esperar();
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/aprendizagem/contratos")));
+  assert.equal($("#tela-api tbody tr").className, "linha-termino");
+  assert.ok($('#main a[href="#/aprendizagem/novo"]'));
+  assert.equal($(".demo-banner"), null);
+
+  await irPara("#/aprendizagem/c1");
+  assert.ok($(".demo-banner"));
+  assert.equal($("#tela-api"), null);
+});
+
+test("a direção consulta a Aprendizagem sem cadastrar e sem os avisos de término (T-70)", async () => {
+  await irPara("#/inicio");
+  $('[data-action="persona:director"]').click();
+  await esperar();
+  chamadas.length = 0;
+  await irPara("#/aprendizagem");
+  await esperar();
+
+  assert.ok(chamadas.some((c) => c.url.endsWith("/gestao/aprendizagem/contratos")));
+  assert.equal($('#main a[href="#/aprendizagem/novo"]'), null);
+  assert.ok(!chamadas.some((c) => c.url.endsWith("/gestao/aprendizagem/avisos")));
+  await irPara("#/aprendizagem/novo");
+  assert.equal($("#main h1").textContent, "Acesso restrito");
 });

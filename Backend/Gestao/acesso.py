@@ -43,6 +43,10 @@ Atendimentos técnicos (US-07): a equipe técnica do programa (assistência soci
 psicologia) registra e lê os registros da equipe técnica; o registro restrito (todo
 psicológico) abre só para quem o registrou e para a administração. A coordenação vê só a
 lista, sem o conteúdo.
+
+Aprendizagem profissional (US-09): a coordenação e a administração cadastram contratos,
+registram horas e recebem o aviso de término; a direção consulta todos os programas e a
+assistência social, os programas em que tem vínculo.
 """
 
 from dataclasses import dataclass
@@ -110,6 +114,14 @@ SEM_ACESSO_A_ATENDIMENTOS = "Seu perfil não tem acesso aos atendimentos técnic
 SEM_ACESSO_AO_CONTEUDO_DO_ATENDIMENTO = "Atendimento restrito: só o profissional responsável abre o conteúdo."
 SEM_PERMISSAO_PARA_REGISTRAR_ATENDIMENTO = "Seu perfil não registra este tipo de atendimento neste programa."
 SEM_PERMISSAO_PARA_EDITAR_ATENDIMENTO = "Só a equipe técnica do programa edita atendimentos."
+
+# Aprendizagem profissional (US-09): como no protótipo, a coordenação cadastra e edita os
+# contratos e registra as horas, e recebe o aviso de término (60 dias); a administração
+# também. A direção consulta todos os programas, e a assistência social consulta os
+# programas em que tem vínculo. Educadores e psicólogos não acessam.
+PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM = {"assistente_social"}
+SEM_ACESSO_A_APRENDIZAGEM = "Seu perfil não acompanha a aprendizagem deste programa."
+SEM_PERMISSAO_PARA_GERENCIAR_APRENDIZAGEM = "Seu perfil consulta a aprendizagem, mas não cadastra contratos nem registra horas."
 
 
 @dataclass(frozen=True)
@@ -774,6 +786,8 @@ def _negar_atendimento(conexao, usuario_id, *, alvo_id, programa_id, operacao, d
 
 
 def verificar_acesso_aos_atendimentos(
+
+def verificar_acesso_a_aprendizagem(
     conexao: Connection,
     usuario_id: str,
     programa_id: str,
@@ -814,3 +828,55 @@ def programas_com_atendimentos_visiveis(
     if globais & PAPEIS_QUE_LISTAM_OS_ATENDIMENTOS_DE_TODOS:
         return None
     return _programas_com_vinculo_de_papel(conexao, usuario_id, PAPEIS_DA_EQUIPE_TECNICA, hoje)
+
+    gerenciar: bool = False,
+    alvo_id: Optional[str] = None,
+    requisicao: Optional[Request] = None,
+    hoje: Optional[date] = None,
+) -> Acesso:
+    """Quem consulta e quem cadastra contratos e registra horas da aprendizagem (US-09)."""
+    if not programa_existe(conexao, programa_id):
+        raise HTTPException(status_code=404, detail=PROGRAMA_NAO_ENCONTRADO)
+    papeis = papeis_do_usuario(conexao, usuario_id, programa_id, hoje or date.today())
+    if papeis is None:
+        consulta = gerencia = False
+    else:
+        globais, no_programa = papeis
+        gerencia = bool(globais & PAPEIS_QUE_GERENCIAM_TODOS)
+        consulta = (
+            gerencia
+            or bool(globais & PAPEIS_QUE_CONSULTAM_TODOS)
+            or bool(no_programa & PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM)
+        )
+    if not (gerencia if gerenciar else consulta):
+        operacao = "gerenciar_aprendizagem" if gerenciar else "consultar_aprendizagem"
+        _registrar_negacao(
+            conexao,
+            usuario_id,
+            alvo_tipo="contrato_aprendizagem" if alvo_id else "programa",
+            alvo_id=alvo_id or programa_id,
+            operacao=operacao,
+            descricao="Tentativa de acessar a aprendizagem sem permissão",
+            requisicao=requisicao,
+        )
+        detalhe = SEM_PERMISSAO_PARA_GERENCIAR_APRENDIZAGEM if gerenciar and consulta else SEM_ACESSO_A_APRENDIZAGEM
+        raise HTTPException(status_code=403, detail=detalhe)
+    return Acesso(usuario_id=usuario_id, programa_id=programa_id, pode_gerenciar=gerencia)
+
+
+def programas_com_aprendizagem_visivel(
+    conexao: Connection, usuario_id: str, hoje: Optional[date] = None
+) -> Optional[List[str]]:
+    """Programas cuja aprendizagem o usuário consulta; ``None`` quando são todos."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id)
+    if globais is None:
+        return []
+    if globais & PAPEIS_QUE_CONSULTAM_TODOS:
+        return None
+    return _programas_com_vinculo_de_papel(conexao, usuario_id, PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM, hoje)
+
+
+def recebe_avisos_da_aprendizagem(conexao: Connection, usuario_id: str) -> bool:
+    """O aviso de término de contrato é da coordenação (e da administração)."""
+    globais = _ativo_e_papeis_globais(conexao, usuario_id)
+    return bool(globais and globais & PAPEIS_QUE_GERENCIAM_TODOS)

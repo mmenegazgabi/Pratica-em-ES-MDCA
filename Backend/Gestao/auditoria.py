@@ -110,6 +110,9 @@ ROTULOS = {
     "rede_registrada": "Registrou ação da rede de proteção",
     "consulta_rede": "Consultou registro da rede de proteção",
     "retorno_rede_registrado": "Registrou retorno da rede de proteção",
+    "contrato_aprendizagem_cadastrado": "Cadastrou contrato de aprendizagem",
+    "contrato_aprendizagem_editado": "Editou contrato de aprendizagem",
+    "jornada_aprendizagem_registrada": "Registrou horas de aprendizagem",
     ACESSO_NEGADO: "Acesso negado",
 }
 
@@ -132,6 +135,7 @@ ALVOS = {
     "alerta": "Alerta de infrequência",
     "registro_rede": "Registro da rede de proteção",
     "atendimento": "Atendimento",
+    "contrato_aprendizagem": "Contrato de aprendizagem",
 }
 
 

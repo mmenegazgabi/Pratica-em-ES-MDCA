@@ -188,6 +188,24 @@ relato na descrição.
 Na trajetória da pessoa, quem vê o cadastro vê que houve o acompanhamento da rede; a
 situação, as providências e o retorno só aparecem para quem pode abrir aquele registro.
 
+### Aprendizagem profissional (US-09)
+
+Contratos de aprendizagem com empresa parceira, horas teóricas e práticas e o aviso de
+término. Como no protótipo, quem cuida dos contratos é a coordenação.
+
+| Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
+|---|---|---|---|---|---|---|
+| Listar e abrir contratos, com o painel de horas | Todos | — | Programa | — | Todos | Todos |
+| Cadastrar e editar contrato e registrar horas | Todos | — | — | — | — | Todos |
+| Receber o aviso de término (60 dias) | Todos | — | — | — | — | Todos |
+
+Rotas: `GET`/`POST /gestao/aprendizagem/contratos`, `GET`/`PATCH …/contratos/{id}`,
+`POST …/contratos/{id}/jornadas`, `GET /gestao/aprendizagem/avisos` e
+`GET /gestao/aprendizagem/empresas`. O cadastro e a edição do contrato e o registro de
+horas ficam na auditoria (`contrato_aprendizagem_cadastrado`,
+`contrato_aprendizagem_editado`, `jornada_aprendizagem_registrada`), sem nome de pessoa na
+descrição.
+
 ### Programas e plano de ação (US-02)
 
 | Ação | Coordenação | Educador | Assist. social | Psicólogo | Direção | Administração |
@@ -257,6 +275,7 @@ PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS = {"administracao"}
 PAPEIS_QUE_CADASTRAM_PESSOAS = {"assistente_social"}
 PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_CADASTRAM_PROGRAMAS = {"administracao", "coordenacao"}
+PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM = {"assistente_social"}
 PAPEIS_QUE_CONSULTAM_TODOS = {"administracao", "coordenacao", "direcao"}
 PAPEIS_QUE_EMITEM_RELATORIOS = {"administracao", "coordenacao"}
 PAPEIS_QUE_EMITEM_SO_RELATORIOS_EXTERNOS = {"direcao"}
@@ -268,7 +287,8 @@ PAPEIS_QUE_VEEM_FINANCEIRO_DE_TODOS = {"administracao", "coordenacao", "direcao"
 ```
 
 Os conjuntos `PAPEIS_DA_EQUIPE_TECNICA`, `PAPEIS_QUE_ACOMPANHAM_ALERTAS`,
-`PAPEIS_QUE_ACOMPANHAM_A_REDE`, `PAPEIS_QUE_CADASTRAM_PESSOAS` e
+`PAPEIS_QUE_ACOMPANHAM_A_REDE`, `PAPEIS_QUE_CADASTRAM_PESSOAS`,
+`PAPEIS_QUE_CONSULTAM_A_APRENDIZAGEM` e
 `PAPEIS_QUE_REGISTRAM_ATIVIDADES` valem só para vínculos;
 na rede, os papéis da conta entram por `PAPEIS_QUE_ACOMPANHAM_A_REDE_DE_TODOS` e
 `PAPEIS_QUE_CONSULTAM_A_REDE_DE_TODOS`; a coordenação e a

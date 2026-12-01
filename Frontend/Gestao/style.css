@@ -894,3 +894,15 @@ h5, h6 { font-size: 11px; font-weight: 600; }
 .indicador-programa__numeros > div { display: flex; align-items: center; gap: 10px; }
 .indicador-programa small { display: block; }
 @media (max-width: 760px) { .indicadores-totais, .indicador-programa__numeros { grid-template-columns: 1fr 1fr; } }
+
+/* Rede de proteção (T-67): o encaminhamento com o retorno vencido fica em destaque na lista. */
+tr.linha-vencida td { background: var(--rejeitado-fundo); }
+tr.linha-vencida td:first-child { box-shadow: inset 3px 0 0 var(--rejeitado-texto); }
+.texto-vencido { color: var(--rejeitado-texto); font-weight: 500; }
+.rede-busca { min-width: 220px; }
+@media (max-width: 580px) { .rede-busca { min-width: 0; } }
+
+/* Aprendizagem (T-70): o contrato a até 60 dias do fim fica em destaque na lista. */
+tr.linha-termino td { background: var(--pendente-fundo); }
+tr.linha-termino td:first-child { box-shadow: inset 3px 0 0 var(--pendente-texto); }
+.texto-termino { color: var(--pendente-texto); font-weight: 500; }

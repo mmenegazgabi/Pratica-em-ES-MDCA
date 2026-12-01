@@ -20,6 +20,7 @@ Gestao/
   usuarios.py     # usuários e papéis da plataforma (só consulta)
   rede.py         # rede de proteção: visitas, encaminhamentos e providências (US-08)
   atendimentos.py # atendimentos técnicos com sigilo por padrão e versões (US-07)
+  aprendizagem.py # aprendizagem profissional: contratos, empresas parceiras e jornadas (US-09)
   routers/        # rotas FastAPI, todas com prefixo /gestao
     __init__.py   # junta todos os routers de Gestão num só
   tests/          # testes do módulo, rodados pelo job backend-gestao do CI
@@ -166,6 +167,46 @@ Regras:
   na resposta).
 - `situacao` é calculada no dia: `concluido` (há retorno), `retorno_vencido` (prazo
   passou sem retorno), `aguardando_retorno` (ainda no prazo) ou `registrado` (sem prazo).
+  O prazo vale até o fim do dia: o registro vence no dia seguinte.
+- A tela é a Rede de proteção da Gestão (`Frontend/Gestao/telas/rede.js`, T-67). O
+  retorno vencido fica em destaque na lista, e `GET /gestao/rede/avisos` alimenta as
+  notificações e a Visão geral de quem registrou.
+- Os critérios da US-08 (T-68) estão em `tests/test_gestao_us08_criterios.py`.
+
+### Aprendizagem profissional (US-09)
+
+Contratos de aprendizagem com empresa parceira e o registro das horas teóricas e práticas
+(tabelas `empresas_parceiras`, `contratos_aprendizagem` e `jornadas_aprendizagem`, T-69).
+Quem pode está em `docs/permissoes-gestao.md`: a coordenação e a administração cadastram,
+editam e registram horas; a direção consulta todos os programas e a assistência social,
+os programas em que tem vínculo.
+
+| Rota | O que faz |
+|---|---|
+| `GET /gestao/aprendizagem/contratos` | Contratos dos programas que a pessoa consulta, com o painel de horas. Os que terminam antes vêm primeiro e os encerrados por último. Filtros: `programa_id`, `pessoa_id` e `situacao` (`a_iniciar`, `vigente`, `encerrado`) |
+| `POST /gestao/aprendizagem/contratos` | Cadastra: `pessoa_id`, `empresa` (nome), `supervisor`, `funcao`, `inicio`, `fim`, `horas_semanais`, `horas_teoricas_previstas` e `horas_praticas_previstas`, todos obrigatórios |
+| `GET /gestao/aprendizagem/contratos/{id}` | Contrato com o painel e as jornadas, da mais recente para a mais antiga |
+| `PATCH /gestao/aprendizagem/contratos/{id}` | Troca os dados do contrato (todos os campos de novo; a pessoa e o programa não mudam) |
+| `POST /gestao/aprendizagem/contratos/{id}/jornadas` | Horas realizadas numa data: `data`, `horas_teoricas`, `horas_praticas` e `observacao` opcional. Devolve o painel atualizado |
+| `GET /gestao/aprendizagem/avisos` | Contratos a até 60 dias do fim (o aviso de término, só para a coordenação e a administração) |
+| `GET /gestao/aprendizagem/empresas` | Empresas parceiras já cadastradas |
+
+Regras:
+
+- Campo obrigatório faltando ou só com espaços responde **400** (`campos_obrigatorios`,
+  com a lista em `campos`); fim igual ou antes do início e horas zeradas também.
+- A empresa é informada pelo nome e reaproveitada quando já existe, sem diferenciar
+  maiúsculas nem espaços nas pontas.
+- O contrato fica no programa que a pessoa tem na hora do cadastro.
+- Cada jornada tem horas teóricas e/ou práticas (no máximo 24 no dia), numa data dentro
+  da vigência e nunca no futuro.
+- Painel: `previstas`, `realizadas` (soma das jornadas) e `pendentes` (o que falta, nunca
+  negativo), em `teoricas` e `praticas`.
+- `situacao` é calculada no dia. `aviso_de_termino` vale do dia em que faltam 60 dias até
+  o último dia do contrato (61 dias: ainda não).
+- Cadastro, edição e registro de horas ficam na auditoria, com a descrição "Contrato de
+  aprendizagem · Programa", sem nome de pessoa.
+- Os critérios da US-09 (T-71) estão em `tests/test_gestao_us09_criterios.py`.
 
 ### Auditoria (US-13)
 

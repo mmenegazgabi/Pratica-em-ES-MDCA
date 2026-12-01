@@ -33,7 +33,7 @@ const ITENS = {
   contas: { rotulo: "Contas", icone: "perfil", destino: () => ({ modulo: "admin", caminho: "", ativoEm: ["contas"] }) },
   // Telas de demonstração, nos menus onde aparecem hoje.
   aprendizagem: { rotulo: "Aprendizagem", icone: "lancamentos", destino: () => gestao("aprendizagem") },
-  importacao: { rotulo: "Importação e piloto", icone: "importar", destino: () => gestao("importacao") },
+  importacao: { rotulo: "Importação", icone: "importar", destino: () => gestao("importacao") },
   atendimentos: { rotulo: "Atendimentos", icone: "sino", destino: () => gestao("atendimentos", ["atendimentos", "rede"]) },
 };
 
@@ -55,7 +55,7 @@ const INICIO_DO_VOLUNTARIO = { modulo: "financeiro", caminho: "#/inicio", ativoE
 
 // Pendência só como contador no item do papel que a resolve.
 const CONTADOR_DO_PAPEL = {
-  coordenacao: ["alertas", "despesas"], // despesas: aguardando aprovação
+  coordenacao: ["alertas", "despesas", "aprendizagem"], // despesas: aguardando aprovação; aprendizagem: contratos a até 60 dias do fim
   assistente_social: ["alertas"],
   voluntario_financeiro: ["despesas"], // despesas: a conciliar
 };
@@ -74,7 +74,7 @@ function hrefPara({ modulo, caminho }, moduloAtual) {
 /**
  * Itens do menu de `papel` (id da plataforma: "coordenacao"…), vistos do `modulo`
  * ("gestao", "financeiro" ou "admin"). `atual` é a seção (Gestão), a tela (Financeiro)
- * ou "contas" (Administração) aberta. `contadores` ({alertas?, despesas?}) só aparecem
+ * ou "contas" (Administração) aberta. `contadores` ({alertas?, despesas?, aprendizagem?}) só aparecem
  * nos itens do papel que resolve a pendência.
  * Cada item: {id, rotulo, href, ativo, icone, contador?}.
  */
