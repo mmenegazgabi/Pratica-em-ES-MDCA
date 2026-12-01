@@ -23,7 +23,7 @@ export function filtrarAuditoria(registros, texto) {
   const busca = String(texto || "").trim().toLowerCase();
   if (!busca) return registros;
   return registros.filter((r) =>
-    [r.quem, r.acao, r.alvo, r.modulo ? rotuloDoModulo(r.modulo) : ""].some((campo) => String(campo ?? "").toLowerCase().includes(busca)),
+    [r.quem, r.acao, r.alvo, r.modulo ? rotuloDoModulo(r.modulo) : "", ...Object.values(fraseDoEvento(r))].some((campo) => String(campo ?? "").toLowerCase().includes(busca)),
   );
 }
 

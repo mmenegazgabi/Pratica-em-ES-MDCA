@@ -188,3 +188,58 @@ test("sem registros e sem permissão", async () => {
   });
   assert.match(container.textContent, /Acesso restrito/);
 });
+
+test("chips trocados rápido: a resposta lenta do primeiro não sobrescreve o segundo", async () => {
+  const lentas = [];
+  await mostrarAuditoria(container, {
+    listar: (filtros) => {
+      consultas.push(filtros);
+      if (filtros.modulo === "todos") return Promise.resolve(pagina());
+      return new Promise((resolver) => lentas.push(() => resolver(pagina(EVENTOS.filter((e) => e.modulo === filtros.modulo)))));
+    },
+  });
+  await esperar();
+  chip("Gestão").click();
+  chip("Financeiro").click();
+  lentas[1](); // Financeiro responde primeiro
+  await esperar();
+  lentas[0](); // Gestão chega tarde
+  await esperar();
+  assert.equal(chip("Financeiro").getAttribute("aria-pressed"), "true");
+  assert.deepEqual([...container.querySelectorAll("#auditoria-lista li")].map((li) => li.dataset.modulo), ["financeiro"]);
+  // a busca usa a página mais recente
+  const busca = $("#auditoria-busca");
+  busca.value = "paula";
+  busca.dispatchEvent(new window.Event("input"));
+  assert.match(container.textContent, /Nenhuma ação desta página corresponde/);
+});
+
+test("a busca acha pela frase e pelo detalhe que aparecem na linha", async () => {
+  await abrir();
+  const busca = $("#auditoria-busca");
+  const codigos = () => [...container.querySelectorAll("#auditoria-lista li")].map((li) => li.dataset.codigo);
+  busca.value = "aprovou a despesa";
+  busca.dispatchEvent(new window.Event("input"));
+  assert.deepEqual(codigos(), ["aprovar_lancamento"]);
+  busca.value = "entrou no sistema";
+  busca.dispatchEvent(new window.Event("input"));
+  assert.deepEqual(codigos(), ["login"]);
+  busca.value = "R$ 180,00 · Semear";
+  busca.dispatchEvent(new window.Event("input"));
+  assert.deepEqual(codigos(), ["aprovar_lancamento"]);
+});
+
+test("datas invertidas: o chip clicado não muda enquanto a consulta não acontece", async () => {
+  await abrir();
+  $("#auditoria-periodo").value = "datas";
+  $("#auditoria-periodo").dispatchEvent(new window.Event("change"));
+  await esperar();
+  $("#auditoria-desde").value = "2026-11-30";
+  $("#auditoria-ate").value = "2026-11-01";
+  const antes = consultas.length;
+  chip("Gestão").click();
+  await esperar();
+  assert.equal(consultas.length, antes);
+  assert.equal(chip("Tudo").getAttribute("aria-pressed"), "true");
+  assert.equal(chip("Gestão").getAttribute("aria-pressed"), "false");
+});

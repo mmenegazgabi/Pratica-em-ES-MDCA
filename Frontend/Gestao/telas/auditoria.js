@@ -112,7 +112,7 @@ export function mostrarAuditoria(container, { listar = api.listarAuditoria, hoje
     );
   }
 
-  function consultar() {
+  function consultar(modulo = estado.modulo) {
     const escolhendo = periodo.value === "datas";
     desde.hidden = ate.hidden = !escolhendo;
     const { desde: de, ate: ateData } = periodoEscolhido(periodo.value, hoje, { desde: desde.value, ate: ate.value });
@@ -122,19 +122,16 @@ export function mostrarAuditoria(container, { listar = api.listarAuditoria, hoje
       return null;
     }
     aviso.hidden = true;
-    Object.assign(estado, { desde: de, ate: ateData });
+    Object.assign(estado, { modulo, desde: de, ate: ateData });
+    for (const chip of chips) chip.setAttribute("aria-pressed", String(chip.dataset.modulo === modulo));
     return irPara(1);
   }
 
   function escolherModulo(valor) {
-    estado.modulo = valor;
-    for (const chip of chips) chip.setAttribute("aria-pressed", String(chip.dataset.modulo === valor));
-    return consultar();
+    return consultar(valor);
   }
 
-  periodo.addEventListener("change", consultar);
-  desde.addEventListener("change", consultar);
-  ate.addEventListener("change", consultar);
+  for (const campo of [periodo, desde, ate]) campo.addEventListener("change", () => consultar());
   busca.addEventListener("input", desenhar);
   const filtros = el(
     "div",

@@ -102,17 +102,28 @@ export function acessoRestrito(erro, tentarDeNovo) {
   return [...PEDE_IDENTIFICACAO, ERROS.SESSAO_EXPIRADA].includes(erro.tipo) ? sessaoExpirada(erro) : semPermissao(erro);
 }
 
+// Chamada mais recente por container: respostas de chamadas antigas não escrevem nada.
+const ultimaChamada = new WeakMap();
+
 /**
  * Carrega dados da API dentro de `container`: `buscar()` chama a API e `mostrar(dados)`
  * devolve o nó da tela. Se o usuário já saiu da tela quando a resposta chega, nada muda.
+ * Só a chamada mais recente para o mesmo container escreve nele (nem `mostrar` roda nas
+ * antigas): uma resposta lenta não sobrescreve a de uma consulta posterior.
  */
 export function carregarNaTela(container, buscar, mostrar) {
   async function tentar() {
+    const minha = Symbol("chamada");
+    ultimaChamada.set(container, minha);
+    const atual = () => ultimaChamada.get(container) === minha;
     container.replaceChildren(carregando());
     let conteudo;
     try {
-      conteudo = mostrar(await buscar());
+      const dados = await buscar();
+      if (!atual()) return;
+      conteudo = mostrar(dados);
     } catch (e) {
+      if (!atual()) return;
       const erro = e instanceof ErroApi ? e : new ErroApi(ERROS.FALHA);
       conteudo = ehRestrito(erro) ? acessoRestrito(erro, tentar) : falha(erro, tentar);
     }
