@@ -194,8 +194,10 @@ export async function requisitar(caminho, { metodo = "GET", dados, formulario, a
  * Chamada à API do Financeiro pela Gestão (menu único): mesmo cliente e mesma sessão,
  * com o papel em uso em `X-Papel-Usuario`, que o Financeiro exige.
  */
-export function requisitarFinanceiro(caminho, { papel, metodo = "GET", dados, formulario, arquivo = false } = {}) {
-  return requisitar(caminho, { papel, metodo, dados, formulario, arquivo });
+export function requisitarFinanceiro(caminho, { papel, metodo = "GET", dados, formulario, arquivo = false, tempoLimite = TEMPO_LIMITE_MS } = {}) {
+  // Sem papel o Financeiro recusa a chamada: é erro de programação, não de rede.
+  if (!papel) return Promise.reject(new Error("requisitarFinanceiro precisa do papel em uso."));
+  return requisitar(caminho, { papel, metodo, dados, formulario, arquivo, tempoLimite });
 }
 
 /** "?a=1&b=2" sem os filtros vazios; "" sem nenhum. */

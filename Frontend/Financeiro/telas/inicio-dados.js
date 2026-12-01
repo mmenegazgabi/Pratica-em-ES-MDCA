@@ -97,6 +97,19 @@ export function montarPendencias(papel, dados, agora = new Date()) {
   return { total: secoes.reduce((soma, s) => soma + s.itens.length, 0), secoes };
 }
 
+// Contador do item Despesas no menu: só a pendência que o papel resolve ali
+// (coordenação aprova, voluntário concilia). Alertas de orçamento ficam fora.
+const SECAO_DO_CONTADOR = {
+  coordenacao: aguardandoAprovacao,
+  voluntario_financeiro: aprovadosSemConciliacao,
+};
+
+/** Número do contador de Despesas no menu do `papel` (0 para quem não tem contador). */
+export function contagemDoMenu(papel, dados, agora = new Date()) {
+  const montar = SECAO_DO_CONTADOR[papel];
+  return montar ? montar(dados, agora).itens.length : 0;
+}
+
 /** Painel da direção (GET /dashboard/projetos): ativos primeiro, por nome, e o total. */
 export function painelDaDirecao(resumo) {
   const linhas = [...resumo].sort((a, b) => (a.status === "encerrado") - (b.status === "encerrado") || String(a.nome).localeCompare(String(b.nome), "pt-BR"));

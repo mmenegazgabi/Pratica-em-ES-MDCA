@@ -23,7 +23,8 @@ test("coordenação vê pendências, ação navega e contador é atualizado", as
   await mostrar(container(), { parametros: {}, sessao: { papel: "coordenacao", nome: "Luana Ferraz" }, navegar: (h) => destinos.push(h) });
   assert.match(container().querySelector("h1").textContent, /^(Bom dia|Boa tarde|Boa noite), Luana$/);
   assert.match(container().textContent, /2 itens precisam de você/);
-  assert.equal(document.querySelector("[data-contador]").textContent, "2");
+  // O contador do menu fica em Despesas: só a despesa aguardando aprovação, sem o alerta de orçamento.
+  assert.equal(document.querySelector("[data-contador]").textContent, "1");
   container().querySelector("button").click();
   assert.equal(destinos[0], "#/lancamentos?status=pendente&abrir=l1");
 });

@@ -3,7 +3,7 @@ import { el, limpar } from "../base/dom.js";
 import { definirContador } from "../base/contador.js";
 import { formatarMoeda } from "../base/formatar.js";
 import { listarLancamentos, listarOrcamentos, resumoDosProjetos } from "../base/api.js";
-import { montarPendencias, painelDaDirecao } from "./inicio-dados.js";
+import { contagemDoMenu, montarPendencias, painelDaDirecao } from "./inicio-dados.js";
 
 const COM_LANCAMENTOS = ["coordenacao", "voluntario_financeiro"];
 const COM_ORCAMENTOS = ["coordenacao", "direcao", "voluntario_financeiro"];
@@ -110,7 +110,7 @@ function carregarDados(papel) {
 export async function atualizarContadorDePendencias(papel) {
   const [lancamentos, orcamentos] = await carregarDados(papel);
   if (falhou(lancamentos) || falhou(orcamentos)) return;
-  definirContador(montarPendencias(papel, { lancamentos: lancamentos.corpo, orcamentos: orcamentos.corpo}, new Date()).total);
+  definirContador(contagemDoMenu(papel, { lancamentos: lancamentos.corpo, orcamentos: orcamentos.corpo }, new Date()));
 }
 
 export async function mostrar(container, { sessao, navegar }) {
@@ -128,7 +128,7 @@ export async function mostrar(container, { sessao, navegar }) {
   }
 
   const { total, secoes } = montarPendencias(sessao.papel, { lancamentos: lancamentos.corpo, orcamentos: orcamentos.corpo}, agora);
-  definirContador(total);
+  definirContador(contagemDoMenu(sessao.papel, { lancamentos: lancamentos.corpo, orcamentos: orcamentos.corpo }, agora));
 
   const resumo = total === 0 ? "Nada pendente" : total === 1 ? "1 item precisa de você" : `${total} itens precisam de você`;
   limpar(container).append(

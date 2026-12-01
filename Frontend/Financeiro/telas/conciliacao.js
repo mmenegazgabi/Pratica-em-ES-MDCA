@@ -6,7 +6,7 @@ import { definirContador } from "../base/contador.js";
 import { formatarDataCurta, formatarMoeda } from "../base/formatar.js";
 import { nomeDoAutor } from "../base/sessao.js";
 import { conciliarLancamento, importarExtrato, listarExtrato, listarLancamentos, listarOrcamentos } from "../base/api.js";
-import { montarPendencias } from "./inicio-dados.js";
+import { contagemDoMenu } from "./inicio-dados.js";
 import { falhou, mensagemDeErro } from "./orcamento-dialogo.js";
 import { LIMITE_ARQUIVO_EXTRATO, aprovadosEmAberto, diasEmAberto, mensagemDaImportacao, mesmoValor, valorDoExtrato, valoresDiferentes } from "./conciliacao-dados.js";
 
@@ -58,7 +58,7 @@ export async function mostrar(container, { sessao }) {
     orcamentos = o.corpo;
     extratoOk = !falhou(e) && Array.isArray(e.corpo);
     extrato = extratoOk ? e.corpo : [];
-    definirContador(montarPendencias(sessao.papel, { lancamentos, orcamentos }).total);
+    definirContador(contagemDoMenu(sessao.papel, { lancamentos, orcamentos }));
     return true;
   }
 

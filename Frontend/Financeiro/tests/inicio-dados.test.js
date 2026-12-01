@@ -2,7 +2,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { montarPendencias, painelDaDirecao } from "../telas/inicio-dados.js";
+import { contagemDoMenu, montarPendencias, painelDaDirecao } from "../telas/inicio-dados.js";
 
 const AGORA = new Date("2026-10-27T15:00:00Z");
 
@@ -111,5 +111,23 @@ describe("painelDaDirecao", () => {
 
   test("lista vazia", () => {
     assert.deepEqual(painelDaDirecao([]), { linhas: [], total: { orcado: 0, realizado: 0, saldo: 0 } });
+  });
+});
+
+describe("contagemDoMenu (contador do item Despesas)", () => {
+  test("coordenação: só as despesas aguardando aprovação, sem os alertas de orçamento", () => {
+    const umaDeCada = { lancamentos: [lancamentos[0]], orcamentos: [orcamentos[0]] };
+    assert.equal(montarPendencias("coordenacao", umaDeCada, AGORA).total, 2);
+    assert.equal(contagemDoMenu("coordenacao", umaDeCada, AGORA), 1);
+    assert.equal(contagemDoMenu("coordenacao", dados, AGORA), 2);
+  });
+
+  test("voluntário: os aprovados a conciliar", () => {
+    assert.equal(contagemDoMenu("voluntario_financeiro", dados, AGORA), 2);
+  });
+
+  test("direção e educador não têm contador", () => {
+    assert.equal(contagemDoMenu("direcao", dados, AGORA), 0);
+    assert.equal(contagemDoMenu("educador", dados, AGORA), 0);
   });
 });

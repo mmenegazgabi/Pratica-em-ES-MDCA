@@ -5,7 +5,7 @@ import { definirContador } from "../base/contador.js";
 import { formatarData, formatarDataCurta, formatarMoeda } from "../base/formatar.js";
 import { nomeDoAutor } from "../base/sessao.js";
 import { aprovarLancamento, baixarArquivo, listarLancamentos, listarOrcamentos, obterLancamento, rejeitarLancamento } from "../base/api.js";
-import { montarPendencias } from "./inicio-dados.js";
+import { contagemDoMenu } from "./inicio-dados.js";
 import { contarPorStatus, MOTIVO_MAXIMO, ordenarParaAba, saldoAposAprovar, validarMotivo } from "./lancamentos-dados.js";
 
 const ABAS = [
@@ -60,7 +60,7 @@ export async function mostrar(container, { parametros = {}, sessao, navegar }) {
     if (falhou(l) || falhou(o)) return false;
     lancamentos = l.corpo;
     orcamentos = o.corpo;
-    definirContador(montarPendencias(sessao.papel, { lancamentos, orcamentos }).total);
+    definirContador(contagemDoMenu(sessao.papel, { lancamentos, orcamentos }));
     return true;
   }
 

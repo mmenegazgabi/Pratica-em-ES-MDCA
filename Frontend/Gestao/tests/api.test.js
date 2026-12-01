@@ -264,3 +264,18 @@ test("orçamentos vigentes, despesas e prestação de contas pelo Financeiro", a
   );
   assert.equal(await arquivo.text(), "%PDF");
 });
+
+test("requisitarFinanceiro sem papel falha antes de chamar a API", async () => {
+  await assert.rejects(requisitarFinanceiro("/lancamentos", {}), /papel/);
+  await assert.rejects(listarDespesas("", {}), /papel/);
+  assert.equal(chamadas.length, 0);
+});
+
+test("requisitarFinanceiro respeita o tempoLimite", async () => {
+  globalThis.fetch = (url, opcoes = {}) =>
+    new Promise((_, falhar) => opcoes.signal.addEventListener("abort", () => falhar(new DOMException("abortado", "AbortError"))));
+  const inicio = Date.now();
+  const erro = await falhaDe(requisitarFinanceiro("/lancamentos", { papel: "coordenacao", tempoLimite: 10 }));
+  assert.equal(erro.tipo, ERROS.REDE);
+  assert.ok(Date.now() - inicio < 1000, "usou o tempoLimite pedido, não o padrão de 15 s");
+});
