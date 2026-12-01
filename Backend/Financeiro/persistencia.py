@@ -38,6 +38,7 @@ from Shared import banco
 
 if __package__:
     from .alerta_saldo import _em_centavos
+    from .categorias import CATEGORIAS_EM_MEMORIA, CategoriaInvalida
     from .extrato import (
         CaixaDoExtrato,
         ItemExtrato,
@@ -58,6 +59,7 @@ if __package__:
     from .rascunhos import CaixaDeRascunhos, Rascunho, RascunhoNaoEncontrado, caixa_de_rascunhos
 else:
     from alerta_saldo import _em_centavos
+    from categorias import CATEGORIAS_EM_MEMORIA, CategoriaInvalida
     from extrato import (
         CaixaDoExtrato,
         ItemExtrato,
@@ -224,7 +226,22 @@ class RepositorioMemoria:
     def vincular_item_extrato(self, item_id: str, lancamento_id: str) -> None:
         self._extrato.vincular(item_id, lancamento_id)
 
+    # Categorias
+
+    def listar_categorias(self) -> List[str]:
+        return sorted(CATEGORIAS_EM_MEMORIA)
+
+    def incluir_categoria(self, nome: str) -> None:
+        if nome in CATEGORIAS_EM_MEMORIA:
+            raise CategoriaInvalida("Essa categoria já existe.")
+        CATEGORIAS_EM_MEMORIA.append(nome)
+
+    def retirar_categoria(self, nome: str) -> None:
+        if nome in CATEGORIAS_EM_MEMORIA:
+            CATEGORIAS_EM_MEMORIA.remove(nome)
+
     # Auditoria
+
     def auditar(self, *, usuario_id, acao, alvo_tipo=None, alvo_id=None, descricao=None, detalhes=None) -> None:
         AUDITORIA_EM_MEMORIA.append(
             {
@@ -718,6 +735,24 @@ class RepositorioBanco:
             raise ItemJaConciliado("Lançamento já conciliado com outro item do extrato.") from erro
         if not ligado:
             raise ItemJaConciliado()
+
+    # Categorias ----------------------------------------------------------------
+
+    def listar_categorias(self) -> List[str]:
+        linhas = self._executar("SELECT nome FROM categorias_despesa").all()
+        # Ordena aqui, não no SQL: a ordem do banco depende do idioma configurado nele.
+        return sorted(linha.nome for linha in linhas)
+
+    def incluir_categoria(self, nome: str) -> None:
+        inserida = self._executar(
+            "INSERT INTO categorias_despesa (nome) VALUES (:nome) ON CONFLICT DO NOTHING",
+            {"nome": nome},
+        )
+        if inserida.rowcount == 0:
+            raise CategoriaInvalida("Essa categoria já existe.")
+
+    def retirar_categoria(self, nome: str) -> None:
+        self._executar("DELETE FROM categorias_despesa WHERE nome = :nome", {"nome": nome})
 
     # Auditoria ----------------------------------------------------------------
 

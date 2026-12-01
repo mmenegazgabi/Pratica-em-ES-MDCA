@@ -345,7 +345,7 @@ class Orcamento:
             lancamento = self._buscar_lancamento(lancamento_id)
             if lancamento.status != StatusLancamento.REJEITADO:
                 raise AprovacaoInvalida("Só despesas rejeitadas podem ser reenviadas")
-            self.validar_lancamento(valor, categoria, data_despesa)
+            self.validar_lancamento(valor, data_despesa)
             if lancamento.motivo_rejeicao:
                 lancamento.motivos_rejeicao_anteriores.append(lancamento.motivo_rejeicao)
             lancamento.motivo_rejeicao = None
@@ -391,24 +391,15 @@ class Orcamento:
 
         Lançamento pendente não altera o saldo; só a aprovação (T-07) debita.
         """
-        self.validar_lancamento(
-            lancamento.valor, lancamento.categoria, lancamento.data_despesa
-        )
+        self.validar_lancamento(lancamento.valor, lancamento.data_despesa)
         with self._lock:
             lancamento.status = StatusLancamento.PENDENTE
             self.lancamentos.append(lancamento)
         return lancamento
 
-    def validar_lancamento(
-        self, valor: float, categoria: str, data_despesa: Optional[date]
-    ) -> None:
+    def validar_lancamento(self, valor: float, data_despesa: Optional[date]) -> None:
         if not math.isfinite(valor) or valor <= 0:
             raise LancamentoInvalido("O valor do lançamento deve ser maior que zero.")
-        if categoria not in self.categorias_despesa:
-            raise LancamentoInvalido(
-                "Categoria não pertence ao orçamento. Categorias válidas: "
-                + ", ".join(self.categorias_despesa)
-            )
         if data_despesa is not None and not (
             self.data_inicio <= data_despesa <= self.data_fim
         ):

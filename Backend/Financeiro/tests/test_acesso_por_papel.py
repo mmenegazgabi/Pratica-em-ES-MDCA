@@ -102,7 +102,7 @@ def lancar(orcamento_id, quem, valor="100.00"):
         "/lancamentos",
         headers=sessao_de(quem),
         data={"orcamento_id": orcamento_id, "valor": valor, "descricao": "Tinta",
-              "categoria": "materiais", "data_despesa": "2026-05-15"},
+              "categoria": "Material", "data_despesa": "2026-05-15"},
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},
     )
 
@@ -162,7 +162,7 @@ def test_educador_nao_completa_rascunho_em_programa_de_outra_pessoa(orcamentos, 
         f"/rascunhos/{rascunho['id']}/completar",
         headers=sessao_de("marcos"),
         data={"orcamento_id": orcamentos["p-2"], "valor": "10", "descricao": "x",
-              "categoria": "materiais", "data_despesa": "2026-05-15"},
+              "categoria": "Material", "data_despesa": "2026-05-15"},
     )
 
     assert resposta.status_code == 403

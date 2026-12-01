@@ -83,7 +83,7 @@ def criar_orcamento(projeto_id="p-1", valor_total=1000, **extra):
     return resposta.json()["id"]
 
 
-def lancar(orcamento_id, valor="100.00", categoria="materiais", headers=EDUCADOR):
+def lancar(orcamento_id, valor="100.00", categoria="Material", headers=EDUCADOR):
     resposta = client.post(
         "/lancamentos",
         data={
@@ -201,7 +201,7 @@ def test_orcamento_para_projeto_inexistente_e_recusado_sem_gravar(banco_financei
 def test_fluxo_completo_fica_no_banco_e_sobrevive_a_reinicio(banco_financeiro):
     orcamento_id = criar_orcamento()
     aprovado = lancar(orcamento_id, valor="250.40")
-    rejeitado = lancar(orcamento_id, valor="80", categoria="transporte")
+    rejeitado = lancar(orcamento_id, valor="80", categoria="Transporte")
 
     assert client.patch(f"/lancamentos/{aprovado['id']}/aprovar", headers=COORDENACAO).status_code == 200
     rejeicao = client.patch(
@@ -210,7 +210,7 @@ def test_fluxo_completo_fica_no_banco_e_sobrevive_a_reinicio(banco_financeiro):
     assert rejeicao.status_code == 200
     reenvio = client.patch(
         f"/lancamentos/{rejeitado['id']}/reenviar",
-        data={"valor": "80", "descricao": "Passagens", "categoria": "transporte", "data_despesa": "2026-05-20"},
+        data={"valor": "80", "descricao": "Passagens", "categoria": "Transporte", "data_despesa": "2026-05-20"},
         headers=EDUCADOR,
     )
     assert reenvio.status_code == 200, reenvio.text
@@ -306,7 +306,7 @@ def test_rascunho_fica_gravado_e_completar_vira_lancamento(banco_financeiro):
             "orcamento_id": orcamento_id,
             "valor": "42",
             "descricao": "Lanche",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-06-01",
         },
         headers=EDUCADOR,

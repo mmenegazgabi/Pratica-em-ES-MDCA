@@ -58,7 +58,7 @@ def completar(rascunho_id, usuario="marcos", **overrides):
         "orcamento_id": "orcamento-1",
         "valor": "42.50",
         "descricao": "Lanche",
-        "categoria": "materiais",
+        "categoria": "Material",
         "data_despesa": "2026-10-10",
     }
     dados.update(overrides)
@@ -160,7 +160,7 @@ def test_post_lancamentos_continua_igual():
             "orcamento_id": "orcamento-1",
             "valor": "10",
             "descricao": "Direto",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-10-10",
         },
         files={"comprovante": ("n.jpg", JPEG, "image/jpeg")},

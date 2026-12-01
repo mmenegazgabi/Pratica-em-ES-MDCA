@@ -55,7 +55,7 @@ def corpo_do_formulario(**trocas):
         "orcamento_id": "orc-semear",
         "valor": "486.90",
         "descricao": "Lanche da oficina",
-        "categoria": "alimentacao",
+        "categoria": "Alimentação",
         "data_despesa": "2026-10-12",
     }
     corpo.update(trocas)
@@ -134,7 +134,7 @@ def test_envio_valido_completo_cria_lancamento_pendente(ambiente):
     assert corpo["status"] == "pendente"
     assert corpo["status_descricao"] == "Pendente de aprovação"
     assert corpo["valor"] == 486.9
-    assert corpo["categoria"] == "alimentacao"
+    assert corpo["categoria"] == "Alimentação"
     assert corpo["data_despesa"] == "2026-10-12"
 
     [lancamento] = _orcamentos[0].lancamentos

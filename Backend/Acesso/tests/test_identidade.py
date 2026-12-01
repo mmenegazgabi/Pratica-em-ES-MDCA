@@ -168,7 +168,7 @@ def test_autor_vem_da_sessao(banco, cliente):
             "orcamento_id": "orcamento-1",
             "valor": "42.50",
             "descricao": "Lanche",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-03-10",
         },
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},

@@ -78,7 +78,7 @@ def lancar(orcamento_id, valor, autor="educadora-ana", descricao="Tintas"):
             "orcamento_id": orcamento_id,
             "valor": str(valor),
             "descricao": descricao,
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-10-10",
         },
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},

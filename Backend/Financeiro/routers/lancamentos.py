@@ -175,6 +175,7 @@ async def _receber_comprovante(
 
 
 def _validar_dados_da_despesa(
+    repositorio,
     orcamento: Orcamento,
     valor: float,
     descricao: str,
@@ -185,8 +186,14 @@ def _validar_dados_da_despesa(
     descricao = descricao.strip()
     if not descricao:
         raise HTTPException(status_code=400, detail="Descrição obrigatória.")
+    categorias = repositorio.listar_categorias()
+    if categoria not in categorias:
+        raise HTTPException(
+            status_code=400,
+            detail="Categoria inválida. Categorias válidas: " + ", ".join(categorias),
+        )
     try:
-        orcamento.validar_lancamento(valor, categoria, data_despesa)
+        orcamento.validar_lancamento(valor, data_despesa)
     except LancamentoInvalido as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
     return descricao
@@ -287,7 +294,7 @@ async def criar_lancamento(
     orcamento = _buscar_orcamento(repositorio, orcamento_id)
     exigir_programa(identidade, orcamento.projeto_id)
     descricao = _validar_dados_da_despesa(
-        orcamento, valor, descricao, categoria, data_despesa
+        repositorio, orcamento, valor, descricao, categoria, data_despesa
     )
 
     # 4. Tipo e tamanho do arquivo, e salva
@@ -298,7 +305,7 @@ async def criar_lancamento(
     # 5. Relê com trava e confere de novo: a coordenação pode ter mudado as categorias
     # ou a vigência enquanto o arquivo subia. Aí registra como pendente.
     orcamento = _buscar_orcamento(repositorio, orcamento_id, para_alterar=True)
-    _validar_dados_da_despesa(orcamento, valor, descricao, categoria, data_despesa)
+    _validar_dados_da_despesa(repositorio, orcamento, valor, descricao, categoria, data_despesa)
     criado = _criar_lancamento(
         repositorio, orcamento, valor, descricao, categoria, data_despesa,
         chave, content_type, nome_original, tamanho, autor_id,
@@ -595,7 +602,7 @@ async def reenviar_lancamento(
                 status_code=409, detail="Só despesas rejeitadas podem ser reenviadas"
             )
         return _validar_dados_da_despesa(
-            orcamento, valor, descricao, categoria, data_despesa
+            repositorio, orcamento, valor, descricao, categoria, data_despesa
         )
 
     # Valida tudo antes de salvar a foto nova, para não deixar arquivo órfão; sem

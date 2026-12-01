@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 if __package__:
     from .routers.auditoria import router as auditoria_router
+    from .routers.categorias import router as categorias_router
     from .routers.comprovantes import router as comprovantes_router
     from .routers.dashboard import router as dashboard_router
     from .routers.extrato import router as extrato_router
@@ -14,6 +15,7 @@ if __package__:
     from .validacao import registrar_erro_de_validacao
 else:
     from routers.auditoria import router as auditoria_router
+    from routers.categorias import router as categorias_router
     from routers.comprovantes import router as comprovantes_router
     from routers.dashboard import router as dashboard_router
     from routers.extrato import router as extrato_router
@@ -29,6 +31,7 @@ app = FastAPI(title="MDCA — Financeiro")
 registrar_erro_de_validacao(app)
 
 app.include_router(orcamentos_router)
+app.include_router(categorias_router)
 app.include_router(comprovantes_router)
 app.include_router(lancamentos_router)
 app.include_router(notificacoes_router)

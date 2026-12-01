@@ -107,7 +107,7 @@ def test_orcamento_e_lancamento_aprovado_no_financeiro_aparecem_na_visao_integra
             "orcamento_id": orcamento.json()["id"],
             "valor": "1250.50",
             "descricao": "Material das oficinas",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-05-15",
         },
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},

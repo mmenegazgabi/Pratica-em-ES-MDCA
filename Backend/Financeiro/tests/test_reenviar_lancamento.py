@@ -66,7 +66,7 @@ def reenviar(lancamento, usuario="marcos", foto=None, **overrides):
     dados = {
         "valor": "42.50",
         "descricao": "Lanche corrigido",
-        "categoria": "transporte",
+        "categoria": "Transporte",
         "data_despesa": "2026-10-11",
     }
     dados.update(overrides)
@@ -90,7 +90,7 @@ def test_reenviar_rejeitada_volta_para_pendente_e_guarda_motivo_anterior():
     assert corpo["motivos_rejeicao_anteriores"] == ["Nota ilegível"]
     assert corpo["valor"] == 42.5
     assert corpo["descricao"] == "Lanche corrigido"
-    assert corpo["categoria"] == "transporte"
+    assert corpo["categoria"] == "Transporte"
     assert corpo["data_despesa"] == "2026-10-11"
     assert lancamento.status == StatusLancamento.PENDENTE
     assert lancamento.criado_em > anterior

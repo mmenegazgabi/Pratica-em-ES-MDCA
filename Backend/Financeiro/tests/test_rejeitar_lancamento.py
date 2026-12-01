@@ -140,7 +140,7 @@ def test_quem_lancou_ve_o_motivo_ao_consultar_o_lancamento():
             "orcamento_id": "orcamento-1",
             "valor": "150",
             "descricao": "Lanche da oficina",
-            "categoria": "materiais",
+            "categoria": "Material",
             "data_despesa": "2026-10-10",
         },
         files={"comprovante": ("nota.jpg", JPEG, "image/jpeg")},

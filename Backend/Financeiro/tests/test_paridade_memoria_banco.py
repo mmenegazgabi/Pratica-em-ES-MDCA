@@ -26,6 +26,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from Financeiro.categorias import restaurar_memoria as restaurar_categorias
 from Financeiro.comprovantes import ArmazenamentoEmMemoria
 from Financeiro.extrato import caixa_do_extrato
 from Financeiro.main import app
@@ -48,7 +49,7 @@ client = TestClient(app)
 # Ids com hífen (UUID) e sem hífen (o nome do arquivo do comprovante no R2).
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-f]{32}\b")
 EDUCADORES = ["marcos", "ana"]
-CATEGORIAS = ["materiais", "transporte", "alimentação", "Oficinas e Eventos"]
+CATEGORIAS = ["Material", "Transporte", "Alimentação", "Serviços"]
 
 
 def como(papel, usuario=None):
@@ -252,7 +253,7 @@ class Rodada:
         if orcamento_id in self.vigencias:
             dados.update(self._dados_despesa(rng, orcamento_id))
         else:
-            dados.update({"valor": "10.00", "descricao": "x", "categoria": "materiais", "data_despesa": "2026-05-01"})
+            dados.update({"valor": "10.00", "descricao": "x", "categoria": "Material", "data_despesa": "2026-05-01"})
         arquivo = rng.choice([("nota.jpg", JPEG, "image/jpeg"), ("nota.png", PNG, "image/png")])
         files = {"comprovante": arquivo} if rng.random() > 0.05 else None
         r = self.chamar("lancar", "post", "/lancamentos", data=dados, files=files, headers=como("educador", autor))
@@ -403,6 +404,7 @@ def _esvaziar_memoria():
     caixa_de_rascunhos.limpar()
     caixa_do_extrato.limpar()
     AUDITORIA_EM_MEMORIA.clear()
+    restaurar_categorias()
 
 
 def _preparar_memoria(monkeypatch):
