@@ -1,7 +1,7 @@
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import * as modulo from "../base/sessao.js";
-import { escolherPapel, esquecerPapel, lerSessao, nomeDoAutor, papeisDoFinanceiro, telasDoPapel } from "../base/sessao.js";
+import { escolherPapel, esquecerPapel, lerSessao, nomeDeQuemLancou, nomeDoAutor, papeisDoFinanceiro, telasDoPapel } from "../base/sessao.js";
 import { sessaoDeTeste } from "./ajuda-sessao.js";
 
 function armazemFalso() {
@@ -74,6 +74,12 @@ test("telas do Financeiro que cada papel abre", () => {
   assert.deepEqual(telasDoPapel("voluntario_financeiro"), ["inicio", "despesas"]);
   assert.deepEqual(telasDoPapel("educador"), []);
   assert.deepEqual(telasDoPapel("administracao"), []);
+});
+
+test("nomeDeQuemLancou usa o nome da conta e, sem ele, o id", () => {
+  assert.equal(nomeDeQuemLancou({ autor_id: "marcos", autor_nome: "Marcos Vieira" }), "Marcos Vieira");
+  assert.equal(nomeDeQuemLancou({ autor_id: "demo-marcos", autor_nome: null }), "Demo Marcos");
+  assert.equal(nomeDeQuemLancou(null), "");
 });
 
 test("nomeDoAutor capitaliza o slug e tolera vazio", () => {

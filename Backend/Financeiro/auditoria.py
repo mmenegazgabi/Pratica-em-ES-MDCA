@@ -56,6 +56,7 @@ from Gestao.auditoria import ROTULOS as ROTULOS_DA_GESTAO  # noqa: E402
 ROTULOS_DA_PLATAFORMA = {
     "login": "Entrou no sistema",
     "login_falhou": "Tentativa de entrar sem sucesso",
+    "login_bloqueado": "Login bloqueado por muitas tentativas",
     "logout": "Saiu do sistema",
     "primeiro_acesso": "Fez o primeiro acesso",
     "usuario_criado": "Cadastrou conta",

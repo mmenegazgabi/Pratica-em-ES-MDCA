@@ -2,10 +2,12 @@
 
 As rotas protegidas exigem ``Authorization: Bearer <token>``. Há dois modos:
 
-- **serviço**: o token é o ``FINANCEIRO_API_TOKEN`` (variável de ambiente do Cloud
-  Run, nunca versionada). Papel e usuário chegam nos cabeçalhos ``X-Papel-Usuario``
-  e ``X-Usuario-Id``, como antes do login. Fica para testes, scripts e o front da
-  Gestão enquanto ele não migra.
+- **serviço**: o token é o ``FINANCEIRO_API_TOKEN`` (variável de ambiente, nunca
+  versionada). Papel e usuário chegam nos cabeçalhos ``X-Papel-Usuario`` e
+  ``X-Usuario-Id``, como antes do login. Serve só para testes e scripts locais: as duas
+  telas já usam a sessão. **Em produção ele não vale**: no Cloud Run (que define
+  ``K_SERVICE``) o token é ignorado, mesmo que a variável tenha ficado configurada, a
+  não ser que ``MDCA_PERMITIR_TOKEN_DE_SERVICO=1`` seja posto de propósito.
 - **sessão**: qualquer outro token é procurado nas sessões do login único
   (``DATABASE_URL``). Quem chama é o dono da sessão; o papel precisa ser um dos dele.
 
@@ -32,6 +34,16 @@ if TYPE_CHECKING:
     from Acesso.identidade import Identidade
 
 VARIAVEL_TOKEN = "FINANCEIRO_API_TOKEN"
+# O Cloud Run define K_SERVICE em todo serviço: é como a API sabe que está em produção.
+VARIAVEL_CLOUD_RUN = "K_SERVICE"
+VARIAVEL_PERMITIR_SERVICO = "MDCA_PERMITIR_TOKEN_DE_SERVICO"
+
+
+def token_de_servico() -> str:
+    """O token de serviço configurado, ou vazio quando ele não vale aqui (produção)."""
+    if os.getenv(VARIAVEL_CLOUD_RUN) and os.getenv(VARIAVEL_PERMITIR_SERVICO, "") != "1":
+        return ""
+    return os.getenv(VARIAVEL_TOKEN, "")
 
 _esquema_bearer = HTTPBearer(
     auto_error=False,
@@ -52,7 +64,7 @@ def exigir_autenticacao(
 ) -> "Identidade":
     from Acesso import identidade
 
-    token_esperado = os.getenv(VARIAVEL_TOKEN, "")
+    token_esperado = token_de_servico()
     token_recebido = credenciais.credentials if credenciais else ""
 
     if token_esperado and token_recebido and hmac.compare_digest(
@@ -66,9 +78,9 @@ def exigir_autenticacao(
             raise _nao_autenticado()
         return quem
 
-    # Sem sessão possível, vale a regra de antes do login: sem token de serviço
-    # configurado no servidor, nada é aceito.
-    if not token_esperado:
+    # Sem sessão possível nem token de serviço, o servidor não tem como autenticar
+    # ninguém (503). Com sessões (produção), quem não mandou um token válido recebe 401.
+    if not token_esperado and not identidade.sessoes_configuradas():
         raise HTTPException(
             status_code=503,
             detail="Autenticação da API não configurada no servidor.",

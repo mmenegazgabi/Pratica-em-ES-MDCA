@@ -175,6 +175,10 @@ class RepositorioMemoria:
         pass
 
     # Orçamentos e lançamentos
+    def nomes_de_usuarios(self, ids) -> Dict[str, str]:
+        """Sem banco não há cadastro de contas: as telas mostram o id."""
+        return {}
+
     def listar_orcamentos(self) -> List[Orcamento]:
         return list(self._orcamentos)
 
@@ -430,6 +434,14 @@ class RepositorioBanco:
             )
             for linha in linhas
         ]
+
+    def nomes_de_usuarios(self, ids) -> Dict[str, str]:
+        """{id: nome} das contas (``usuarios``) para mostrar quem lançou pelo nome."""
+        ids = sorted({i for i in ids if i})
+        if not ids:
+            return {}
+        linhas = self._executar("SELECT id, nome FROM usuarios WHERE id = ANY(:ids)", {"ids": ids})
+        return {linha.id: linha.nome for linha in linhas if linha.nome}
 
     def listar_orcamentos(self) -> List[Orcamento]:
         return self._carregar_orcamentos()

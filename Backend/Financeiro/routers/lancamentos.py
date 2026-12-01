@@ -342,7 +342,8 @@ def _buscar_orcamento_do_lancamento(
 @router.patch("/{lancamento_id}/aprovar", response_model=LancamentoAprovado)
 def aprovar_lancamento(
     lancamento_id: str,
-    _papel: Papel = Depends(exigir_papel(Papel.COORDENACAO, Papel.DIRECAO)),
+    # Só a Coordenação decide, como na tela (a Direção acompanha pelo Início e pelos Relatórios).
+    _papel: Papel = Depends(exigir_papel(Papel.COORDENACAO)),
     repositorio=Depends(obter_repositorio),
     identidade: AcessoFinanceiro = Depends(obter_acesso),
 ) -> LancamentoAprovado:
@@ -409,7 +410,8 @@ class LancamentoDetalhe(BaseModel):
 def rejeitar_lancamento(
     lancamento_id: str,
     payload: Optional[RejeicaoPayload] = Body(None),
-    _papel: Papel = Depends(exigir_papel(Papel.COORDENACAO, Papel.DIRECAO)),
+    # Só a Coordenação decide, como na tela (a Direção acompanha pelo Início e pelos Relatórios).
+    _papel: Papel = Depends(exigir_papel(Papel.COORDENACAO)),
     repositorio=Depends(obter_repositorio),
     identidade: AcessoFinanceiro = Depends(obter_acesso),
 ) -> LancamentoRejeitado:
@@ -461,6 +463,8 @@ class LancamentoResumo(BaseModel):
     status: str
     status_descricao: str
     autor_id: Optional[str]
+    # Nome da conta de quem lançou (``usuarios.nome``); ``None`` sem cadastro.
+    autor_nome: Optional[str] = None
     motivo_rejeicao: Optional[str]
     conciliado: bool
     referencia_extrato: Optional[str]
@@ -513,6 +517,7 @@ def listar_lancamentos(
         and (not so_do_usuario or lancamento.autor_id == usuario)
     ]
     itens.sort(key=lambda item: item[1].criado_em)
+    nomes = repositorio.nomes_de_usuarios(l.autor_id for _, l in itens)
     return [
         LancamentoResumo(
             id=lancamento.id,
@@ -525,6 +530,7 @@ def listar_lancamentos(
             status=lancamento.status.value,
             status_descricao=DESCRICAO_STATUS[lancamento.status],
             autor_id=lancamento.autor_id,
+            autor_nome=nomes.get(lancamento.autor_id),
             motivo_rejeicao=lancamento.motivo_rejeicao,
             conciliado=lancamento.conciliado,
             referencia_extrato=lancamento.referencia_extrato,
@@ -740,11 +746,16 @@ def conciliar_lancamento(
             raise HTTPException(status_code=400, detail=str(erro)) from erro
     if not ja_conciliado:  # repetir a mesma referência não muda nada nem gera registro
         detalhes = {"referencia_extrato": referencia}
+        # O detalhe que a tela mostra: a linha do extrato ("DEB MERCADO · 12/11"), não o
+        # id interno do item; o id continua nos detalhes técnicos. Referência livre
+        # (sem item importado) aparece como foi digitada.
+        do_extrato = referencia
         if item is not None:
             detalhes["item_extrato_id"] = item.id
+            do_extrato = f"{item.descricao} · {item.data:%d/%m}"
         auditar_lancamento(
             repositorio, identidade, "conciliar_lancamento", orcamento, lancamento,
-            referencia, detalhes=detalhes,
+            do_extrato, detalhes=detalhes,
         )
     repositorio.confirmar()
 

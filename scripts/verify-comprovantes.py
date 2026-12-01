@@ -2,13 +2,17 @@
 
 Uso (só biblioteca padrão do Python, sem instalar nada):
 
-    FINANCEIRO_API_TOKEN=... R2_ACCOUNT_ID=... R2_BUCKET_NAME=mdca-arquivos \
+    MDCA_TOKEN=... R2_ACCOUNT_ID=... R2_BUCKET_NAME=mdca-arquivos \
         python scripts/verify-comprovantes.py https://SUA-API.run.app
 
 No PowerShell:
 
-    $env:FINANCEIRO_API_TOKEN="..."; $env:R2_ACCOUNT_ID="..."; $env:R2_BUCKET_NAME="mdca-arquivos"
+    $env:MDCA_TOKEN="..."; $env:R2_ACCOUNT_ID="..."; $env:R2_BUCKET_NAME="mdca-arquivos"
     python scripts/verify-comprovantes.py https://SUA-API.run.app
+
+``MDCA_TOKEN`` é o token de uma sessão (``POST /auth/entrar`` devolve ``token``): na API
+publicada o token de serviço não vale. Contra uma API local, ``FINANCEIRO_API_TOKEN``
+também serve.
 
 Não precisa das chaves secretas do R2: o teste de "acesso direto" é feito
 justamente sem credenciais. O script envia um PNG de 1x1 pixel para
@@ -55,7 +59,7 @@ def main():
         raise SystemExit("Uso: python scripts/verify-comprovantes.py https://SUA-API.run.app")
     api = sys.argv[1].rstrip("/")
     try:
-        token = os.environ["FINANCEIRO_API_TOKEN"]
+        token = os.environ.get("MDCA_TOKEN") or os.environ["FINANCEIRO_API_TOKEN"]
         conta = os.environ["R2_ACCOUNT_ID"]
         bucket = os.environ["R2_BUCKET_NAME"]
     except KeyError as faltando:

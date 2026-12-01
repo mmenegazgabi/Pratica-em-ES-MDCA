@@ -90,13 +90,23 @@ educador vê apenas os programas do vínculo: veja
 
 ## Modo serviço
 
-O `FINANCEIRO_API_TOKEN` continua valendo como token de serviço: com ele, papel e
-usuário vêm de `X-Papel-Usuario` e `X-Usuario-Id`, como antes. Serve para testes e
-scripts. O front da Gestão usa a sessão da tela inicial quando ela existe (lê
-`mdca.sessao` e manda o token); sem sessão, volta ao código de acesso e ao
-`X-Usuario-Id`. Sem `DATABASE_URL` no
-servidor não existem sessões: só o token de serviço é aceito e qualquer outro Bearer
-recebe 401 (503 se nem `FINANCEIRO_API_TOKEN` estiver configurado).
+O `FINANCEIRO_API_TOKEN` é o token de serviço: com ele, papel e usuário vêm de
+`X-Papel-Usuario` e `X-Usuario-Id`, sem login. As duas telas (Financeiro e Gestão) já
+usam só a sessão da tela inicial, então ele ficou **só para testes e scripts locais**:
+
+- **Em produção ele não vale.** No Cloud Run (onde existe a variável `K_SERVICE`) a API
+  ignora o token, mesmo que a variável tenha ficado configurada; ele recebe 401 como
+  qualquer token inválido. Para liberar de propósito (não recomendado), é preciso também
+  `MDCA_PERMITIR_TOKEN_DE_SERVICO=1`.
+- **Tirar a variável do Cloud Run (uma vez):**
+  `gcloud run services update pratica-em-es-mdca --region southamerica-east1 --remove-env-vars FINANCEIRO_API_TOKEN`.
+  O `scripts/export-cloudrun-env.py` também não manda mais o token para o Cloud Run.
+- **Local e testes:** continua como antes. Sem `DATABASE_URL` não existem sessões: só o
+  token de serviço é aceito e qualquer outro Bearer recebe 401 (503 se nem
+  `FINANCEIRO_API_TOKEN` estiver configurado). Com sessões, quem não manda um token
+  válido recebe 401.
+- **Scripts contra a API publicada** (como `scripts/verify-comprovantes.py`) usam o token
+  de uma sessão: entre com `POST /auth/entrar` e passe o `token` devolvido.
 
 Erro do banco nas rotas `/auth` e `/admin` (fora do ar, ou a migration do login ainda
 não aplicada) responde 503 "Banco de dados indisponível", com os cabeçalhos de CORS.

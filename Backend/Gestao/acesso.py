@@ -1,8 +1,9 @@
 """Acesso aos programas de Gestão (US-01), provisório até o RBAC da T-33.
 
-Quem chama é identificado pela sessão do login único (T-35) ou, no modo serviço, pelo
-cabeçalho ``X-Usuario-Id`` junto com o token de serviço (o front da Gestão ainda usa
-este). Os papéis vêm do banco, não de cabeçalho:
+Quem chama é identificado pela sessão do login único (T-35), que as telas usam. Só em
+testes e scripts locais vale o modo serviço (cabeçalho ``X-Usuario-Id`` junto com o token
+de serviço); no Cloud Run a API ignora o token (``docs/login.md``). Os papéis vêm do
+banco, não de cabeçalho:
 
 - papéis da plataforma (``usuarios_papeis``): direção consulta todos os programas;
   coordenação e administração consultam e gerenciam todos (equipe, espaços, dados do

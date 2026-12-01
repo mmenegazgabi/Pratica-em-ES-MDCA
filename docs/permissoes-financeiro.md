@@ -9,7 +9,7 @@ mesmos da Gestão. Implementação: `Backend/Financeiro/autenticacao.py`; testes
 | Como a pessoa chama a API | Papéis | Programas que vê |
 |---|---|---|
 | **Sessão do login único** (T-35; é o que as telas do Financeiro usam) | Do banco: papéis da plataforma (`usuarios_papeis`) **e** papéis com vínculo ativo em algum programa (`vinculos_equipe`). | Coordenação, Direção e voluntário financeiro: **todos**. Quem só é educador: **só os programas em que tem vínculo ativo**. |
-| **Token de serviço** (`FINANCEIRO_API_TOKEN`: testes, scripts e o front da Gestão enquanto ele não migra) | Do cabeçalho `X-Papel-Usuario`, como antes do login. | Todos. |
+| **Token de serviço** (`FINANCEIRO_API_TOKEN`: só testes e scripts locais; ignorado no Cloud Run, ver `login.md`) | Do cabeçalho `X-Papel-Usuario`, como antes do login. | Todos. |
 
 - **Escolha do papel (T-35):** na sessão, o `X-Papel-Usuario` (o "Entrar como" da tela)
   escolhe com qual dos papéis da pessoa ela age; um papel que ela não tem dá **403**. Sem
@@ -39,7 +39,7 @@ mesmos da Gestão. Implementação: `Backend/Financeiro/autenticacao.py`; testes
 | Ver lista de lançamentos | `GET /lancamentos` | Todos | Todos | Todos | Só os próprios |
 | Ver um lançamento | `GET /lancamentos/{id}` | Sim | Sim | Sim | Só os próprios (404 nos outros) |
 | Ver o histórico de uma despesa (quem fez o quê e quando; só os registros dela, não a trilha toda) | `GET /lancamentos/{id}/historico` | Sim | Sim | Sim | Só os próprios (404 nos outros) |
-| Aprovar / rejeitar despesa | `PATCH /lancamentos/{id}/aprovar`, `/rejeitar` | Sim | Sim | **Não** | — |
+| Aprovar / rejeitar despesa | `PATCH /lancamentos/{id}/aprovar`, `/rejeitar` | Sim | **Não** | **Não** | — |
 | Reenviar despesa rejeitada | `PATCH /lancamentos/{id}/reenviar` | Quem lançou | Quem lançou | Quem lançou | Quem lançou |
 | Conciliar com o extrato | `PATCH /lancamentos/{id}/conciliar` | — | — | Sim | — |
 | Importar extrato (CSV) | `POST /extrato` | Sim | — | Sim | — |
@@ -50,6 +50,11 @@ mesmos da Gestão. Implementação: `Backend/Financeiro/autenticacao.py`; testes
 | Notificações e rascunhos | `/notificacoes`, `/rascunhos` | Os próprios | Os próprios | Os próprios | Os próprios |
 
 Sem login, todas as rotas acima respondem **401**.
+
+A tela e a API seguem a mesma regra: só a Coordenação aprova e rejeita despesas (a
+Direção acompanha pelo Início e pelos Relatórios); o extrato é importado pela
+Coordenação (no ⋯ de Despesas) ou pelo voluntário financeiro, e só o voluntário
+concilia. Fora disso, a API responde 403 e a tentativa fica na auditoria.
 
 ## Auditoria (T-34)
 

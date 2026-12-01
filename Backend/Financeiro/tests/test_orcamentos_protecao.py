@@ -107,8 +107,8 @@ def test_criar_orcamento_fora_da_coordenacao_da_403(papel):
 APROVAR = "/lancamentos/pendente/aprovar"
 
 
-@pytest.mark.parametrize("papel", ["educador", "voluntario_financeiro"])
-def test_aprovar_fora_da_coordenacao_e_direcao_da_403(papel):
+@pytest.mark.parametrize("papel", ["direcao", "educador", "voluntario_financeiro"])
+def test_aprovar_fora_da_coordenacao_da_403(papel):
     resposta = client.patch(APROVAR, headers=como(papel))
 
     assert resposta.status_code == 403
@@ -120,9 +120,8 @@ def test_aprovar_sem_token_da_401():
     assert _orcamentos[0].lancamentos[0].status == StatusLancamento.PENDENTE
 
 
-@pytest.mark.parametrize("papel", ["coordenacao", "direcao"])
-def test_direcao_e_coordenacao_aprovam(papel):
-    resposta = client.patch(APROVAR, headers=como(papel))
+def test_coordenacao_aprova():
+    resposta = client.patch(APROVAR, headers=como("coordenacao"))
 
     assert resposta.status_code == 200
     assert _orcamentos[0].lancamentos[0].status == StatusLancamento.APROVADO

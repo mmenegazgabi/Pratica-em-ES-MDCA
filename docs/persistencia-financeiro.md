@@ -74,15 +74,18 @@ Financeiro usa o mesmo cadastro de programas.
 `POST /orcamentos/{id}/lancamentos/{id}/aprovar` e
 `POST /orcamentos/{id}/lancamentos/{id}/reverter-aprovacao` (T-07) não pediam login e
 nenhuma tela as usava. A aprovação é `PATCH /lancamentos/{id}/aprovar`, que exige o papel
-de Coordenação ou Direção.
+de Coordenação.
 
 ## Produção
 
-**Situação:** a head agora é a `e4b8c1d7f2a9` (extrato bancário), que vem depois da
-`e4a6c8b0d2f1` (coordenação só na conta, T-87) e só **cria** a tabela `extrato_itens` e
-seus índices: o código anterior continua funcionando com ela, então pode ser aplicada
-antes do deploy (`alembic upgrade head`, que também aplica a `e4a6c8b0d2f1` se a
-produção ainda não estiver nela). Rollback: `alembic downgrade e4a6c8b0d2f1` (apaga os
+**Como as migrations chegam à produção:** pelo deploy da `main`. Desde o #131, o job
+`deploy-backend` roda `alembic upgrade head` com o secret `PROD_DATABASE_URL` antes de
+publicar o código novo, e ninguém aplica migration à mão (detalhes em
+[deploy-backend.md](deploy-backend.md)). O que segue é o histórico das migrations do
+Financeiro.
+
+A `e4b8c1d7f2a9` (extrato bancário) vem depois da `e4a6c8b0d2f1` (coordenação só na
+conta, T-87) e só **cria** a tabela `extrato_itens` e seus índices. Rollback: `alembic downgrade e4a6c8b0d2f1` (apaga os
 itens do extrato importados; os lançamentos, inclusive a referência `item_extrato_ref`,
 ficam).
 

@@ -230,6 +230,7 @@ def test_resumo_traz_projeto_e_comprovante_url():
         "status": "pendente",
         "status_descricao": "Pendente de aprovação",
         "autor_id": "educadora-ana",
+        "autor_nome": None,  # sem conta cadastrada com esse id
         "motivo_rejeicao": None,
         "conciliado": False,
         "referencia_extrato": None,

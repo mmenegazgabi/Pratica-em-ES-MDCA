@@ -1,6 +1,6 @@
 """Notificações in-app ao autor do lançamento (T-17 · US-04).
 
-Quando a coordenação/direção aprova ou rejeita um lançamento, quem lançou
+Quando a coordenação aprova ou rejeita um lançamento, quem lançou
 recebe uma notificação no sistema. Na rejeição, a notificação leva o motivo.
 
 Só existe o canal in-app. E-mail/WhatsApp ficam para uma integração externa

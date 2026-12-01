@@ -58,6 +58,22 @@ def test_bloqueia_depois_de_5_falhas(banco, cliente):
     assert r.json()["detail"] == "Muitas tentativas. Tente de novo em alguns minutos."
 
 
+def test_bloqueio_entra_na_trilha_uma_vez_e_nao_revela_o_email(banco, cliente):
+    _ana(banco)
+    for _ in range(5):
+        _entrar(cliente, senha="errada-errada")
+        _entrar(cliente, email="ninguem@mdca.org.br", senha="errada-errada")
+    # Bloqueado, com e sem conta: a mesma resposta; insistir não grava de novo.
+    for email in ("ana@mdca.org.br", "ninguem@mdca.org.br", "ana@mdca.org.br"):
+        r = _entrar(cliente, email=email)
+        assert (r.status_code, r.json()["detail"]) == (429, "Muitas tentativas. Tente de novo em alguns minutos.")
+    with banco.connect() as c:
+        linhas = c.execute(
+            sa.text("SELECT alvo_id, usuario_id FROM log_auditoria WHERE acao = 'login_bloqueado' ORDER BY id")
+        ).all()
+    assert [(l.alvo_id, l.usuario_id) for l in linhas] == [("ana@mdca.org.br", None), ("ninguem@mdca.org.br", None)]
+
+
 def test_primeiro_acesso_define_senha(banco, cliente):
     criar_usuario(banco, id="bia", nome="Bia", email="bia@mdca.org.br")
     codigo = _emitir(banco, "bia")

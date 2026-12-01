@@ -198,7 +198,9 @@ def test_sessao_vale_sem_token_de_servico_configurado(banco, cliente, monkeypatc
     monkeypatch.delenv("FINANCEIRO_API_TOKEN")
 
     assert cliente.get("/projetos", headers=_bearer(token)).status_code == 200
-    assert cliente.get("/projetos").status_code == 503
+    # Sem token de serviço (como em produção), mas com sessões: quem não manda token é
+    # um pedido sem login (401), não um servidor sem autenticação configurada (503).
+    assert cliente.get("/projetos").status_code == 401
 
 
 def test_banco_fora_do_ar_da_503(banco, cliente, monkeypatch):

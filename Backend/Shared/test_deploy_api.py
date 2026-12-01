@@ -72,9 +72,17 @@ def test_cors_allows_only_configured_frontend():
     with patch.dict(os.environ, {"CORS_ORIGINS": "https://mdca-example.pages.dev"}):
         client = TestClient(load_deploy_app())
     headers = {"Origin": "https://mdca-example.pages.dev", "Access-Control-Request-Method": "POST"}
-    assert client.options("/files", headers=headers).headers["access-control-allow-origin"] == headers["Origin"]
+    assert client.options("/orcamentos", headers=headers).headers["access-control-allow-origin"] == headers["Origin"]
     headers["Origin"] = "https://outro.example"
-    assert client.options("/files", headers=headers).status_code == 400
+    assert client.options("/orcamentos", headers=headers).status_code == 400
+
+
+def test_nao_ha_upload_sem_login_no_bucket():
+    """O antigo POST /files gravava no bucket dos comprovantes sem login: não existe mais."""
+    client = TestClient(load_deploy_app())
+    resposta = client.post("/files", files={"arquivo": ("a.txt", b"x", "text/plain")})
+    assert resposta.status_code in (404, 405)
+    assert not any(getattr(r, "path", "") == "/files" for r in client.app.routes)
 
 
 def test_private_r2_bucket_does_not_require_public_url():
